@@ -1,0 +1,435 @@
+/* Bridge & Gateway Typography - Modern, Professional Fonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Montserrat:wght@400;500;600;700;800;900&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Definition of the design system. All colors, gradients, fonts, etc should be defined here. 
+All colors MUST be HSL.
+*/
+
+@layer base {
+  :root {
+    /* ===============================================
+       REQUIRE.NG BRAND COLORS - 4 Color System
+       =============================================== */
+    
+    /* 1. DEEP BLUE - Primary brand color for trust & professionalism */
+    --brand-blue: 210 100% 25%;
+    --brand-blue-light: 210 100% 35%;
+    --brand-blue-dark: 210 100% 15%;
+    
+    /* 2. GREEN - Secondary brand color (greenish-teal for better contrast) */
+    --brand-green: 165 75% 35%;
+    --brand-green-light: 165 75% 45%;
+    --brand-green-dark: 165 75% 25%;
+    
+    /* 3. ORANGE - Accent brand color for energy & action */
+    --brand-orange: 18 95% 55%;
+    --brand-orange-light: 18 95% 65%;
+    --brand-orange-dark: 18 95% 45%;
+    
+    /* 4. CHARCOAL - Neutral brand color for sophistication & text */
+    --brand-charcoal: 220 15% 25%;
+    --brand-charcoal-light: 220 15% 65%;
+    --brand-charcoal-dark: 220 15% 15%;
+
+    /* ===============================================
+       SEMANTIC COLOR MAPPING (using 4 brand colors)
+       =============================================== */
+    
+    --background: 0 0% 100%;
+    --foreground: var(--brand-charcoal);
+
+    --card: 0 0% 100%;
+    --card-foreground: var(--brand-charcoal);
+
+    --popover: 0 0% 100%;
+    --popover-foreground: var(--brand-charcoal);
+
+    --primary: var(--brand-blue);
+    --primary-foreground: 0 0% 100%;
+    --primary-hover: var(--brand-blue-dark);
+
+    --secondary: var(--brand-green);
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 220 14% 96%;
+    --muted-foreground: var(--brand-charcoal-light);
+
+    --accent: var(--brand-orange);
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: var(--brand-orange-dark); /* Using orange for destructive actions */
+    --destructive-foreground: 0 0% 100%;
+
+    --success: var(--brand-green-dark); /* Using green for success */
+    --success-foreground: 0 0% 100%;
+
+    --warning: var(--brand-orange); /* Using orange for warnings */
+    --warning-foreground: 0 0% 100%;
+
+    --border: 220 13% 91%;
+    --input: 220 13% 91%;
+    --ring: var(--brand-green);
+    
+    /* ===============================================
+       BRAND GRADIENTS (using 4 brand colors only)
+       =============================================== */
+    --gradient-primary: linear-gradient(135deg, hsl(var(--brand-blue)), hsl(var(--brand-green)));
+    --gradient-secondary: linear-gradient(135deg, hsl(var(--brand-green)), hsl(var(--brand-blue)));
+    --gradient-hero: linear-gradient(135deg, hsl(var(--brand-blue)), hsl(var(--brand-green)), hsl(var(--brand-orange)));
+    --gradient-accent: linear-gradient(135deg, hsl(var(--brand-orange)), hsl(var(--brand-orange-light)));
+    --gradient-cta: linear-gradient(135deg, hsl(var(--brand-orange)), hsl(var(--brand-orange-dark)));
+    
+    /* ===============================================
+       BRAND SHADOWS (using 4 brand colors only)
+       =============================================== */
+    --shadow-blue: 0 4px 12px -2px hsl(var(--brand-blue) / 0.15);
+    --shadow-blue-medium: 0 8px 24px -4px hsl(var(--brand-blue) / 0.25);
+    --shadow-blue-strong: 0 16px 48px -8px hsl(var(--brand-blue) / 0.35);
+    --shadow-green: 0 8px 24px -4px hsl(var(--brand-green) / 0.25);
+    --shadow-orange: 0 8px 24px -4px hsl(var(--brand-orange) / 0.25);
+    --shadow-charcoal: 0 8px 24px -4px hsl(var(--brand-charcoal) / 0.15);
+
+    --radius: 0.5rem;
+
+    --sidebar-background: 0 0% 98%;
+
+    --sidebar-foreground: 240 5.3% 26.1%;
+
+    --sidebar-primary: 240 5.9% 10%;
+
+    --sidebar-primary-foreground: 0 0% 98%;
+
+    --sidebar-accent: 240 4.8% 95.9%;
+
+    --sidebar-accent-foreground: 240 5.9% 10%;
+
+    --sidebar-border: 220 13% 91%;
+
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+
+  .dark {
+    --background: 222.2 84% 4.9%;
+    --foreground: 210 40% 98%;
+
+    --card: 222.2 84% 4.9%;
+    --card-foreground: 210 40% 98%;
+
+    --popover: 222.2 84% 4.9%;
+    --popover-foreground: 210 40% 98%;
+
+    --primary: 210 40% 98%;
+    --primary-foreground: 222.2 47.4% 11.2%;
+
+    --secondary: 217.2 32.6% 17.5%;
+    --secondary-foreground: 210 40% 98%;
+
+    --muted: 217.2 32.6% 17.5%;
+    --muted-foreground: 215 20.2% 65.1%;
+
+    --accent: 217.2 32.6% 17.5%;
+    --accent-foreground: 210 40% 98%;
+
+    --destructive: 0 62.8% 30.6%;
+    --destructive-foreground: 210 40% 98%;
+
+    --border: 217.2 32.6% 17.5%;
+    --input: 217.2 32.6% 17.5%;
+    --ring: 212.7 26.8% 83.9%;
+    --sidebar-background: 240 5.9% 10%;
+    --sidebar-foreground: 240 4.8% 95.9%;
+    --sidebar-primary: 224.3 76.3% 48%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 240 3.7% 15.9%;
+    --sidebar-accent-foreground: 240 4.8% 95.9%;
+    --sidebar-border: 240 3.7% 15.9%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  /* Ensure proper scrolling behavior */
+  html {
+    scroll-behavior: auto;
+    height: 100%;
+    overflow-x: hidden;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji', sans-serif;
+    font-weight: 400;
+    height: 100%;
+    overflow-x: hidden;
+    /* Ensure body can scroll */
+    overflow-y: auto;
+    line-height: 1.6;
+    letter-spacing: -0.01em;
+  }
+
+  /* Ensure root element doesn't block scrolling */
+  #root {
+    min-height: 100vh;
+    /* Remove any max-width constraints that might affect scrolling */
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    text-align: left;
+  }
+
+  /* Modern Typography - Bridge & Gateway Theme */
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Montserrat', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+  }
+
+  /* Bold Typography Classes */
+  .text-bold {
+    font-weight: 700;
+  }
+
+  .text-extra-bold {
+    font-weight: 800;
+  }
+
+  .text-black {
+    font-weight: 900;
+  }
+
+  /* Enhanced Gradients */
+  .gradient-primary {
+    background: var(--gradient-primary);
+  }
+
+  .gradient-secondary {
+    background: var(--gradient-secondary);
+  }
+
+  .gradient-hero {
+    background: var(--gradient-hero);
+  }
+
+  .gradient-accent {
+    background: var(--gradient-accent);
+  }
+
+  /* Glass Effect */
+  .glass-effect {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+  }
+
+  /* Bold Shadows */
+  .shadow-bold {
+    box-shadow: var(--shadow-strong);
+  }
+
+  .shadow-purple {
+    box-shadow: var(--shadow-purple);
+  }
+
+  .shadow-green {
+    box-shadow: var(--shadow-green);
+  }
+
+  /* ===============================================
+   REQUIRE.NG BRAND BUTTON SYSTEM (4 colors only)
+   =============================================== */
+
+/* Base button class */
+.btn-brand {
+  @apply font-medium px-6 py-3 rounded-lg transition-all duration-200 border;
+}
+
+/* 1. BLUE BUTTONS - Primary actions, trust */
+.btn-blue {
+  @apply btn-brand bg-brand-blue text-white hover:bg-brand-blue-dark border-brand-blue;
+}
+
+.btn-blue-outline {
+  @apply btn-brand bg-transparent text-brand-blue hover:bg-brand-blue/10 border-brand-blue;
+}
+
+.btn-blue-subtle {
+  @apply btn-brand bg-brand-blue/10 text-brand-blue hover:bg-brand-blue/20 border-brand-blue/20;
+}
+
+/* 2. TURQUOISE BUTTONS - Secondary actions, technology */
+.btn-turquoise {
+  @apply btn-brand bg-brand-turquoise text-white hover:bg-brand-turquoise-dark border-brand-turquoise;
+}
+
+.btn-turquoise-outline {
+  @apply btn-brand bg-transparent text-brand-turquoise hover:bg-brand-turquoise/10 border-brand-turquoise;
+}
+
+/* 3. ORANGE BUTTONS - Call-to-action, energy */
+.btn-orange {
+  @apply btn-brand bg-brand-orange text-white hover:bg-brand-orange-dark border-brand-orange;
+}
+
+.btn-orange-outline {
+  @apply btn-brand bg-transparent text-brand-orange hover:bg-brand-orange/10 border-brand-orange;
+}
+
+/* 4. CHARCOAL BUTTONS - Neutral actions, sophisticated */
+.btn-charcoal {
+  @apply btn-brand bg-brand-charcoal text-white hover:bg-brand-charcoal-dark border-brand-charcoal;
+}
+
+.btn-charcoal-outline {
+  @apply btn-brand bg-transparent text-brand-charcoal hover:bg-brand-charcoal/10 border-brand-charcoal;
+}
+
+.btn-charcoal-subtle {
+  @apply btn-brand bg-brand-charcoal/5 text-brand-charcoal hover:bg-brand-charcoal/10 border-brand-charcoal/20;
+}
+
+  /* Animation Enhancements */
+  .animate-pulse-bold {
+    animation: pulse-bold 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+  }
+
+  @keyframes pulse-bold {
+    0%, 100% {
+      opacity: 1;
+      transform: scale(1);
+    }
+    50% {
+      opacity: 0.9;
+      transform: scale(1.02);
+    }
+  }
+
+  /* Enhanced Cards */
+  .card-bold {
+    @apply bg-card border border-border rounded-lg shadow-bold hover:shadow-strong transition-all duration-300;
+  }
+
+  /* Ensure form elements use Inter */
+  input, textarea, select, button {
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  }
+
+  /* Text Shadow Effects */
+  .text-shadow-lg {
+    text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3), 0 2px 4px rgba(0, 212, 255, 0.2);
+  }
+
+  .drop-shadow-lg {
+    filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.3));
+  }
+
+  .drop-shadow-md {
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
+  }
+
+  /* ===============================================
+   REQUIRE.NG BRAND DESIGN ELEMENTS (4 colors only)
+   =============================================== */
+
+/* Brand transitions and interactions */
+.brand-transition {
+  transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Brand hover effects using only the 4 colors */
+.brand-hover-blue:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-blue-medium);
+}
+
+.brand-hover-turquoise:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-turquoise);
+}
+
+.brand-hover-orange:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-orange);
+}
+
+/* Brand glows using the 4 colors */
+.brand-glow-blue {
+  box-shadow: 0 0 20px hsl(var(--brand-blue) / 0.3);
+}
+
+.brand-glow-turquoise {
+  box-shadow: 0 0 20px hsl(var(--brand-turquoise) / 0.3);
+}
+
+.brand-glow-orange {
+  box-shadow: 0 0 20px hsl(var(--brand-orange) / 0.3);
+}
+
+/* Brand gradients using the 4 colors */
+.brand-gradient-primary {
+  background: var(--gradient-primary);
+}
+
+.brand-gradient-secondary {
+  background: var(--gradient-secondary);
+}
+
+.brand-gradient-hero {
+  background: var(--gradient-hero);
+}
+
+.brand-gradient-cta {
+  background: var(--gradient-cta);
+}
+
+/* Brand patterns using the 4 colors */
+.brand-pattern-turquoise {
+  background-image: 
+    radial-gradient(circle at 2px 2px, hsl(var(--brand-turquoise) / 0.15) 1px, transparent 0);
+  background-size: 40px 40px;
+}
+
+.brand-pattern-blue {
+  background-image: 
+    radial-gradient(circle at 2px 2px, hsl(var(--brand-blue) / 0.15) 1px, transparent 0);
+  background-size: 40px 40px;
+}
+  
+  /* Micro-interactions */
+  .interactive-scale:hover {
+    transform: scale(1.02);
+    transition: transform 200ms ease-out;
+  }
+  
+  .fade-in-up {
+    animation: fadeInUp 0.6s ease-out;
+  }
+  
+  @keyframes fadeInUp {
+    from {
+      opacity: 0;
+      transform: translateY(30px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+}
+
+/* Emoji flag styling */
+.emoji-flag {
+  font-family: 'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol', 'Noto Color Emoji', sans-serif;
+  font-size: 1.5rem;
+  line-height: 1;
+  display: inline-block;
+  vertical-align: middle;
+}

@@ -1,0 +1,117 @@
+import React from 'react';
+import { RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Button } from '@/components/ui/Button';
+import { Badge } from '@/components/ui/badge';
+import { useExchangeRate } from '@/contexts/ExchangeRateContext';
+
+interface ExchangeRateWidgetProps {
+  className?: string;
+  showRefreshButton?: boolean;
+  currencies?: Array<{ from: string; to: string; label?: string }>;
+}
+
+const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
+  className = '',
+  showRefreshButton = true,
+  currencies = [
+    { from: 'USD', to: 'NGN', label: 'USD/NGN' },
+    { from: 'EUR', to: 'NGN', label: 'EUR/NGN' },
+    { from: 'GBP', to: 'NGN', label: 'GBP/NGN' },
+  ]
+}) => {
+  const { getRate, loading, error, lastUpdated, fetchRates } = useExchangeRate();
+
+  const formatRate = (rate: number): string => {
+    return rate.toFixed(2);
+  };
+
+  const formatTime = (date: Date | null): string => {
+    if (!date) return 'Never';
+    return date.toLocaleTimeString();
+  };
+
+  return (
+    <Card className={`rounded-3xl shadow-2xl border border-gray-100 backdrop-blur-sm ${className}`}>
+      <CardHeader className="bg-gradient-to-r from-brand-blue/5 via-brand-green/5 to-brand-blue/5 rounded-t-3xl border-b border-gray-100 p-6">
+        <div className="flex items-center justify-between">
+          <CardTitle className="text-xl font-bold text-brand-charcoal-dark flex items-center gap-3">
+            <div className="w-10 h-10 bg-gradient-to-r from-brand-blue to-brand-green rounded-xl flex items-center justify-center">
+              <TrendingUp className="h-5 w-5 text-white" />
+            </div>
+            Live Exchange Rates
+          </CardTitle>
+          {showRefreshButton && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => fetchRates()}
+              disabled={loading}
+              className="h-10 w-10 p-0 hover:bg-brand-blue/10 rounded-xl"
+            >
+              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''} text-brand-blue`} />
+            </Button>
+          )}
+        </div>
+        {lastUpdated && (
+          <p className="text-xs text-muted-foreground">
+            Last updated: {formatTime(lastUpdated)}
+          </p>
+        )}
+      </CardHeader>
+      
+      <CardContent className="space-y-4 p-6">
+        {error && (
+          <div className="text-sm text-red-600 bg-red-50 p-2 rounded">
+            {error}
+          </div>
+        )}
+        
+        <div className="grid gap-3">
+          {currencies.map(({ from, to, label }) => {
+            const rate = getRate(from, to);
+            const previousRate = rate * 0.999; // Simulate previous rate for demo
+            const isUp = rate > previousRate;
+            
+            return (
+              <div key={`${from}-${to}`} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                <div className="flex items-center gap-2">
+                  <span className="font-medium text-sm">
+                    {label || `${from}/${to}`}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {isUp ? (
+                      <TrendingUp className="h-3 w-3 text-green-600" />
+                    ) : (
+                      <TrendingDown className="h-3 w-3 text-red-600" />
+                    )}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-bold text-lg">
+                    {formatRate(rate)}
+                  </span>
+                  <Badge 
+                    variant={isUp ? "default" : "secondary"}
+                    className={`text-xs ${isUp ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
+                  >
+                    {isUp ? '+' : '-'}0.01%
+                  </Badge>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        
+        {loading && (
+          <div className="text-center py-2">
+            <RefreshCw className="h-4 w-4 animate-spin mx-auto" />
+            <span className="text-sm text-muted-foreground ml-2">Updating rates...</span>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+};
+
+export default ExchangeRateWidget;
