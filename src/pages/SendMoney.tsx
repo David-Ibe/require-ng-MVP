@@ -1,10 +1,12 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock, ArrowUpDown, RefreshCw, Wallet, Building2, Smartphone, Copy, Check, DollarSign, Send, Zap, Globe, Lock } from "lucide-react";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock, ArrowUpDown, RefreshCw, Wallet, Building2, Smartphone, Copy, Check, DollarSign, Send, Zap, Globe, Lock, Search, ChevronDown } from "lucide-react";
 import { useExchangeRate } from "@/contexts/ExchangeRateContext";
 import { useScrollToTop } from "@/hooks";
 import Header from "@/components/layout/Header";
@@ -49,6 +51,10 @@ const SendMoney = () => {
   const [sendCurrency, setSendCurrency] = useState("NGN");
   const [receiveCurrency, setReceiveCurrency] = useState("USD");
   
+  // Currency search states
+  const [sendCurrencyOpen, setSendCurrencyOpen] = useState(false);
+  const [receiveCurrencyOpen, setReceiveCurrencyOpen] = useState(false);
+  
   // Recipient details
   const [recipientFirstName, setRecipientFirstName] = useState("");
   const [recipientLastName, setRecipientLastName] = useState("");
@@ -70,13 +76,62 @@ const SendMoney = () => {
   useScrollToTop();
 
   const currencies = [
-    { code: "NGN", name: "Nigerian Naira", symbol: "₦", country: "NG", color: "#008000" },
-    { code: "USD", name: "US Dollar", symbol: "$", country: "US", color: "#0A3161" },
-    { code: "EUR", name: "Euro", symbol: "€", country: "EU", color: "#003399" },
-    { code: "GBP", name: "British Pound", symbol: "£", country: "GB", color: "#C8102E" },
-    { code: "CAD", name: "Canadian Dollar", symbol: "C$", country: "CA", color: "#FF0000" },
-    { code: "AUD", name: "Australian Dollar", symbol: "A$", country: "AU", color: "#00008B" },
+    // Popular/Major Currencies (shown first)
+    { code: "NGN", name: "Nigerian Naira", symbol: "₦", country: "NG", color: "#008000", popular: true },
+    { code: "USD", name: "US Dollar", symbol: "$", country: "US", color: "#0A3161", popular: true },
+    { code: "EUR", name: "Euro", symbol: "€", country: "EU", color: "#003399", popular: true },
+    { code: "GBP", name: "British Pound", symbol: "£", country: "GB", color: "#C8102E", popular: true },
+    { code: "CAD", name: "Canadian Dollar", symbol: "C$", country: "CA", color: "#FF0000", popular: true },
+    { code: "AUD", name: "Australian Dollar", symbol: "A$", country: "AU", color: "#00008B", popular: true },
+    { code: "INR", name: "Indian Rupee", symbol: "₹", country: "IN", color: "#FF9933", popular: true },
+    { code: "CNY", name: "Chinese Yuan", symbol: "¥", country: "CN", color: "#DE2910", popular: true },
+    
+    // African Currencies
+    { code: "ZAR", name: "South African Rand", symbol: "R", country: "ZA", color: "#007749", region: "Africa" },
+    { code: "KES", name: "Kenyan Shilling", symbol: "KSh", country: "KE", color: "#000000", region: "Africa" },
+    { code: "GHS", name: "Ghanaian Cedi", symbol: "₵", country: "GH", color: "#006B3C", region: "Africa" },
+    { code: "EGP", name: "Egyptian Pound", symbol: "£", country: "EG", color: "#CE1126", region: "Africa" },
+    
+    // Asian Currencies
+    { code: "JPY", name: "Japanese Yen", symbol: "¥", country: "JP", color: "#BC002D", region: "Asia" },
+    { code: "SGD", name: "Singapore Dollar", symbol: "S$", country: "SG", color: "#ED2939", region: "Asia" },
+    { code: "HKD", name: "Hong Kong Dollar", symbol: "HK$", country: "HK", color: "#DE2910", region: "Asia" },
+    { code: "KRW", name: "South Korean Won", symbol: "₩", country: "KR", color: "#003478", region: "Asia" },
+    { code: "THB", name: "Thai Baht", symbol: "฿", country: "TH", color: "#A51931", region: "Asia" },
+    { code: "MYR", name: "Malaysian Ringgit", symbol: "RM", country: "MY", color: "#010066", region: "Asia" },
+    { code: "PHP", name: "Philippine Peso", symbol: "₱", country: "PH", color: "#0038A8", region: "Asia" },
+    
+    // European Currencies
+    { code: "CHF", name: "Swiss Franc", symbol: "Fr", country: "CH", color: "#DA020E", region: "Europe" },
+    { code: "SEK", name: "Swedish Krona", symbol: "kr", country: "SE", color: "#006AA7", region: "Europe" },
+    { code: "NOK", name: "Norwegian Krone", symbol: "kr", country: "NO", color: "#EF2B2D", region: "Europe" },
+    { code: "DKK", name: "Danish Krone", symbol: "kr", country: "DK", color: "#C60C30", region: "Europe" },
+    { code: "PLN", name: "Polish Zloty", symbol: "zł", country: "PL", color: "#DC143C", region: "Europe" },
+    
+    // Americas
+    { code: "MXN", name: "Mexican Peso", symbol: "$", country: "MX", color: "#006847", region: "Americas" },
+    { code: "BRL", name: "Brazilian Real", symbol: "R$", country: "BR", color: "#009739", region: "Americas" },
+    { code: "CLP", name: "Chilean Peso", symbol: "$", country: "CL", color: "#0039A6", region: "Americas" },
+    { code: "NZD", name: "New Zealand Dollar", symbol: "NZ$", country: "NZ", color: "#002868", region: "Oceania" },
+    
+    // Middle East
+    { code: "AED", name: "UAE Dirham", symbol: "د.إ", country: "AE", color: "#00732F", region: "Middle East" },
+    { code: "SAR", name: "Saudi Riyal", symbol: "﷼", country: "SA", color: "#006C35", region: "Middle East" },
+    { code: "QAR", name: "Qatari Riyal", symbol: "﷼", country: "QA", color: "#8D1B3D", region: "Middle East" }
   ];
+
+  // Organized currency groups for better UX
+  const currencyGroups = useMemo(() => {
+    const popular = currencies.filter(c => c.popular);
+    const africa = currencies.filter(c => c.region === "Africa");
+    const asia = currencies.filter(c => c.region === "Asia");
+    const europe = currencies.filter(c => c.region === "Europe");
+    const americas = currencies.filter(c => c.region === "Americas");
+    const middleEast = currencies.filter(c => c.region === "Middle East");
+    const oceania = currencies.filter(c => c.region === "Oceania");
+    
+    return { popular, africa, asia, europe, americas, middleEast, oceania };
+  }, [currencies]);
 
   const getCurrencySymbol = (code: string) => {
     return currencies.find(c => c.code === code)?.symbol || code;
@@ -84,6 +139,203 @@ const SendMoney = () => {
 
   const getCurrencyInfo = (code: string) => {
     return currencies.find(c => c.code === code) || currencies[0];
+  };
+
+  // Searchable Currency Selector Component
+  const SearchableCurrencySelector = ({ 
+    value, 
+    onValueChange, 
+    open, 
+    onOpenChange, 
+    placeholder = "Select currency",
+    side = "send"
+  }: {
+    value: string;
+    onValueChange: (value: string) => void;
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    placeholder?: string;
+    side?: "send" | "receive";
+  }) => {
+    const selectedCurrency = getCurrencyInfo(value);
+    const borderColor = side === "send" ? "border-brand-blue/30" : "border-brand-green/30";
+    const hoverColor = side === "send" ? "hover:bg-brand-blue/5" : "hover:bg-brand-green/5";
+    const textColor = side === "send" ? "text-brand-blue" : "text-brand-green";
+
+    return (
+      <Popover open={open} onOpenChange={onOpenChange}>
+        <PopoverTrigger asChild>
+          <Button
+            variant="outline"
+            role="combobox"
+            aria-expanded={open}
+            className={`w-32 h-12 border-2 ${borderColor} bg-white ${hoverColor} text-lg font-bold ${textColor} shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl justify-between`}
+          >
+            <div className="flex items-center gap-2">
+              <FlagIcon currency={selectedCurrency} />
+              <span className="font-bold text-lg">{value}</span>
+            </div>
+            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent className="w-[400px] p-0 border-2 border-gray-200 shadow-2xl rounded-xl">
+          <Command>
+            <div className="flex items-center px-3 py-2 border-b border-gray-200 bg-gray-50">
+              <Search className="mr-2 h-4 w-4 shrink-0 text-brand-blue" />
+              <CommandInput 
+                placeholder="Type to search currencies... (e.g., USD, Euro, Naira)" 
+                className="flex-1 bg-transparent border-0 focus:ring-0 text-sm" 
+              />
+            </div>
+            <CommandList className="max-h-[300px]">
+              <CommandEmpty>No currency found.</CommandEmpty>
+              
+              {/* Popular Currencies */}
+              <CommandGroup heading="🌟 Popular">
+                {currencyGroups.popular.map((currency) => (
+                  <CommandItem
+                    key={currency.code}
+                    value={`${currency.code} ${currency.name}`}
+                    onSelect={() => {
+                      onValueChange(currency.code);
+                      onOpenChange(false);
+                    }}
+                    className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-blue/10"
+                  >
+                    <FlagIcon currency={currency} />
+                    <div className="flex flex-col">
+                      <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
+                      <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
+                    </div>
+                    <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
+                  </CommandItem>
+                ))}
+              </CommandGroup>
+
+              {/* African Currencies */}
+              {currencyGroups.africa.length > 0 && (
+                <CommandGroup heading="🌍 Africa">
+                  {currencyGroups.africa.map((currency) => (
+                    <CommandItem
+                      key={currency.code}
+                      value={`${currency.code} ${currency.name}`}
+                      onSelect={() => {
+                        onValueChange(currency.code);
+                        onOpenChange(false);
+                      }}
+                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-green/10"
+                    >
+                      <FlagIcon currency={currency} />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
+                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
+                      </div>
+                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+
+              {/* Asian Currencies */}
+              {currencyGroups.asia.length > 0 && (
+                <CommandGroup heading="🌏 Asia">
+                  {currencyGroups.asia.map((currency) => (
+                    <CommandItem
+                      key={currency.code}
+                      value={`${currency.code} ${currency.name}`}
+                      onSelect={() => {
+                        onValueChange(currency.code);
+                        onOpenChange(false);
+                      }}
+                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-orange/10"
+                    >
+                      <FlagIcon currency={currency} />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
+                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
+                      </div>
+                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+
+              {/* European Currencies */}
+              {currencyGroups.europe.length > 0 && (
+                <CommandGroup heading="🇪🇺 Europe">
+                  {currencyGroups.europe.map((currency) => (
+                    <CommandItem
+                      key={currency.code}
+                      value={`${currency.code} ${currency.name}`}
+                      onSelect={() => {
+                        onValueChange(currency.code);
+                        onOpenChange(false);
+                      }}
+                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-blue/10"
+                    >
+                      <FlagIcon currency={currency} />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
+                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
+                      </div>
+                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+
+              {/* Americas */}
+              {currencyGroups.americas.length > 0 && (
+                <CommandGroup heading="🌎 Americas">
+                  {currencyGroups.americas.map((currency) => (
+                    <CommandItem
+                      key={currency.code}
+                      value={`${currency.code} ${currency.name}`}
+                      onSelect={() => {
+                        onValueChange(currency.code);
+                        onOpenChange(false);
+                      }}
+                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-green/10"
+                    >
+                      <FlagIcon currency={currency} />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
+                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
+                      </div>
+                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+
+              {/* Middle East */}
+              {currencyGroups.middleEast.length > 0 && (
+                <CommandGroup heading="🕌 Middle East">
+                  {currencyGroups.middleEast.map((currency) => (
+                    <CommandItem
+                      key={currency.code}
+                      value={`${currency.code} ${currency.name}`}
+                      onSelect={() => {
+                        onValueChange(currency.code);
+                        onOpenChange(false);
+                      }}
+                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-orange/10"
+                    >
+                      <FlagIcon currency={currency} />
+                      <div className="flex flex-col">
+                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
+                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
+                      </div>
+                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
+                    </CommandItem>
+                  ))}
+                </CommandGroup>
+              )}
+            </CommandList>
+          </Command>
+        </PopoverContent>
+      </Popover>
+    );
   };
 
   const nextStep = () => setStep(step + 1);
@@ -105,6 +357,10 @@ const SendMoney = () => {
     const tempSend = sendCurrency;
     setSendCurrency(receiveCurrency);
     setReceiveCurrency(tempSend);
+    
+    // Close any open currency selectors
+    setSendCurrencyOpen(false);
+    setReceiveCurrencyOpen(false);
     
     // Recalculate amount based on new direction
     if (amount && recipientAmount) {
@@ -291,32 +547,22 @@ const SendMoney = () => {
                         className="text-4xl md:text-5xl font-bold pr-36 h-20 text-center bg-white border-3 border-brand-blue/20 focus:border-brand-blue shadow-lg rounded-2xl text-brand-charcoal-dark placeholder:text-gray-300"
                       />
                       <div className="absolute right-6 top-1/2 -translate-y-1/2">
-                        <Select value={sendCurrency} onValueChange={setSendCurrency}>
-                          <SelectTrigger className="w-32 h-12 border-2 border-brand-blue/30 bg-white hover:bg-brand-blue/5 text-lg font-bold text-brand-blue shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
-                            <div className="flex items-center gap-2">
-                              <FlagIcon currency={getCurrencyInfo(sendCurrency)} />
-                              <span className="font-bold text-lg">{sendCurrency}</span>
-                            </div>
-                          </SelectTrigger>
-                          <SelectContent className="border-2 border-brand-blue/20 shadow-2xl rounded-xl">
-                            {currencies.map((currency) => (
-                              <SelectItem 
-                                key={currency.code} 
-                                value={currency.code}
-                                className="hover:bg-brand-blue/10 cursor-pointer py-4 rounded-lg m-1"
-                              >
-                                <div className="flex items-center gap-3">
-                                  <FlagIcon currency={currency} />
-                                  <div className="flex flex-col">
-                                    <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                                    <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                                  </div>
-                                </div>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <SearchableCurrencySelector
+                          value={sendCurrency}
+                          onValueChange={setSendCurrency}
+                          open={sendCurrencyOpen}
+                          onOpenChange={setSendCurrencyOpen}
+                          side="send"
+                        />
                       </div>
+                    </div>
+                    
+                    {/* Search Hint */}
+                    <div className="text-center mt-2">
+                      <p className="text-xs text-brand-charcoal-light flex items-center justify-center gap-1">
+                        <Search className="w-3 h-3" />
+                        Click currency to search from 30+ global currencies
+                      </p>
                     </div>
                   </div>
 
@@ -352,31 +598,13 @@ const SendMoney = () => {
                         className="text-4xl md:text-5xl font-bold pr-36 h-20 text-center bg-white/80 border-3 border-brand-green/20 shadow-lg rounded-2xl text-brand-charcoal-dark cursor-not-allowed"
                       />
                       <div className="absolute right-6 top-1/2 -translate-y-1/2">
-                        <Select value={receiveCurrency} onValueChange={setReceiveCurrency}>
-                          <SelectTrigger className="w-32 h-12 border-2 border-brand-green/30 bg-white hover:bg-brand-green/5 text-lg font-bold text-brand-green shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl">
-                            <div className="flex items-center gap-2">
-                              <FlagIcon currency={getCurrencyInfo(receiveCurrency)} />
-                              <span className="font-bold text-lg">{receiveCurrency}</span>
-                            </div>
-                          </SelectTrigger>
-                          <SelectContent className="border-2 border-brand-green/20 shadow-2xl rounded-xl">
-                            {currencies.map((currency) => (
-                              <SelectItem 
-                                key={currency.code} 
-                                value={currency.code}
-                                className="hover:bg-brand-green/10 cursor-pointer py-4 rounded-lg m-1"
-                              >
-                                <div className="flex items-center gap-3">
-                                  <FlagIcon currency={currency} />
-                                  <div className="flex flex-col">
-                                    <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                                    <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                                  </div>
-                                </div>
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
+                        <SearchableCurrencySelector
+                          value={receiveCurrency}
+                          onValueChange={setReceiveCurrency}
+                          open={receiveCurrencyOpen}
+                          onOpenChange={setReceiveCurrencyOpen}
+                          side="receive"
+                        />
                       </div>
                     </div>
                   </div>
@@ -456,32 +684,65 @@ const SendMoney = () => {
                         <SelectTrigger className="h-12 border-2 border-gray-200 focus:border-brand-blue">
                           <SelectValue placeholder="Select recipient's bank" />
                         </SelectTrigger>
-                        <SelectContent>
+                        <SelectContent className="max-h-60 overflow-y-auto">
+                          {/* African Banks */}
+                          {receiveCurrency === "NGN" && (
+                            <>
+                              <SelectItem value="gtbank">Guaranty Trust Bank (GTBank)</SelectItem>
+                              <SelectItem value="access">Access Bank</SelectItem>
+                              <SelectItem value="firstbank">First Bank of Nigeria</SelectItem>
+                              <SelectItem value="zenith">Zenith Bank</SelectItem>
+                              <SelectItem value="uba">United Bank for Africa (UBA)</SelectItem>
+                              <SelectItem value="fidelity">Fidelity Bank</SelectItem>
+                              <SelectItem value="fcmb">First City Monument Bank</SelectItem>
+                              <SelectItem value="sterling">Sterling Bank</SelectItem>
+                              <SelectItem value="union">Union Bank</SelectItem>
+                              <SelectItem value="wema">Wema Bank</SelectItem>
+                            </>
+                          )}
+                          {receiveCurrency === "ZAR" && (
+                            <>
+                              <SelectItem value="standard_sa">Standard Bank</SelectItem>
+                              <SelectItem value="absa">Absa Bank</SelectItem>
+                              <SelectItem value="fnb_sa">First National Bank (FNB)</SelectItem>
+                              <SelectItem value="nedbank">Nedbank</SelectItem>
+                              <SelectItem value="capitec">Capitec Bank</SelectItem>
+                            </>
+                          )}
+                          {receiveCurrency === "KES" && (
+                            <>
+                              <SelectItem value="kcb">Kenya Commercial Bank (KCB)</SelectItem>
+                              <SelectItem value="equity_ke">Equity Bank</SelectItem>
+                              <SelectItem value="coop_ke">Co-operative Bank</SelectItem>
+                              <SelectItem value="standard_ke">Standard Chartered Kenya</SelectItem>
+                              <SelectItem value="barclays_ke">Absa Bank Kenya</SelectItem>
+                            </>
+                          )}
+                          
+                          {/* US Banks */}
                           {receiveCurrency === "USD" && (
                             <>
                               <SelectItem value="chase">Chase Bank</SelectItem>
                               <SelectItem value="wells">Wells Fargo</SelectItem>
                               <SelectItem value="boa">Bank of America</SelectItem>
                               <SelectItem value="citibank">Citibank</SelectItem>
-                              <SelectItem value="td">TD Bank</SelectItem>
+                              <SelectItem value="td_us">TD Bank</SelectItem>
+                              <SelectItem value="pnc">PNC Bank</SelectItem>
+                              <SelectItem value="usbank">U.S. Bank</SelectItem>
+                              <SelectItem value="truist">Truist Bank</SelectItem>
                             </>
                           )}
-                          {receiveCurrency === "NGN" && (
-                            <>
-                              <SelectItem value="gtbank">GTBank</SelectItem>
-                              <SelectItem value="access">Access Bank</SelectItem>
-                              <SelectItem value="firstbank">First Bank</SelectItem>
-                              <SelectItem value="zenith">Zenith Bank</SelectItem>
-                              <SelectItem value="uba">UBA</SelectItem>
-                              <SelectItem value="fidelity">Fidelity Bank</SelectItem>
-                            </>
-                          )}
+                          
+                          {/* European Banks */}
                           {receiveCurrency === "EUR" && (
                             <>
                               <SelectItem value="deutsche">Deutsche Bank</SelectItem>
                               <SelectItem value="commerzbank">Commerzbank</SelectItem>
                               <SelectItem value="bnp">BNP Paribas</SelectItem>
                               <SelectItem value="ing">ING Bank</SelectItem>
+                              <SelectItem value="santander">Santander</SelectItem>
+                              <SelectItem value="unicredit">UniCredit</SelectItem>
+                              <SelectItem value="societe">Société Générale</SelectItem>
                             </>
                           )}
                           {receiveCurrency === "GBP" && (
@@ -490,6 +751,82 @@ const SendMoney = () => {
                               <SelectItem value="barclays">Barclays</SelectItem>
                               <SelectItem value="hsbc">HSBC</SelectItem>
                               <SelectItem value="natwest">NatWest</SelectItem>
+                              <SelectItem value="santander_uk">Santander UK</SelectItem>
+                              <SelectItem value="nationwide">Nationwide</SelectItem>
+                              <SelectItem value="halifax">Halifax</SelectItem>
+                            </>
+                          )}
+                          
+                          {/* Asian Banks */}
+                          {receiveCurrency === "CNY" && (
+                            <>
+                              <SelectItem value="icbc">Industrial and Commercial Bank of China</SelectItem>
+                              <SelectItem value="ccb">China Construction Bank</SelectItem>
+                              <SelectItem value="boc">Bank of China</SelectItem>
+                              <SelectItem value="abc">Agricultural Bank of China</SelectItem>
+                              <SelectItem value="bocom">Bank of Communications</SelectItem>
+                            </>
+                          )}
+                          {receiveCurrency === "INR" && (
+                            <>
+                              <SelectItem value="sbi">State Bank of India</SelectItem>
+                              <SelectItem value="hdfc">HDFC Bank</SelectItem>
+                              <SelectItem value="icici">ICICI Bank</SelectItem>
+                              <SelectItem value="axis">Axis Bank</SelectItem>
+                              <SelectItem value="kotak">Kotak Mahindra Bank</SelectItem>
+                              <SelectItem value="pnb">Punjab National Bank</SelectItem>
+                            </>
+                          )}
+                          {receiveCurrency === "JPY" && (
+                            <>
+                              <SelectItem value="mitsubishi">Mitsubishi UFJ Financial Group</SelectItem>
+                              <SelectItem value="sumitomo">Sumitomo Mitsui Banking</SelectItem>
+                              <SelectItem value="mizuho">Mizuho Financial Group</SelectItem>
+                              <SelectItem value="resona">Resona Bank</SelectItem>
+                            </>
+                          )}
+                          
+                          {/* Middle Eastern Banks */}
+                          {receiveCurrency === "AED" && (
+                            <>
+                              <SelectItem value="emirates_nbd">Emirates NBD</SelectItem>
+                              <SelectItem value="adcb">Abu Dhabi Commercial Bank</SelectItem>
+                              <SelectItem value="fab">First Abu Dhabi Bank</SelectItem>
+                              <SelectItem value="mashreq">Mashreq Bank</SelectItem>
+                              <SelectItem value="cbd">Commercial Bank of Dubai</SelectItem>
+                            </>
+                          )}
+                          
+                          {/* Canadian Banks */}
+                          {receiveCurrency === "CAD" && (
+                            <>
+                              <SelectItem value="rbc">Royal Bank of Canada</SelectItem>
+                              <SelectItem value="td_ca">TD Canada Trust</SelectItem>
+                              <SelectItem value="scotiabank">Scotiabank</SelectItem>
+                              <SelectItem value="bmo">Bank of Montreal</SelectItem>
+                              <SelectItem value="cibc">Canadian Imperial Bank</SelectItem>
+                            </>
+                          )}
+                          
+                          {/* Australian Banks */}
+                          {receiveCurrency === "AUD" && (
+                            <>
+                              <SelectItem value="commonwealth">Commonwealth Bank</SelectItem>
+                              <SelectItem value="westpac">Westpac</SelectItem>
+                              <SelectItem value="anz">ANZ Bank</SelectItem>
+                              <SelectItem value="nab">National Australia Bank</SelectItem>
+                              <SelectItem value="macquarie">Macquarie Bank</SelectItem>
+                            </>
+                          )}
+                          
+                          {/* Default for other currencies */}
+                          {!["NGN", "USD", "EUR", "GBP", "CAD", "AUD", "CNY", "INR", "JPY", "AED", "ZAR", "KES"].includes(receiveCurrency) && (
+                            <>
+                              <SelectItem value="major_bank">Major Local Bank</SelectItem>
+                              <SelectItem value="international_bank">International Bank</SelectItem>
+                              <SelectItem value="hsbc_global">HSBC</SelectItem>
+                              <SelectItem value="citibank_global">Citibank</SelectItem>
+                              <SelectItem value="standard_chartered">Standard Chartered</SelectItem>
                             </>
                           )}
                         </SelectContent>
@@ -507,9 +844,10 @@ const SendMoney = () => {
                       />
                     </div>
 
-                    {(receiveCurrency === "USD" || receiveCurrency === "CAD") && (
+                    {/* Additional Banking Details by Region */}
+                    {(receiveCurrency === "USD") && (
                       <div className="space-y-3">
-                        <Label htmlFor="routing-number" className="text-base font-medium text-bridge-gray">Routing Number</Label>
+                        <Label htmlFor="routing-number" className="text-base font-medium text-bridge-gray">Routing Number (ABA)</Label>
                         <Input 
                           id="routing-number" 
                           placeholder="021000021" 
@@ -520,10 +858,101 @@ const SendMoney = () => {
                       </div>
                     )}
 
+                    {receiveCurrency === "CAD" && (
+                      <div className="grid md:grid-cols-2 gap-4">
+                        <div className="space-y-3">
+                          <Label htmlFor="transit-number" className="text-base font-medium text-bridge-gray">Transit Number</Label>
+                          <Input 
+                            id="transit-number" 
+                            placeholder="12345" 
+                            className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                          />
+                        </div>
+                        <div className="space-y-3">
+                          <Label htmlFor="institution-number" className="text-base font-medium text-bridge-gray">Institution Number</Label>
+                          <Input 
+                            id="institution-number" 
+                            placeholder="001" 
+                            className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                          />
+                        </div>
+                      </div>
+                    )}
+
                     {receiveCurrency === "GBP" && (
                       <div className="space-y-3">
                         <Label htmlFor="sort-code" className="text-base font-medium text-bridge-gray">Sort Code</Label>
-                        <Input id="sort-code" placeholder="12-34-56" className="h-12 border-2 border-gray-200 focus:border-brand-blue" />
+                        <Input 
+                          id="sort-code" 
+                          placeholder="12-34-56" 
+                          className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                        />
+                      </div>
+                    )}
+
+                    {receiveCurrency === "EUR" && (
+                      <div className="space-y-3">
+                        <Label htmlFor="iban" className="text-base font-medium text-bridge-gray">IBAN</Label>
+                        <Input 
+                          id="iban" 
+                          placeholder="DE89 3704 0044 0532 0130 00" 
+                          className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                        />
+                      </div>
+                    )}
+
+                    {receiveCurrency === "AUD" && (
+                      <div className="space-y-3">
+                        <Label htmlFor="bsb" className="text-base font-medium text-bridge-gray">BSB Code</Label>
+                        <Input 
+                          id="bsb" 
+                          placeholder="123-456" 
+                          className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                        />
+                      </div>
+                    )}
+
+                    {receiveCurrency === "NZD" && (
+                      <div className="space-y-3">
+                        <Label htmlFor="nz-bank-code" className="text-base font-medium text-bridge-gray">Bank Code</Label>
+                        <Input 
+                          id="nz-bank-code" 
+                          placeholder="12-3456-1234567-12" 
+                          className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                        />
+                      </div>
+                    )}
+
+                    {receiveCurrency === "INR" && (
+                      <div className="space-y-3">
+                        <Label htmlFor="ifsc" className="text-base font-medium text-bridge-gray">IFSC Code</Label>
+                        <Input 
+                          id="ifsc" 
+                          placeholder="SBIN0000123" 
+                          className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                        />
+                      </div>
+                    )}
+
+                    {receiveCurrency === "ZAR" && (
+                      <div className="space-y-3">
+                        <Label htmlFor="branch-code" className="text-base font-medium text-bridge-gray">Branch Code</Label>
+                        <Input 
+                          id="branch-code" 
+                          placeholder="051001" 
+                          className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                        />
+                      </div>
+                    )}
+
+                    {["CNY", "JPY", "KRW", "THB", "MYR", "PHP", "SGD", "HKD"].includes(receiveCurrency) && (
+                      <div className="space-y-3">
+                        <Label htmlFor="swift-code" className="text-base font-medium text-bridge-gray">SWIFT/BIC Code</Label>
+                        <Input 
+                          id="swift-code" 
+                          placeholder="BKCHCNBJ" 
+                          className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
+                        />
                       </div>
                     )}
                     
@@ -615,21 +1044,67 @@ const SendMoney = () => {
                                     <SelectTrigger>
                                       <SelectValue placeholder="Select your bank" />
                                     </SelectTrigger>
-                                    <SelectContent>
-                                      {sendCurrency === "NGN" ? (
+                                    <SelectContent className="max-h-60 overflow-y-auto">
+                                      {sendCurrency === "NGN" && (
                                         <>
-                                          <SelectItem value="gtbank">GTBank</SelectItem>
+                                          <SelectItem value="gtbank">Guaranty Trust Bank (GTBank)</SelectItem>
                                           <SelectItem value="access">Access Bank</SelectItem>
-                                          <SelectItem value="firstbank">First Bank</SelectItem>
+                                          <SelectItem value="firstbank">First Bank of Nigeria</SelectItem>
                                           <SelectItem value="zenith">Zenith Bank</SelectItem>
-                                          <SelectItem value="uba">UBA</SelectItem>
+                                          <SelectItem value="uba">United Bank for Africa (UBA)</SelectItem>
+                                          <SelectItem value="fidelity">Fidelity Bank</SelectItem>
+                                          <SelectItem value="fcmb">First City Monument Bank</SelectItem>
+                                          <SelectItem value="sterling">Sterling Bank</SelectItem>
                                         </>
-                                      ) : (
+                                      )}
+                                      {sendCurrency === "USD" && (
                                         <>
                                           <SelectItem value="chase">Chase Bank</SelectItem>
                                           <SelectItem value="wells">Wells Fargo</SelectItem>
                                           <SelectItem value="boa">Bank of America</SelectItem>
                                           <SelectItem value="citibank">Citibank</SelectItem>
+                                          <SelectItem value="pnc">PNC Bank</SelectItem>
+                                          <SelectItem value="usbank">U.S. Bank</SelectItem>
+                                        </>
+                                      )}
+                                      {sendCurrency === "EUR" && (
+                                        <>
+                                          <SelectItem value="deutsche">Deutsche Bank</SelectItem>
+                                          <SelectItem value="bnp">BNP Paribas</SelectItem>
+                                          <SelectItem value="ing">ING Bank</SelectItem>
+                                          <SelectItem value="santander">Santander</SelectItem>
+                                        </>
+                                      )}
+                                      {sendCurrency === "GBP" && (
+                                        <>
+                                          <SelectItem value="lloyds">Lloyds Bank</SelectItem>
+                                          <SelectItem value="barclays">Barclays</SelectItem>
+                                          <SelectItem value="hsbc">HSBC</SelectItem>
+                                          <SelectItem value="natwest">NatWest</SelectItem>
+                                        </>
+                                      )}
+                                      {sendCurrency === "CAD" && (
+                                        <>
+                                          <SelectItem value="rbc">Royal Bank of Canada</SelectItem>
+                                          <SelectItem value="td_ca">TD Canada Trust</SelectItem>
+                                          <SelectItem value="scotiabank">Scotiabank</SelectItem>
+                                          <SelectItem value="bmo">Bank of Montreal</SelectItem>
+                                        </>
+                                      )}
+                                      {sendCurrency === "AUD" && (
+                                        <>
+                                          <SelectItem value="commonwealth">Commonwealth Bank</SelectItem>
+                                          <SelectItem value="westpac">Westpac</SelectItem>
+                                          <SelectItem value="anz">ANZ Bank</SelectItem>
+                                          <SelectItem value="nab">National Australia Bank</SelectItem>
+                                        </>
+                                      )}
+                                      {!["NGN", "USD", "EUR", "GBP", "CAD", "AUD"].includes(sendCurrency) && (
+                                        <>
+                                          <SelectItem value="major_bank">Major Local Bank</SelectItem>
+                                          <SelectItem value="international_bank">International Bank</SelectItem>
+                                          <SelectItem value="hsbc_global">HSBC</SelectItem>
+                                          <SelectItem value="citibank_global">Citibank</SelectItem>
                                         </>
                                       )}
                                     </SelectContent>
