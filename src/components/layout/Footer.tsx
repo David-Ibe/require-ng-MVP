@@ -100,17 +100,17 @@ const Footer = () => {
 
           {/* Contact */}
           <div className="space-y-4">
-            <h3 className="font-semibold text-foreground">Contact</h3>
+            <h3 className="text-xl font-bold text-white font-heading">Contact</h3>
             <div className="space-y-3">
-              <div className="flex items-center space-x-2 text-muted-foreground">
+              <div className="flex items-center space-x-2 text-gray-300 hover:text-brand-green transition-colors">
                 <Mail className="h-4 w-4" />
                 <span className="text-sm">support@require.ng</span>
               </div>
-              <div className="flex items-center space-x-2 text-muted-foreground">
+              <div className="flex items-center space-x-2 text-gray-300 hover:text-brand-green transition-colors">
                 <Phone className="h-4 w-4" />
                 <span className="text-sm">+234 (0) 800-REQUIRE</span>
               </div>
-              <div className="flex items-center space-x-2 text-muted-foreground">
+              <div className="flex items-center space-x-2 text-gray-300 hover:text-brand-green transition-colors">
                 <MapPin className="h-4 w-4" />
                 <span className="text-sm">Lagos, Nigeria</span>
               </div>

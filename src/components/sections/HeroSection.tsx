@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button } from '../ui/Button';
 import { useNavigate } from 'react-router-dom';
-import { Download, Smartphone } from 'lucide-react';
+import { Download, Smartphone, Zap, DollarSign, Shield } from 'lucide-react';
 
 const Hero: React.FC = () => {
   const navigate = useNavigate();
@@ -33,7 +33,7 @@ const Hero: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      {/* Modern Hero Section - Matching SendMoney.tsx */}
+      {/* Modern Hero Section - Aligned with Business Model */}
       <div className="bg-brand-blue py-20 relative overflow-hidden">
         <div 
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"
@@ -44,16 +44,16 @@ const Hero: React.FC = () => {
         
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-4xl mx-auto text-center">
-
             
             <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-heading leading-tight">
-              Your <span className="text-brand-green-light">Bridge</span> to Global Finance
+              The <span className="text-brand-green-light">Fastest</span> & <span className="text-brand-orange">Cheapest</span> Way to Send Money
             </h1>
             
-            <p className="text-xl md:text-2xl text-white/90 mb-12 max-w-2xl mx-auto font-light leading-relaxed">
-            Send money. Sell crypto. Built for Nigeria
+            <p className="text-xl md:text-2xl text-white/90 mb-12 max-w-3xl mx-auto font-light leading-relaxed">
+              Send money worldwide instantly with near-zero fees. Sell crypto for instant Naira. 
+              Built for Nigeria, powered by blockchain technology.
             </p>
-            
+
 
           </div>
         </div>
@@ -63,14 +63,14 @@ const Hero: React.FC = () => {
         <div className="max-w-5xl mx-auto text-center">
           <div className="space-y-6">
           
-            {/* Modern CTA Buttons - Matching SendMoney.tsx */}
+            {/* Modern CTA Buttons - Aligned with Business Model */}
             <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
               <Button 
                 size="lg" 
                 onClick={handleGetStarted}
                 className="bg-brand-orange hover:bg-brand-orange-dark text-white font-bold px-12 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 border-0 text-lg"
               >
-                Get Started
+                Start Sending Money
               </Button>
               
               <Button 

@@ -15,7 +15,7 @@ import { useNavigate } from "react-router-dom";
 import Flag from 'react-world-flags';
 
 // Flag component using react-world-flags with styled fallback
-const FlagIcon = ({ currency }: { currency: any }) => {
+const FlagIcon = ({ currency }: { currency: { country: string; code: string; color: string } }) => {
   return (
     <div className="flex items-center justify-center w-8 h-6 rounded-md overflow-hidden border border-gray-300 shadow-sm bg-gray-50">
       <Flag 
@@ -75,7 +75,7 @@ const SendMoney = () => {
 
   useScrollToTop();
 
-  const currencies = [
+  const currencies = useMemo(() => [
     // Popular/Major Currencies (shown first)
     { code: "NGN", name: "Nigerian Naira", symbol: "₦", country: "NG", color: "#008000", popular: true },
     { code: "USD", name: "US Dollar", symbol: "$", country: "US", color: "#0A3161", popular: true },
@@ -118,7 +118,7 @@ const SendMoney = () => {
     { code: "AED", name: "UAE Dirham", symbol: "د.إ", country: "AE", color: "#00732F", region: "Middle East" },
     { code: "SAR", name: "Saudi Riyal", symbol: "﷼", country: "SA", color: "#006C35", region: "Middle East" },
     { code: "QAR", name: "Qatari Riyal", symbol: "﷼", country: "QA", color: "#8D1B3D", region: "Middle East" }
-  ];
+  ], []);
 
   // Organized currency groups for better UX
   const currencyGroups = useMemo(() => {
@@ -338,8 +338,14 @@ const SendMoney = () => {
     );
   };
 
-  const nextStep = () => setStep(step + 1);
-  const prevStep = () => setStep(step - 1);
+  const nextStep = () => {
+    console.log('Moving to next step:', step + 1);
+    setStep(step + 1);
+  };
+  const prevStep = () => {
+    console.log('Moving to previous step:', step - 1);
+    setStep(step - 1);
+  };
 
   // Calculate transfer fee based on amount and currency
   const calculateFee = (amt: number, fromCurrency: string) => {
@@ -354,6 +360,7 @@ const SendMoney = () => {
 
   // Swap currencies function
   const swapCurrencies = () => {
+    console.log('Swapping currencies:', { from: sendCurrency, to: receiveCurrency });
     const tempSend = sendCurrency;
     setSendCurrency(receiveCurrency);
     setReceiveCurrency(tempSend);
@@ -379,13 +386,29 @@ const SendMoney = () => {
 
   // Process the actual transfer
   const processTransfer = async () => {
+    console.log('Send Money Now clicked!');
+    console.log('Transfer data:', { 
+      amount, 
+      sendCurrency, 
+      receiveCurrency, 
+      recipientAmount,
+      recipientFirstName,
+      recipientLastName,
+      recipientBank,
+      recipientAccount,
+      paymentMethod,
+      transferFee
+    });
+    
     setProcessing(true);
     
     try {
+      console.log('Making simulated API call to payment processor...');
       // Simulate API call to payment processor
       await new Promise(resolve => setTimeout(resolve, 3000));
       
       const txnId = generateTransactionId();
+      console.log('Generated transaction ID:', txnId);
       setTransactionId(txnId);
       
       // In a real app, this would:
@@ -396,6 +419,7 @@ const SendMoney = () => {
       // 5. Update transaction status in database
       
       // For demo, we'll simulate success and redirect to success page
+      console.log('Redirecting to transaction success page...');
       setTimeout(() => {
         navigate('/transaction-success', { 
           state: { 
@@ -412,6 +436,7 @@ const SendMoney = () => {
       
     } catch (error) {
       console.error('Transfer failed:', error);
+      console.error('Error details:', { message: error.message, stack: error.stack });
       setProcessing(false);
       // Handle error - show error message
     }

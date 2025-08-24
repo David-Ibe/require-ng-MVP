@@ -51,9 +51,6 @@ const TodoWidget = () => {
         >
           <div className="flex items-center gap-2">
             <ListTodo className="h-4 w-4 text-brand-blue" />
-            <span className="text-sm font-semibold text-brand-charcoal-dark">
-              Tasks ({completedCount}/{totalCount})
-            </span>
           </div>
           {isExpanded ? (
             <ChevronDown className="h-4 w-4 text-gray-400" />

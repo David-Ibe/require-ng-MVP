@@ -32,8 +32,16 @@ interface RegisterData {
   phone?: string;
 }
 
-// Create the context
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+// Create the context with a default value
+const AuthContext = createContext<AuthContextType>({
+  user: null,
+  isAuthenticated: false,
+  isLoading: false,
+  login: async () => false,
+  register: async () => false,
+  logout: () => {},
+  updateUser: () => {}
+});
 
 // Auth provider component
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
@@ -42,28 +50,27 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   // Check for existing session on app load
   useEffect(() => {
+    const checkAuthStatus = () => {
+      try {
+        // Check if user is stored in localStorage (in production, use secure storage)
+        const storedUser = localStorage.getItem('require_ng_user');
+        const token = localStorage.getItem('require_ng_token');
+        
+        if (storedUser && token) {
+          const userData = JSON.parse(storedUser);
+          setUser(userData);
+        }
+      } catch (error) {
+        console.error('Error checking auth status:', error);
+        localStorage.removeItem('require_ng_user');
+        localStorage.removeItem('require_ng_token');
+      } finally {
+        setIsLoading(false);
+      }
+    };
+
     checkAuthStatus();
   }, []);
-
-  const checkAuthStatus = () => {
-    setIsLoading(true);
-    try {
-      // Check if user is stored in localStorage (in production, use secure storage)
-      const storedUser = localStorage.getItem('require_ng_user');
-      const token = localStorage.getItem('require_ng_token');
-      
-      if (storedUser && token) {
-        const userData = JSON.parse(storedUser);
-        setUser(userData);
-      }
-    } catch (error) {
-      console.error('Error checking auth status:', error);
-      localStorage.removeItem('require_ng_user');
-      localStorage.removeItem('require_ng_token');
-    } finally {
-      setIsLoading(false);
-    }
-  };
 
   const login = async (email: string, password: string): Promise<boolean> => {
     setIsLoading(true);
@@ -192,7 +199,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 // Custom hook to use auth context
 export const useAuth = (): AuthContextType => {
   const context = useContext(AuthContext);
-  if (context === undefined) {
+  if (!context) {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;

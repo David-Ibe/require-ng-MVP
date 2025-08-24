@@ -23,6 +23,7 @@ import CurrencyConverter from "./pages/CurrencyConverter";
 import HowItWorks from "./pages/HowItWorks";
 import Blog from "./pages/Blog";
 import SellCrypto from "./pages/SellCrypto";
+import ContinueTransaction from "./pages/ContinueTransaction";
 import HelpCenter from "./pages/HelpCenter";
 import ContactUs from "./pages/ContactUs";
 import FeesLimits from "./pages/FeesLimits";
@@ -38,54 +39,51 @@ const queryClient = new QueryClient();
 const App = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
-      <ErrorBoundary>
-        <AuthProvider>
-          <ErrorBoundary>
-            <ExchangeRateProvider>
-              <TooltipProvider>
-                <Toaster />
-                <Sonner />
-                <BrowserRouter>
-                  <ScrollToTop />
-                  <Routes>
-                    <Route path="/" element={<Index />} />
-                    <Route path="/dashboard" element={
-                      <ProtectedRoute>
-                        <Dashboard />
-                      </ProtectedRoute>
-                    } />
-                  <Route path="/signin" element={<SignIn />} />
-                  <Route path="/signup" element={<SignUp />} />
-                  <Route path="/send-money" element={<SendMoney />} />
-                  <Route path="/transaction-success" element={<TransactionSuccess />} />
-                  <Route path="/rates" element={<Rates />} />
-                  <Route path="/live-crypto-rates" element={<LiveCryptoRates />} />
-                  <Route path="/help" element={<FAQ />} />
-                  <Route path="/currency-converter" element={<CurrencyConverter />} />
-                  <Route path="/how-it-works" element={<HowItWorks />} />
-                  <Route path="/blog" element={<Blog />} />
-                  <Route path="/crypto" element={<SellCrypto />} />
-                  <Route path="/sell-crypto" element={<SellCrypto />} />
-                  <Route path="/help-center" element={<HelpCenter />} />
-                  <Route path="/contact" element={<ContactUs />} />
-                  <Route path="/fees" element={<FeesLimits />} />
-                  <Route path="/security" element={<Security />} />
-                  <Route path="/privacy" element={<PrivacyPolicy />} />
-                  <Route path="/terms" element={<TermsOfService />} />
-                  <Route path="/compliance" element={<Compliance />} />
-                  <Route path="/about" element={<About />} />
-                  {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
-                  <Route path="*" element={<NotFound />} />
-                </Routes>
-                <ChatBot />
-              </BrowserRouter>
-            </TooltipProvider>
-          </ExchangeRateProvider>
-        </ErrorBoundary>
+      <AuthProvider>
+        <ExchangeRateProvider>
+          <TooltipProvider>
+            <Toaster />
+            <Sonner />
+            <BrowserRouter>
+              <ScrollToTop />
+              <Routes>
+                <Route path="/" element={<Index />} />
+                <Route path="/dashboard" element={
+                  <ProtectedRoute>
+                    <Dashboard />
+                  </ProtectedRoute>
+                } />
+                <Route path="/signin" element={<SignIn />} />
+                <Route path="/signup" element={<SignUp />} />
+                <Route path="/send-money" element={<SendMoney />} />
+                <Route path="/transaction-success" element={<TransactionSuccess />} />
+                <Route path="/rates" element={<Rates />} />
+                <Route path="/live-crypto-rates" element={<LiveCryptoRates />} />
+                <Route path="/help" element={<FAQ />} />
+                <Route path="/currency-converter" element={<CurrencyConverter />} />
+                <Route path="/how-it-works" element={<HowItWorks />} />
+                <Route path="/blog" element={<Blog />} />
+                <Route path="/crypto" element={<SellCrypto />} />
+                <Route path="/sell-crypto" element={<SellCrypto />} />
+                <Route path="/continue-transaction" element={<ContinueTransaction />} />
+                <Route path="/help-center" element={<HelpCenter />} />
+                <Route path="/contact" element={<ContactUs />} />
+                <Route path="/fees" element={<FeesLimits />} />
+                <Route path="/security" element={<Security />} />
+                <Route path="/privacy" element={<PrivacyPolicy />} />
+                <Route path="/terms" element={<TermsOfService />} />
+                <Route path="/compliance" element={<Compliance />} />
+                <Route path="/about" element={<About />} />
+                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                <Route path="*" element={<NotFound />} />
+              </Routes>
+              <ChatBot />
+            </BrowserRouter>
+          </TooltipProvider>
+        </ExchangeRateProvider>
       </AuthProvider>
-    </ErrorBoundary>
-  </QueryClientProvider>
-</ErrorBoundary>
+    </QueryClientProvider>
+  </ErrorBoundary>
 );
 
 export default App;

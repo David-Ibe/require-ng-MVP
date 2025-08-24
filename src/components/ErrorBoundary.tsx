@@ -23,7 +23,7 @@ class ErrorBoundary extends Component<Props, State> {
   }
 
   public componentDidCatch(error: Error, errorInfo: ErrorInfo) {
-    console.error('RequireNG Error Boundary caught an error:', error, errorInfo);
+    console.error('Require.ng Error Boundary caught an error:', error, errorInfo);
   }
 
   private handleReload = () => {

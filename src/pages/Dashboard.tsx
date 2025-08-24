@@ -442,7 +442,7 @@ const Dashboard = () => {
                             borderRadius: '8px',
                             boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
                           }}
-                          formatter={(value: any) => [`₦${value.toLocaleString()}`, '']}
+                          formatter={(value: number) => [`₦${value.toLocaleString()}`, '']}
                         />
                         <Legend />
                         <Area 
@@ -501,7 +501,7 @@ const Dashboard = () => {
                             <Cell key={`cell-${index}`} fill={entry.color} />
                           ))}
                         </Pie>
-                        <Tooltip formatter={(value: any) => [`${value}%`, 'Percentage']} />
+                        <Tooltip formatter={(value: number) => [`${value}%`, 'Percentage']} />
                       </PieChart>
                     </ResponsiveContainer>
                   </div>
@@ -545,7 +545,7 @@ const Dashboard = () => {
                             borderRadius: '8px',
                             boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)'
                           }}
-                          formatter={(value: any, name: string) => [
+                          formatter={(value: number, name: string) => [
                             name === 'transactions' ? `${value} transactions` : `₦${value.toLocaleString()}`,
                             name === 'transactions' ? 'Count' : 'Amount'
                           ]}

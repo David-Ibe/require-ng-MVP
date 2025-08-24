@@ -22,7 +22,8 @@ import Footer from "@/components/layout/Footer";
 import { useScrollToTop } from "@/hooks";
 import { useExchangeRate } from "@/contexts/ExchangeRateContext";
 import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const SellCrypto = () => {
   useScrollToTop();
@@ -37,21 +38,51 @@ const SellCrypto = () => {
     fetchCryptoPrices
   } = useExchangeRate();
   
+  const navigate = useNavigate();
+  
   const [selectedCrypto, setSelectedCrypto] = useState("BTC");
   const [amount, setAmount] = useState("");
   const [nairaValue, setNairaValue] = useState<number>(0);
   const [refreshing, setRefreshing] = useState(false);
+  
+  // Form state
+  const [accountNumber, setAccountNumber] = useState("");
+  const [bankName, setBankName] = useState("");
+  const [accountName, setAccountName] = useState("");
+  const [selectedNetwork, setSelectedNetwork] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isValidatingAccount, setIsValidatingAccount] = useState(false);
 
-  // Live crypto data
+  // Live crypto data with network support
   const cryptos = [
-    { symbol: "BTC", name: "Bitcoin", icon: "₿" },
-    { symbol: "ETH", name: "Ethereum", icon: "Ξ" },
-    { symbol: "USDT", name: "Tether", icon: "₮" },
-    { symbol: "BNB", name: "Binance Coin", icon: "BNB" },
-    { symbol: "ADA", name: "Cardano", icon: "₳" },
-    { symbol: "SOL", name: "Solana", icon: "SOL" },
-    { symbol: "DOGE", name: "Dogecoin", icon: "Ð" },
-    { symbol: "MATIC", name: "Polygon", icon: "MATIC" }
+    { symbol: "BTC", name: "Bitcoin", networks: ["BTC"] },
+    { symbol: "ETH", name: "Ethereum", networks: ["ERC20"] },
+    { symbol: "USDT", name: "Tether", networks: ["TRC20", "ERC20"] },
+    { symbol: "USDC", name: "USD Coin", networks: ["ERC20"] },
+    { symbol: "BNB", name: "Binance Coin", networks: ["BEP20"] },
+    { symbol: "ADA", name: "Cardano", networks: ["ADA"] },
+    { symbol: "SOL", name: "Solana", networks: ["SOL"] },
+    { symbol: "MATIC", name: "Polygon", networks: ["ERC20"] }
+  ];
+
+  // Nigerian banks list (updated and cleaned)
+  const nigerianBanks = [
+    { code: "044", name: "Access Bank" },
+    { code: "050", name: "Ecobank" },
+    { code: "070", name: "Fidelity Bank" },
+    { code: "011", name: "First Bank" },
+    { code: "214", name: "FCMB" },
+    { code: "058", name: "GT Bank" },
+    { code: "030", name: "Heritage Bank" },
+    { code: "082", name: "Keystone Bank" },
+    { code: "221", name: "Stanbic IBTC Bank" },
+    { code: "068", name: "Standard Chartered Bank" },
+    { code: "232", name: "Sterling Bank" },
+    { code: "032", name: "Union Bank" },
+    { code: "033", name: "UBA" },
+    { code: "215", name: "Unity Bank" },
+    { code: "035", name: "Wema Bank" },
+    { code: "057", name: "Zenith Bank" }
   ];
 
   // Get live rates
@@ -91,6 +122,167 @@ const SellCrypto = () => {
       await fetchCryptoPrices();
     } finally {
       setRefreshing(false);
+    }
+  };
+
+  // Auto-select first network when crypto changes
+  useEffect(() => {
+    const selectedCryptoData = cryptos.find(c => c.symbol === selectedCrypto);
+    if (selectedCryptoData && selectedCryptoData.networks.length > 0) {
+      setSelectedNetwork(selectedCryptoData.networks[0]);
+    }
+  }, [selectedCrypto]);
+
+  // Validate bank account
+  const validateBankAccount = async (accountNumber: string, bankCode: string) => {
+    if (!accountNumber || !bankCode || accountNumber.length !== 10) return;
+    
+    setIsValidatingAccount(true);
+    try {
+      const response = await fetch('/api/payments/resolve-account', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        },
+        body: JSON.stringify({
+          account_number: accountNumber,
+          bank_code: bankCode
+        })
+      });
+
+      const data = await response.json();
+      
+      if (data.success) {
+        setAccountName(data.data.accountName);
+        toast.success(`Account verified: ${data.data.accountName}`);
+      } else {
+        setAccountName("");
+        toast.error(data.error || 'Failed to verify account');
+      }
+    } catch (error) {
+      console.error('Account validation error:', error);
+      setAccountName("");
+      toast.error('Failed to verify account');
+    } finally {
+      setIsValidatingAccount(false);
+    }
+  };
+
+  // Auto-validate account when account number and bank are provided
+  useEffect(() => {
+    if (accountNumber.length === 10 && bankName) {
+      const selectedBank = nigerianBanks.find(bank => bank.name === bankName);
+      if (selectedBank) {
+        validateBankAccount(accountNumber, selectedBank.code);
+      }
+    }
+  }, [accountNumber, bankName]);
+
+  // Handle crypto sale submission
+  const handleProceedToSell = async () => {
+    console.log('Proceed to Sell clicked!');
+    console.log('Form data:', { amount, selectedCrypto, selectedNetwork, accountNumber, bankName, accountName });
+    
+    // Validation
+    if (!amount || parseFloat(amount) <= 0) {
+      toast.error('Please enter a valid amount');
+      return;
+    }
+
+    if (!selectedCrypto || !selectedNetwork) {
+      toast.error('Please select a cryptocurrency and network');
+      return;
+    }
+
+    if (!accountNumber || accountNumber.length !== 10) {
+      toast.error('Please enter a valid 10-digit account number');
+      return;
+    }
+
+    if (!bankName) {
+      toast.error('Please select a bank');
+      return;
+    }
+
+    if (!accountName) {
+      toast.error('Please wait for account verification or check account details');
+      return;
+    }
+
+    // Check minimum amount
+    const minAmounts = {
+      'BTC': 0.001,
+      'ETH': 0.01,
+      'USDT': 1,
+      'USDC': 1,
+      'BNB': 0.01,
+      'ADA': 1,
+      'SOL': 0.1,
+      'MATIC': 1
+    };
+    const minAmount = minAmounts[selectedCrypto] || 1;
+    if (parseFloat(amount) < minAmount) {
+      toast.error(`Minimum amount is ${minAmount} ${selectedCrypto}`);
+      return;
+    }
+
+    setIsSubmitting(true);
+
+    try {
+      console.log('Making API call to /api/require.ng/sell-crypto');
+      const selectedBank = nigerianBanks.find(bank => bank.name === bankName);
+      
+      const response = await fetch('/api/require.ng/sell-crypto', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+        },
+        body: JSON.stringify({
+          amount: parseFloat(amount),
+          currency: selectedCrypto,
+          network: selectedNetwork,
+          bankAccount: {
+            accountName: accountName,
+            accountNumber: accountNumber,
+            bankCode: selectedBank?.code,
+            bankName: bankName
+          }
+        })
+      });
+
+      const data = await response.json();
+      console.log('API Response:', data);
+
+      if (data.success) {
+        toast.success('Crypto sale initiated successfully!');
+        
+        // Navigate to transaction details page with the transaction data
+        navigate('/transaction-success', {
+          state: {
+            type: 'crypto_sale',
+            transactionId: data.data.transactionId,
+            depositAddress: data.data.depositAddress,
+            amount: amount,
+            currency: selectedCrypto,
+            network: selectedNetwork,
+            expectedPayout: data.data.expectedPayout,
+            exchangeRate: data.data.exchangeRate,
+            fees: data.data.fees,
+            instructions: data.data.instructions,
+            expiresAt: data.data.expiresAt
+          }
+        });
+      } else {
+        toast.error(data.error || 'Failed to initiate crypto sale');
+      }
+    } catch (error) {
+      console.error('Crypto sale error:', error);
+      console.error('Error details:', { message: error.message, stack: error.stack });
+      toast.error('Network error. Please try again.');
+    } finally {
+      setIsSubmitting(false);
     }
   };
 
@@ -198,26 +390,53 @@ const SellCrypto = () => {
                 </CardHeader>
               <CardContent className="space-y-8 p-8">
                 {/* Crypto Selection */}
-                <div className="space-y-2">
-                  <Label>Select Cryptocurrency</Label>
-                  <Select value={selectedCrypto} onValueChange={setSelectedCrypto}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {cryptos.map((crypto) => (
-                        <SelectItem key={crypto.symbol} value={crypto.symbol}>
-                          <div className="flex items-center gap-2">
-                            <span className="font-medium">{crypto.icon}</span>
-                            <span>{crypto.name} ({crypto.symbol})</span>
-                            <span className="text-muted-foreground">
-                              {formatCryptoPrice(crypto.symbol)}
-                            </span>
-                          </div>
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label>Select Cryptocurrency</Label>
+                    <Select value={selectedCrypto} onValueChange={setSelectedCrypto}>
+                      <SelectTrigger>
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {cryptos.map((crypto) => (
+                          <SelectItem key={crypto.symbol} value={crypto.symbol}>
+                            <div className="flex items-center gap-2">
+                              <div className="w-6 h-6 bg-gray-100 rounded-md flex items-center justify-center text-xs font-bold text-gray-700">
+                                {crypto.symbol}
+                              </div>
+                              <span>{crypto.name}</span>
+                              <span className="text-muted-foreground">
+                                {formatCryptoPrice(crypto.symbol)}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <Label>Network</Label>
+                    <Select value={selectedNetwork} onValueChange={setSelectedNetwork}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select Network" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {cryptos.find(c => c.symbol === selectedCrypto)?.networks.map((network) => (
+                          <SelectItem key={network} value={network}>
+                            <div className="flex items-center gap-2">
+                              <span>{network}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {network === 'TRC20' && '(Low fees ~$1)'}
+                                {network === 'ERC20' && '(Variable fees)'}
+                                {network === 'BTC' && '(Bitcoin Network)'}
+                              </span>
+                            </div>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </div>
 
                 {/* Amount Input */}
@@ -249,37 +468,109 @@ const SellCrypto = () => {
                   <div className="grid md:grid-cols-2 gap-4">
                     <div className="space-y-2">
                       <Label>Account Number</Label>
-                      <Input placeholder="1234567890" />
+                      <Input 
+                        placeholder="1234567890" 
+                        value={accountNumber}
+                        onChange={(e) => setAccountNumber(e.target.value)}
+                        maxLength={10}
+                      />
                     </div>
                     <div className="space-y-2">
                       <Label>Bank Name</Label>
-                      <Select>
+                      <Select value={bankName} onValueChange={setBankName}>
                         <SelectTrigger>
                           <SelectValue placeholder="Select Bank" />
                         </SelectTrigger>
                         <SelectContent>
-                          <SelectItem value="access">Access Bank</SelectItem>
-                          <SelectItem value="gtb">GTBank</SelectItem>
-                          <SelectItem value="fidelity">Fidelity Bank</SelectItem>
-                          <SelectItem value="first">First Bank</SelectItem>
-                          <SelectItem value="zenith">Zenith Bank</SelectItem>
-                          <SelectItem value="uba">UBA</SelectItem>
+                          {nigerianBanks.map((bank) => (
+                            <SelectItem key={bank.code} value={bank.name}>
+                              {bank.name}
+                            </SelectItem>
+                          ))}
                         </SelectContent>
                       </Select>
                     </div>
                   </div>
                   <div className="space-y-2">
                     <Label>Account Name</Label>
-                    <Input placeholder="John Doe" />
+                    <div className="relative">
+                      <Input 
+                        placeholder="Account name will appear here"
+                        value={accountName}
+                        readOnly
+                        className={accountName ? "bg-green-50 border-green-200" : ""}
+                      />
+                      {isValidatingAccount && (
+                        <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                          <RefreshCw className="h-4 w-4 animate-spin text-blue-500" />
+                        </div>
+                      )}
+                      {accountName && (
+                        <div className="absolute right-3 top-1/2 transform -translate-y-1/2">
+                          <CheckCircle className="h-4 w-4 text-green-500" />
+                        </div>
+                      )}
+                    </div>
+                    {accountName && (
+                      <p className="text-sm text-green-600 flex items-center gap-1">
+                        <CheckCircle className="h-3 w-3" />
+                        Account verified successfully
+                      </p>
+                    )}
                   </div>
                 </div>
 
                 {/* Action Buttons */}
                 <div className="space-y-4">
-                  <Button className="w-full" size="lg">
-                    <Wallet className="mr-2 h-4 w-4" />
-                    Proceed to Sell
+                  <Button 
+                    className="w-full" 
+                    size="lg"
+                    onClick={handleProceedToSell}
+                    disabled={isSubmitting || !amount || !selectedCrypto || !selectedNetwork || !accountNumber || !bankName || !accountName}
+                  >
+                    {isSubmitting ? (
+                      <>
+                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                        Processing...
+                      </>
+                    ) : (
+                      <>
+                        <Wallet className="mr-2 h-4 w-4" />
+                        {!amount || !selectedCrypto || !selectedNetwork || !accountNumber || !bankName || !accountName 
+                          ? 'Complete All Fields' 
+                          : 'Proceed to Sell'
+                        }
+                      </>
+                    )}
                   </Button>
+                  
+                  {/* Transaction Summary */}
+                  {amount && nairaValue > 0 && (
+                    <div className="bg-gray-50 rounded-lg p-4 space-y-2">
+                      <h4 className="font-medium text-sm">Transaction Summary</h4>
+                      <div className="space-y-1 text-sm">
+                        <div className="flex justify-between">
+                          <span>Amount:</span>
+                          <span className="font-medium">{amount} {selectedCrypto}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Network:</span>
+                          <span className="font-medium">{selectedNetwork}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>You'll receive:</span>
+                          <span className="font-medium text-green-600">
+                            ₦{nairaValue.toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                          </span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span>Recipient:</span>
+                          <span className="font-medium">{accountName || 'Not verified'}</span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  
                   <div className="flex items-center gap-2 text-sm text-muted-foreground">
                     <AlertCircle className="h-4 w-4" />
                     <span>By proceeding, you agree to our terms and conditions</span>
@@ -322,11 +613,11 @@ const SellCrypto = () => {
                     <div key={crypto.symbol} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 border border-gray-100">
                       <div className="flex items-center gap-3">
                         <div className="w-8 h-8 bg-gradient-to-br from-brand-blue to-brand-green rounded-full flex items-center justify-center text-white text-xs font-bold">
-                          {crypto.icon}
+                          {crypto.symbol}
                         </div>
                         <div>
-                          <span className="font-medium">{crypto.symbol}</span>
-                          <div className="text-xs text-gray-500">{crypto.name}</div>
+                          <span className="font-medium">{crypto.name}</span>
+                          <div className="text-xs text-gray-500">{crypto.symbol}</div>
                         </div>
                       </div>
                       <div className="text-right">

@@ -15,7 +15,7 @@ if ('serviceWorker' in navigator) {
   window.addEventListener('load', async () => {
     try {
       const registration = await navigator.serviceWorker.register('/sw.js');
-      console.log('RequireNG SW registered successfully:', registration.scope);
+      console.log('Require.ng SW registered successfully:', registration.scope);
       
       // Check for updates
       registration.addEventListener('updatefound', () => {
@@ -24,7 +24,7 @@ if ('serviceWorker' in navigator) {
           newWorker.addEventListener('statechange', () => {
             if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
               // New update available
-              if (confirm('A new version of RequireNG is available. Update now?')) {
+              if (confirm('A new version of Require.ng is available. Update now?')) {
                 window.location.reload();
               }
             }
@@ -34,28 +34,28 @@ if ('serviceWorker' in navigator) {
 
       // Enable background sync for offline transactions
       if ('sync' in window.ServiceWorkerRegistration.prototype) {
-        registration.sync.register('sync-transactions');
+        (registration as ServiceWorkerRegistration & { sync: { register: (name: string) => Promise<void> } }).sync.register('sync-transactions');
       }
 
       // Enable periodic background sync for exchange rates
       if ('periodicSync' in window.ServiceWorkerRegistration.prototype) {
-        const status = await navigator.permissions.query({ name: 'periodic-background-sync' as any });
+        const status = await navigator.permissions.query({ name: 'periodic-background-sync' as PermissionName });
         if (status.state === 'granted') {
-          await (registration as any).periodicSync.register('sync-exchange-rates', {
+          await (registration as ServiceWorkerRegistration & { periodicSync: { register: (name: string, options: { minInterval: number }) => Promise<void> } }).periodicSync.register('sync-exchange-rates', {
             minInterval: 60 * 60 * 1000, // 1 hour
           });
         }
       }
 
     } catch (error) {
-      console.log('RequireNG SW registration failed:', error);
+      console.log('Require.ng SW registration failed:', error);
     }
   });
 }
 
 // Install prompt for PWA (after React initialization)
 let deferredPrompt: any;
-window.addEventListener('beforeinstallprompt', (e) => {
+window.addEventListener('beforeinstallprompt', (e: any) => {
   console.log('PWA download prompt available');
   e.preventDefault();
   deferredPrompt = e;
@@ -81,7 +81,7 @@ window.addEventListener('beforeinstallprompt', (e) => {
         font-family: 'Inter', sans-serif;
       ">
         <div>
-          <strong>📱 Download RequireNG App</strong><br>
+          <strong>📱 Download Require.ng App</strong><br>
           <small>Get faster access and offline features</small>
         </div>
         <button id="download-btn" style="

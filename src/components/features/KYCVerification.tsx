@@ -242,7 +242,7 @@ const KYCVerification = () => {
           KYC Verification
         </h1>
         <p className="text-brand-charcoal-light text-lg">
-          Complete your identity verification to unlock all RequirEng features
+          Complete your identity verification to unlock all Require.ng features
         </p>
         <div className="flex items-center justify-center gap-2 mt-4">
           <Clock className="w-4 h-4 text-brand-orange" />
@@ -679,7 +679,7 @@ interface DocumentUploadProps {
   onFileSelect: (file: File) => void;
   onPreview: (file: File) => void;
   required?: boolean;
-  icon?: React.ComponentType<any>;
+  icon?: React.ComponentType<{ className?: string }>;
 }
 
 const DocumentUpload = ({ 

@@ -13,7 +13,8 @@ import {
   CreditCard,
   Banknote,
   Users,
-  Globe
+  Globe,
+  DollarSign
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -49,6 +50,27 @@ const HowItWorks = () => {
         "Receive Naira in your account within minutes"
       ],
       features: ["No fees: We offer zero processing fees", "Instant conversion: Convert your assets to cash within minutes", "Competitive rates: Best market rates, powered by our arbitrage model", "Secure wallet integration with enterprise-grade protection"]
+    }
+  ];
+
+  const businessModelSteps = [
+    {
+      icon: <Coins className="h-8 w-8" />,
+      title: "Crypto Arbitrage Engine",
+      description: "Our crypto conversion service generates profit through market arbitrage",
+      details: "When users sell crypto, we buy at competitive rates and sell on global exchanges at market rates, generating profit from the spread."
+    },
+    {
+      icon: <DollarSign className="h-8 w-8" />,
+      title: "Profit Subsidization",
+      description: "Crypto profits subsidize international transfer fees",
+      details: "Instead of keeping all crypto profits, we use them to reduce transfer fees, making international money transfers 50-80% cheaper."
+    },
+    {
+      icon: <TrendingUp className="h-8 w-8" />,
+      title: "Competitive Advantage",
+      description: "Lower fees attract more users, creating a growth flywheel",
+      details: "As more users join, our crypto volume increases, generating more profit to further reduce fees and attract even more users."
     }
   ];
 
@@ -98,11 +120,11 @@ const HowItWorks = () => {
             </div>
             
             <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-heading leading-tight">
-              How It <span className="text-brand-green">Works</span>
+              How Our Unique <span className="text-brand-green">Model</span> Works
             </h1>
             
-            <p className="text-xl md:text-2xl text-white/90 mb-12 max-w-2xl mx-auto font-light leading-relaxed">
-              Simple, secure, and transparent financial services designed for Nigeria
+            <p className="text-xl md:text-2xl text-white/90 mb-12 max-w-3xl mx-auto font-light leading-relaxed">
+              Discover how our profit-for-subsidy model delivers the fastest and cheapest money transfers in Nigeria
             </p>
           </div>
         </div>

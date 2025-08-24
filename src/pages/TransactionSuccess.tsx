@@ -1,561 +1,379 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
-import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CheckCircle, Download, Copy, Check, ArrowRight, Share, Receipt, DollarSign } from "lucide-react";
+import { Button } from "@/components/ui/Button";
+import { Badge } from "@/components/ui/badge";
+import { 
+  CheckCircle, 
+  Copy, 
+  Clock, 
+  ArrowRight,
+  Wallet,
+  RefreshCw,
+  AlertCircle,
+  ExternalLink,
+  QrCode
+} from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { useScrollToTop } from "@/hooks";
+import { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { toast } from "sonner";
 
 const TransactionSuccess = () => {
+  useScrollToTop();
   const location = useLocation();
   const navigate = useNavigate();
-  const [copied, setCopied] = useState(false);
   
-  useScrollToTop();
+  const [copied, setCopied] = useState(false);
+  const [timeRemaining, setTimeRemaining] = useState("");
+  const [transactionStatus, setTransactionStatus] = useState("awaiting_deposit");
 
-  // Get transaction details from navigation state
-  const {
-    transactionId,
-    amount,
-    sendCurrency,
-    receiveCurrency,
-    recipientAmount,
-    recipientName,
-    transferFee
-  } = location.state || {};
+  // Get transaction data from navigation state
+  const transactionData = location.state;
 
-  // If no transaction data, redirect to home
-  if (!transactionId) {
-    navigate('/');
-    return null;
-  }
+  useEffect(() => {
+    if (!transactionData) {
+      navigate('/sell-crypto');
+      return;
+    }
+  }, [transactionData, navigate]);
 
-  const currencies = [
-    { code: "NGN", name: "Nigerian Naira", symbol: "₦" },
-    { code: "USD", name: "US Dollar", symbol: "$" },
-    { code: "EUR", name: "Euro", symbol: "€" },
-    { code: "GBP", name: "British Pound", symbol: "£" },
-    { code: "CAD", name: "Canadian Dollar", symbol: "C$" },
-    { code: "AUD", name: "Australian Dollar", symbol: "A$" },
-  ];
+  // Calculate time remaining
+  useEffect(() => {
+    if (!transactionData?.expiresAt) return;
 
-  const getCurrencySymbol = (code: string) => {
-    return currencies.find(c => c.code === code)?.symbol || code;
-  };
+    const calculateTimeRemaining = () => {
+      const now = new Date().getTime();
+      const expiry = new Date(transactionData.expiresAt).getTime();
+      const difference = expiry - now;
 
-  const copyTransactionId = () => {
-    navigator.clipboard.writeText(transactionId);
+      if (difference > 0) {
+        const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((difference % (1000 * 60)) / 1000);
+        
+        setTimeRemaining(`${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`);
+      } else {
+        setTimeRemaining("Expired");
+      }
+    };
+
+    calculateTimeRemaining();
+    const interval = setInterval(calculateTimeRemaining, 1000);
+
+    return () => clearInterval(interval);
+  }, [transactionData?.expiresAt]);
+
+  // Poll transaction status
+  useEffect(() => {
+    if (!transactionData?.transactionId) return;
+
+    const pollStatus = async () => {
+      try {
+        const response = await fetch(`/api/require.ng/transaction/${transactionData.transactionId}`, {
+          headers: {
+            'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
+          }
+        });
+
+        const data = await response.json();
+        
+        if (data.success) {
+          setTransactionStatus(data.data.status);
+          
+          if (data.data.status === 'completed') {
+            toast.success('Payment completed! Check your bank account.');
+          } else if (data.data.status === 'failed') {
+            toast.error('Transaction failed. Please contact support.');
+          }
+        }
+      } catch (error) {
+        console.error('Status poll error:', error);
+      }
+    };
+
+    // Poll every 10 seconds
+    const interval = setInterval(pollStatus, 10000);
+    
+    // Initial poll
+    pollStatus();
+
+    return () => clearInterval(interval);
+  }, [transactionData?.transactionId]);
+
+  const copyToClipboard = (text: string) => {
+    navigator.clipboard.writeText(text);
     setCopied(true);
+    toast.success('Address copied to clipboard!');
     setTimeout(() => setCopied(false), 2000);
   };
 
-  const downloadReceipt = () => {
-    // Generate and download PDF receipt
-    generatePDFReceipt();
-  };
-
-  const generatePDFReceipt = () => {
-    // Create a comprehensive HTML receipt for PDF conversion
-    const receiptHTML = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <meta charset="UTF-8">
-        <title>Require.ng Transaction Receipt</title>
-        <style>
-          body {
-            font-family: 'Inter', Arial, sans-serif;
-            line-height: 1.6;
-            margin: 0;
-            padding: 20px;
-            color: #333;
-            background: white;
-          }
-          .receipt {
-            max-width: 600px;
-            margin: 0 auto;
-            border: 2px solid #e5e7eb;
-            border-radius: 12px;
-            overflow: hidden;
-          }
-          .header {
-            background: linear-gradient(135deg, #1e3a8a, #47b7d6);
-            color: white;
-            padding: 30px;
-            text-align: center;
-          }
-          .logo {
-            width: 60px;
-            height: 60px;
-            background: linear-gradient(135deg, #1e3a8a, #47b7d6, #ea580c);
-            border-radius: 12px;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 32px;
-            font-weight: 900;
-            margin-bottom: 15px;
-          }
-          .company-name {
-            font-size: 32px;
-            font-weight: 900;
-            margin: 10px 0 5px 0;
-          }
-          .tagline {
-            font-size: 16px;
-            opacity: 0.9;
-            margin: 0;
-          }
-          .content {
-            padding: 40px;
-          }
-          .receipt-title {
-            text-align: center;
-            color: #1e3a8a;
-            font-size: 24px;
-            font-weight: bold;
-            margin-bottom: 30px;
-            border-bottom: 2px solid #e5e7eb;
-            padding-bottom: 15px;
-          }
-          .transaction-id {
-            background: #f8fafc;
-            padding: 20px;
-            border-radius: 8px;
-            text-align: center;
-            margin-bottom: 30px;
-            border-left: 4px solid #1e3a8a;
-          }
-          .transaction-id strong {
-            font-size: 18px;
-            color: #1e3a8a;
-            font-family: monospace;
-          }
-          .details-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 30px;
-            margin-bottom: 30px;
-          }
-          .detail-section {
-            background: #f8fafc;
-            padding: 20px;
-            border-radius: 8px;
-          }
-          .detail-section h3 {
-            color: #1e3a8a;
-            margin: 0 0 15px 0;
-            font-size: 18px;
-            border-bottom: 2px solid #e5e7eb;
-            padding-bottom: 8px;
-          }
-          .detail-row {
-            display: flex;
-            justify-content: space-between;
-            margin-bottom: 10px;
-            padding: 5px 0;
-          }
-          .detail-row:last-child {
-            margin-bottom: 0;
-          }
-          .detail-row.total {
-            border-top: 2px solid #e5e7eb;
-            padding-top: 10px;
-            font-weight: bold;
-            font-size: 16px;
-          }
-          .amount-highlight {
-            color: #ea580c;
-            font-weight: bold;
-            font-size: 18px;
-          }
-          .timeline {
-            background: #f0fdf4;
-            padding: 20px;
-            border-radius: 8px;
-            margin-bottom: 30px;
-            border-left: 4px solid #22c55e;
-          }
-          .timeline h3 {
-            color: #22c55e;
-            margin: 0 0 15px 0;
-          }
-          .timeline-item {
-            margin-bottom: 8px;
-            font-size: 14px;
-          }
-          .timeline-item::before {
-            content: "✓ ";
-            color: #22c55e;
-            font-weight: bold;
-          }
-          .footer {
-            background: #f8fafc;
-            padding: 30px;
-            text-align: center;
-            border-top: 2px solid #e5e7eb;
-          }
-          .support-info {
-            margin-bottom: 20px;
-          }
-          .support-info h4 {
-            color: #1e3a8a;
-            margin: 0 0 10px 0;
-          }
-          .official-notice {
-            font-size: 12px;
-            color: #6b7280;
-            border-top: 1px solid #e5e7eb;
-            padding-top: 15px;
-            margin-top: 15px;
-          }
-          @media print {
-            body { margin: 0; padding: 0; }
-            .receipt { border: none; }
-          }
-        </style>
-      </head>
-      <body>
-        <div class="receipt">
-          <div class="header">
-            <div class="logo">R</div>
-            <h1 class="company-name">Require.ng</h1>
-            <p class="tagline">Your Bridge to Global Finance</p>
-          </div>
-          
-          <div class="content">
-            <h2 class="receipt-title">Transaction Receipt</h2>
-            
-            <div class="transaction-id">
-              <p style="margin: 0; color: #6b7280;">Transaction ID</p>
-              <strong>${transactionId}</strong><br>
-              <small style="color: #6b7280;">Receipt Date: ${new Date().toLocaleDateString()} at ${new Date().toLocaleTimeString()}</small>
-            </div>
-            
-            <div class="details-grid">
-              <div class="detail-section">
-                <h3>You Sent</h3>
-                <div class="detail-row">
-                  <span>Amount:</span>
-                  <strong>${getCurrencySymbol(sendCurrency)}${parseFloat(amount).toLocaleString()}</strong>
-                </div>
-                <div class="detail-row">
-                  <span>Transfer Fee:</span>
-                  <span>${getCurrencySymbol(sendCurrency)}${transferFee.toFixed(2)}</span>
-                </div>
-                <div class="detail-row total">
-                  <span>Total Cost:</span>
-                  <strong>${getCurrencySymbol(sendCurrency)}${(parseFloat(amount) + transferFee).toFixed(2)}</strong>
-                </div>
-              </div>
-              
-              <div class="detail-section">
-                <h3>Recipient Receives</h3>
-                <div class="detail-row">
-                  <span>Recipient:</span>
-                  <strong>${recipientName}</strong>
-                </div>
-                <div class="detail-row">
-                  <span>Amount:</span>
-                  <span class="amount-highlight">${getCurrencySymbol(receiveCurrency)} ${recipientAmount.toFixed(2)}</span>
-                </div>
-                <div class="detail-row">
-                  <span>Delivery:</span>
-                  <span style="color: #22c55e; font-weight: bold;">Same day</span>
-                </div>
-              </div>
-            </div>
-            
-            <div class="timeline">
-              <h3>Transfer Timeline</h3>
-              <div class="timeline-item">Transfer initiated - ${new Date().toLocaleTimeString()}</div>
-              <div class="timeline-item">Payment processed - ${new Date().toLocaleTimeString()}</div>
-              <div class="timeline-item">Funds sent to recipient bank - ${new Date().toLocaleTimeString()}</div>
-              <div class="timeline-item" style="color: #ea580c;">Expected delivery - Within 24 hours</div>
-            </div>
-          </div>
-          
-          <div class="footer">
-            <div class="support-info">
-              <h4>Need Help?</h4>
-              <p>Email: support@require.ng<br>
-              Phone: +234 (0) 800-REQUIRE<br>
-              Reference: ${transactionId}</p>
-            </div>
-            
-            <div class="official-notice">
-              This is an official receipt from Require.ng<br>
-              Lagos, Nigeria<br>
-              Your trusted bridge to global finance
-            </div>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    // Create and download the receipt as HTML file
-    // In production, you would use jsPDF, Puppeteer, or a PDF service
-    const blob = new Blob([receiptHTML], { type: 'text/html' });
-    const url = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `Require-ng-Receipt-${transactionId}.html`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.URL.revokeObjectURL(url);
-
-    // Show success message
-    setTimeout(() => {
-      alert('Receipt downloaded! Open the HTML file and print/save as PDF for a professional receipt.');
-    }, 100);
-  };
-
-  const shareTransaction = () => {
-    // In a real app, this would open share dialog
-    const shareText = `Transfer successful! Transaction ID: ${transactionId}. Sent ${getCurrencySymbol(sendCurrency)}${amount} to ${recipientName}.`;
-    
-    if (navigator.share) {
-      navigator.share({
-        title: 'Money Transfer Successful',
-        text: shareText,
-        url: window.location.href
-      });
-    } else {
-      navigator.clipboard.writeText(shareText);
-      alert('Transaction details copied to clipboard!');
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case 'awaiting_deposit': return 'bg-yellow-100 text-yellow-800';
+      case 'crypto_received': return 'bg-blue-100 text-blue-800';
+      case 'processing': return 'bg-blue-100 text-blue-800';
+      case 'completed': return 'bg-green-100 text-green-800';
+      case 'failed': return 'bg-red-100 text-red-800';
+      default: return 'bg-gray-100 text-gray-800';
     }
   };
 
-  return (
-    <div className="min-h-screen bg-bridge-light/30">
-      <Header />
-      <main className="pt-20">
-        <section className="py-16">
-          <div className="container mx-auto px-4 max-w-4xl">
-            
-            {/* Success Header */}
-            <div className="text-center mb-12 fade-in-up">
-              <div className="w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mx-auto mb-6">
-                <CheckCircle className="h-12 w-12 text-green-600" />
-              </div>
-              <h1 className="text-4xl lg:text-5xl font-heading font-bold text-brand-blue mb-4">
-                Transfer Successful!
-              </h1>
-              <p className="text-xl text-gray-600 max-w-3xl mx-auto">
-                Your money has been successfully sent to {recipientName}
-              </p>
-            </div>
+  const getStatusText = (status: string) => {
+    switch (status) {
+      case 'awaiting_deposit': return 'Awaiting Crypto Deposit';
+      case 'crypto_received': return 'Crypto Received';
+      case 'processing': return 'Processing Payment';
+      case 'completed': return 'Payment Completed';
+      case 'failed': return 'Transaction Failed';
+      default: return 'Unknown Status';
+    }
+  };
 
-            {/* Transaction Details Card */}
-            <Card className="shadow-2xl border-0 mb-8">
-              <CardHeader className="bg-gradient-to-r from-green-50 to-bridge-light border-b">
-                {/* Company Logo and Branding */}
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center space-x-3">
-                    <div className="w-12 h-12 bg-gradient-to-br from-brand-blue via-brand-green to-brand-orange rounded-xl flex items-center justify-center shadow-lg">
-                      <span className="text-white font-black text-xl font-heading">R</span>
+  if (!transactionData) {
+    return (
+      <div className="min-h-screen bg-white">
+        <Header />
+        <div className="container mx-auto px-4 py-16 text-center">
+          <AlertCircle className="h-16 w-16 text-red-500 mx-auto mb-4" />
+          <h1 className="text-2xl font-bold mb-4">Transaction Not Found</h1>
+          <p className="text-gray-600 mb-8">Please initiate a new crypto sale transaction.</p>
+          <Link to="/sell-crypto">
+            <Button>Start New Transaction</Button>
+          </Link>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-white">
+      <Header />
+      
+      {/* Success Hero */}
+      <div className="bg-green-50 py-16">
+        <div className="container mx-auto px-4 text-center">
+          <div className="w-20 h-20 bg-green-500 rounded-full flex items-center justify-center mx-auto mb-6">
+            <CheckCircle className="w-10 h-10 text-white" />
+          </div>
+          <h1 className="text-4xl font-bold text-green-800 mb-4">
+            Transaction Initiated Successfully!
+          </h1>
+          <p className="text-xl text-green-700 max-w-2xl mx-auto">
+            Your crypto sale has been set up. Follow the instructions below to complete the transaction.
+          </p>
+        </div>
+      </div>
+
+      <main className="container mx-auto px-4 py-16 -mt-8 relative z-10">
+        <div className="max-w-4xl mx-auto">
+          {/* Status Card */}
+          <Card className="mb-8 shadow-lg border-0">
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <CardTitle className="flex items-center gap-3">
+                  <Wallet className="h-6 w-6" />
+                  Transaction Status
+                </CardTitle>
+                <Badge className={getStatusColor(transactionStatus)}>
+                  {getStatusText(transactionStatus)}
+                </Badge>
+              </div>
+              <CardDescription>
+                Transaction ID: {transactionData.transactionId}
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <div className="grid md:grid-cols-2 gap-6">
+                <div>
+                  <h4 className="font-semibold mb-2">Transaction Details</h4>
+                  <div className="space-y-2 text-sm">
+                    <div className="flex justify-between">
+                      <span>Amount:</span>
+                      <span className="font-medium">{transactionData.amount} {transactionData.currency}</span>
                     </div>
-                    <div>
-                      <h2 className="text-2xl font-black font-heading text-brand-blue">Require.ng</h2>
-                      <p className="text-sm text-gray-600">Your Bridge to Global Finance</p>
+                    <div className="flex justify-between">
+                      <span>Network:</span>
+                      <span className="font-medium">{transactionData.network}</span>
                     </div>
-                  </div>
-                  <div className="text-right">
-                    <p className="text-sm text-gray-600">Receipt Date</p>
-                    <p className="font-semibold">{new Date().toLocaleDateString()}</p>
+                    <div className="flex justify-between">
+                      <span>Expected Payout:</span>
+                      <span className="font-medium text-green-600">
+                        ₦{transactionData.expectedPayout?.toLocaleString('en-NG')}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 
-                <CardTitle className="flex items-center space-x-3 text-2xl font-heading text-brand-blue">
-                  <Receipt className="h-6 w-6" />
-                  <span>Transaction Receipt</span>
-                </CardTitle>
-                <CardDescription className="text-lg">
-                  Keep this information for your records
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="p-8">
-                
-                {/* Transaction ID */}
-                <div className="mb-8 p-4 bg-gray-50 rounded-lg">
+                <div>
+                  <h4 className="font-semibold mb-2">Time Remaining</h4>
+                  <div className="flex items-center gap-2">
+                    <Clock className="h-4 w-4 text-orange-500" />
+                    <span className={`font-mono text-lg ${timeRemaining === 'Expired' ? 'text-red-500' : 'text-orange-600'}`}>
+                      {timeRemaining}
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Transaction expires at {new Date(transactionData.expiresAt).toLocaleString()}
+                  </p>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Instructions Card */}
+          <Card className="mb-8 shadow-lg border-0">
+            <CardHeader>
+              <CardTitle className="text-xl">Send Your Cryptocurrency</CardTitle>
+              <CardDescription>
+                Follow these instructions carefully to complete your transaction
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Deposit Address */}
+              <div className="bg-blue-50 rounded-lg p-6">
+                <h4 className="font-semibold mb-3 flex items-center gap-2">
+                  <Wallet className="h-5 w-5" />
+                  Deposit Address ({transactionData.network})
+                </h4>
+                <div className="bg-white rounded-lg p-4 border-2 border-dashed border-blue-200">
                   <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-sm text-gray-600 mb-1">Transaction ID</p>
-                      <p className="text-xl font-bold text-brand-blue font-mono">{transactionId}</p>
-                    </div>
+                    <code className="text-sm font-mono break-all text-blue-900">
+                      {transactionData.depositAddress}
+                    </code>
                     <Button
-                      onClick={copyTransactionId}
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      className="flex items-center space-x-2"
+                      onClick={() => copyToClipboard(transactionData.depositAddress)}
+                      className="ml-2 flex-shrink-0"
                     >
-                      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                      <span>{copied ? 'Copied!' : 'Copy'}</span>
+                      {copied ? <CheckCircle className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     </Button>
                   </div>
                 </div>
-
-                {/* Transfer Details */}
-                <div className="grid md:grid-cols-2 gap-8 mb-8">
-                  
-                  {/* Sender Info */}
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-semibold text-brand-blue border-b border-gray-200 pb-2">
-                      You Sent
-                    </h3>
-                    <div className="space-y-3">
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Amount:</span>
-                        <span className="font-bold text-xl text-brand-blue">
-                          {getCurrencySymbol(sendCurrency)}{parseFloat(amount).toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Transfer fee:</span>
-                        <span className="font-semibold text-gray-700">
-                          {getCurrencySymbol(sendCurrency)}{transferFee.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between pt-2 border-t border-gray-200">
-                        <span className="text-gray-600">Total cost:</span>
-                        <span className="font-bold text-lg text-brand-blue">
-                          {getCurrencySymbol(sendCurrency)}{(parseFloat(amount) + transferFee).toFixed(2)}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Recipient Info */}
-                  <div className="space-y-4">
-                    <h3 className="text-lg font-semibold text-brand-blue border-b border-gray-200 pb-2">
-                      Recipient Receives
-                    </h3>
-                    <div className="space-y-3">
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Recipient:</span>
-                        <span className="font-semibold">{recipientName}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Amount:</span>
-                        <span className="font-bold text-2xl text-brand-orange">
-                          {getCurrencySymbol(receiveCurrency)} {recipientAmount.toFixed(2)}
-                        </span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span className="text-gray-600">Delivery:</span>
-                        <span className="font-semibold text-green-600">Same day</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Timeline */}
-                <div className="mb-8 p-6 bg-bridge-light/50 rounded-lg">
-                  <h4 className="font-semibold text-brand-blue mb-4">Transfer Timeline</h4>
-                  <div className="space-y-3">
-                    <div className="flex items-center space-x-3">
-                      <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                      <span className="text-sm">Transfer initiated - {new Date().toLocaleTimeString()}</span>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                      <span className="text-sm">Payment processed - {new Date().toLocaleTimeString()}</span>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                      <span className="text-sm">Funds sent to recipient bank - {new Date().toLocaleTimeString()}</span>
-                    </div>
-                    <div className="flex items-center space-x-3">
-                      <div className="w-3 h-3 bg-yellow-500 rounded-full animate-pulse"></div>
-                      <span className="text-sm">Expected delivery - Within 24 hours</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Action Buttons */}
-                <div className="grid md:grid-cols-3 gap-4">
-                  <Button 
-                    onClick={downloadReceipt}
-                    variant="secondary"
-                    className="flex items-center space-x-2 h-12"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>Download Receipt</span>
+                <div className="mt-3 flex gap-3">
+                  <Button variant="outline" size="sm">
+                    <QrCode className="h-4 w-4 mr-2" />
+                    Show QR Code
                   </Button>
-                  
-                  <Button 
-                    onClick={shareTransaction}
-                    variant="secondary"
-                    className="flex items-center space-x-2 h-12"
-                  >
-                    <Share className="h-4 w-4" />
-                    <span>Share</span>
-                  </Button>
-                  
-                  <Button 
-                    onClick={() => navigate('/send-money')}
-                    className="bg-brand-orange hover:bg-brand-orange/90 text-white flex items-center space-x-2 h-12"
-                  >
-                    <DollarSign className="h-4 w-4" />
-                    <span>Send Again</span>
+                  <Button variant="outline" size="sm">
+                    <ExternalLink className="h-4 w-4 mr-2" />
+                    View on Explorer
                   </Button>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
 
-            {/* What's Next */}
-            <Card className="shadow-lg border-0">
-              <CardContent className="p-6">
-                <h3 className="text-xl font-semibold text-brand-blue mb-4">What happens next?</h3>
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <h4 className="font-semibold">Notification</h4>
-                    <p className="text-sm text-gray-600">
-                      Both you and the recipient will receive email confirmations with transfer details.
-                    </p>
+              {/* Important Instructions */}
+              <div className="bg-yellow-50 rounded-lg p-6">
+                <h4 className="font-semibold mb-3 flex items-center gap-2 text-yellow-800">
+                  <AlertCircle className="h-5 w-5" />
+                  Important Instructions
+                </h4>
+                <ul className="space-y-2 text-sm text-yellow-800">
+                  <li className="flex items-start gap-2">
+                    <span className="w-2 h-2 rounded-full bg-yellow-600 mt-2 flex-shrink-0"></span>
+                    Send exactly <strong>{transactionData.amount} {transactionData.currency}</strong> to the address above
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="w-2 h-2 rounded-full bg-yellow-600 mt-2 flex-shrink-0"></span>
+                    Use the <strong>{transactionData.network}</strong> network only
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="w-2 h-2 rounded-full bg-yellow-600 mt-2 flex-shrink-0"></span>
+                    Do not send from exchange wallets (use personal wallet)
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="w-2 h-2 rounded-full bg-yellow-600 mt-2 flex-shrink-0"></span>
+                    Transaction will be processed automatically after confirmation
+                  </li>
+                  <li className="flex items-start gap-2">
+                    <span className="w-2 h-2 rounded-full bg-yellow-600 mt-2 flex-shrink-0"></span>
+                    Payment will be sent to your verified bank account
+                  </li>
+                </ul>
+              </div>
+
+              {/* Process Steps */}
+              <div>
+                <h4 className="font-semibold mb-4">What Happens Next?</h4>
+                <div className="space-y-3">
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold">
+                      1
+                    </div>
+                    <span className="text-sm">You send crypto to the address above</span>
                   </div>
-                  <div className="space-y-2">
-                    <h4 className="font-semibold">Tracking</h4>
-                    <p className="text-sm text-gray-600">
-                      You can track your transfer status using the transaction ID above.
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold">
+                      2
+                    </div>
+                    <span className="text-sm">We detect your transaction on the blockchain</span>
                   </div>
-                  <div className="space-y-2">
-                    <h4 className="font-semibold">Delivery</h4>
-                    <p className="text-sm text-gray-600">
-                      Funds will be available in the recipient's account within 24 hours.
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-blue-500 text-white flex items-center justify-center text-sm font-bold">
+                      3
+                    </div>
+                    <span className="text-sm">Your crypto is sold at market rate</span>
                   </div>
-                  <div className="space-y-2">
-                    <h4 className="font-semibold">Support</h4>
-                    <p className="text-sm text-gray-600">
-                      Need help? Contact our support team 24/7 using the transaction ID.
-                    </p>
+                  <div className="flex items-center gap-3">
+                    <div className="w-8 h-8 rounded-full bg-green-500 text-white flex items-center justify-center text-sm font-bold">
+                      4
+                    </div>
+                    <span className="text-sm">Naira is instantly sent to your bank account</span>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              </div>
+            </CardContent>
+          </Card>
 
-            {/* Navigation */}
-            <div className="text-center mt-12 space-y-4">
-              <Button 
-                onClick={() => navigate('/dashboard')}
-                size="lg"
-                className="bg-brand-blue hover:bg-brand-blue/90 text-white px-8 py-4"
-              >
-                Go to Dashboard <ArrowRight className="ml-2 h-5 w-5" />
+          {/* Action Buttons */}
+          <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <Button 
+              onClick={() => window.location.reload()}
+              variant="outline"
+              className="flex items-center gap-2"
+            >
+              <RefreshCw className="h-4 w-4" />
+              Refresh Status
+            </Button>
+            
+            <Link to="/transactions">
+              <Button className="flex items-center gap-2">
+                View Transaction History
+                <ArrowRight className="h-4 w-4" />
               </Button>
-              <p className="text-gray-600">
-                or <button onClick={() => navigate('/')} className="text-brand-blue hover:underline">return to homepage</button>
-              </p>
-            </div>
-
+            </Link>
           </div>
-        </section>
+
+          {/* Support */}
+          <div className="mt-12 text-center">
+            <Card className="shadow-lg border-0 bg-gradient-to-r from-blue-500 to-green-500">
+              <CardContent className="pt-6">
+                <h3 className="text-xl font-bold text-white mb-4">
+                  Need Help?
+                </h3>
+                <p className="text-white/90 mb-6">
+                  Our support team is available 24/7 to assist you with your transaction.
+                </p>
+                <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                  <Link to="/help">
+                    <Button variant="secondary">
+                      Contact Support
+                    </Button>
+                  </Link>
+                  <Link to="/faq">
+                    <Button variant="outline" className="border-white text-white hover:bg-white/10">
+                      View FAQ
+                    </Button>
+                  </Link>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+        </div>
       </main>
+
       <Footer />
     </div>
   );
