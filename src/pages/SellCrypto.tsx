@@ -62,7 +62,7 @@ const SellCrypto = () => {
     { symbol: "BNB", name: "Binance Coin", networks: ["BEP20"] },
     { symbol: "ADA", name: "Cardano", networks: ["ADA"] },
     { symbol: "SOL", name: "Solana", networks: ["SOL"] },
-    { symbol: "MATIC", name: "Polygon", networks: ["ERC20"] }
+
   ];
 
   // Nigerian banks list (updated and cleaned)
@@ -219,7 +219,7 @@ const SellCrypto = () => {
       'BNB': 0.01,
       'ADA': 1,
       'SOL': 0.1,
-      'MATIC': 1
+
     };
     const minAmount = minAmounts[selectedCrypto] || 1;
     if (parseFloat(amount) < minAmount) {

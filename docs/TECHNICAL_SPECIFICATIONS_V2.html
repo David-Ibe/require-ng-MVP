@@ -1,0 +1,642 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Require.ng Technical Specifications V2</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background-color: #f8f9fa;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            box-shadow: 0 0 20px rgba(0,0,0,0.1);
+        }
+
+        .header {
+            background: linear-gradient(135deg, #00d4ff 0%, #7c3aed 100%);
+            color: white;
+            padding: 2rem;
+            text-align: center;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            margin-bottom: 0.5rem;
+            font-weight: 700;
+        }
+
+        .header h2 {
+            font-size: 1.2rem;
+            opacity: 0.9;
+            font-weight: 300;
+        }
+
+        .content {
+            padding: 2rem;
+        }
+
+        .section {
+            margin-bottom: 3rem;
+            border-bottom: 1px solid #e9ecef;
+            padding-bottom: 2rem;
+        }
+
+        .section:last-child {
+            border-bottom: none;
+        }
+
+        h3 {
+            color: #00d4ff;
+            font-size: 1.8rem;
+            margin-bottom: 1rem;
+            border-bottom: 2px solid #00d4ff;
+            padding-bottom: 0.5rem;
+        }
+
+        h4 {
+            color: #7c3aed;
+            font-size: 1.4rem;
+            margin: 1.5rem 0 1rem 0;
+        }
+
+        h5 {
+            color: #495057;
+            font-size: 1.2rem;
+            margin: 1rem 0 0.5rem 0;
+        }
+
+        p {
+            margin-bottom: 1rem;
+            text-align: justify;
+        }
+
+        ul, ol {
+            margin: 1rem 0;
+            padding-left: 2rem;
+        }
+
+        li {
+            margin-bottom: 0.5rem;
+        }
+
+        .architecture-diagram {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            font-family: 'Courier New', monospace;
+            white-space: pre-line;
+            overflow-x: auto;
+        }
+
+        .code-block {
+            background: #2d3748;
+            color: #e2e8f0;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin: 1rem 0;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+        }
+
+        .highlight {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            border-radius: 4px;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .success {
+            background: #d4edda;
+            border: 1px solid #c3e6cb;
+            border-radius: 4px;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .warning {
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 4px;
+            padding: 1rem;
+            margin: 1rem 0;
+        }
+
+        .table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 1rem 0;
+        }
+
+        .table th, .table td {
+            border: 1px solid #dee2e6;
+            padding: 0.75rem;
+            text-align: left;
+        }
+
+        .table th {
+            background: #00d4ff;
+            color: white;
+            font-weight: 600;
+        }
+
+        .table tr:nth-child(even) {
+            background: #f8f9fa;
+        }
+
+        .toc {
+            background: #f8f9fa;
+            border: 1px solid #dee2e6;
+            border-radius: 8px;
+            padding: 1.5rem;
+            margin: 2rem 0;
+        }
+
+        .toc h4 {
+            margin-top: 0;
+        }
+
+        .toc ul {
+            list-style: none;
+            padding-left: 0;
+        }
+
+        .toc li {
+            margin-bottom: 0.5rem;
+        }
+
+        .toc a {
+            color: #00d4ff;
+            text-decoration: none;
+        }
+
+        .toc a:hover {
+            text-decoration: underline;
+        }
+
+        .footer {
+            background: #343a40;
+            color: white;
+            text-align: center;
+            padding: 2rem;
+            margin-top: 2rem;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .content {
+                padding: 1rem;
+            }
+            
+            .architecture-diagram {
+                font-size: 0.8rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Require.ng Technical Specifications V2</h1>
+            <h2>Two Independent, Synergistic Services Architecture</h2>
+        </div>
+
+        <div class="content">
+            <div class="section">
+                <h3>Executive Summary</h3>
+                <p>This document outlines the technical implementation for Require.ng's dual-service platform, where Require Pay (remittance) and Require Trade (crypto exchange) operate as independent, profitable services while sharing infrastructure and customer base.</p>
+            </div>
+
+            <div class="section">
+                <h3>System Architecture Overview</h3>
+                <h4>High-Level Architecture</h4>
+                <div class="architecture-diagram">┌─────────────────────────────────────────────────────────────┐
+│                    Require.ng Platform                      │
+├─────────────────────────────────────────────────────────────┤
+│  Frontend (React/TypeScript)                                │
+│  ├── Shared Components                                      │
+│  ├── Require Pay Interface                                  │
+│  └── Require Trade Interface                                │
+├─────────────────────────────────────────────────────────────┤
+│  Backend API (Node.js/Express)                              │
+│  ├── Shared Services                                        │
+│  │   ├── Authentication & KYC                               │
+│  │   ├── User Management                                    │
+│  │   └── Notification System                                │
+│  ├── Require Pay Service                                    │
+│  └── Require Trade Service                                  │
+├─────────────────────────────────────────────────────────────┤
+│  External Integrations                                      │
+│  ├── Payment Gateways (Paystack/Flutterwave)               │
+│  ├── Crypto Exchanges (Binance/Coinbase)                   │
+│  ├── KYC Providers (Youverify/Smile Identity)              │
+│  └── Banking APIs                                           │
+└─────────────────────────────────────────────────────────────┘</div>
+            </div>
+
+            <div class="section">
+                <h3>Service 1: Require Pay (Remittance Service)</h3>
+                
+                <h4>Technical Requirements</h4>
+                
+                <h5>1.1 Core Functionality</h5>
+                <ul>
+                    <li><strong>Bidirectional International Money Transfers</strong>: Send money from Nigeria to 50+ countries AND from other countries to Nigeria</li>
+                    <li><strong>Multi-Currency Support</strong>: Support for major global currencies in both directions</li>
+                    <li><strong>Real-time Exchange Rates</strong>: Live rate updates from multiple sources for all currency pairs</li>
+                    <li><strong>Payment Processing</strong>: Integration with global payment gateways (Paystack/Flutterwave for Nigeria, international gateways for other countries)</li>
+                    <li><strong>Blockchain Settlement</strong>: Fast cross-border settlement using crypto for both inbound and outbound transfers</li>
+                </ul>
+
+                <h5>1.2 API Endpoints</h5>
+                <div class="code-block">// Transfer Management
+POST /api/pay/send-money
+GET /api/pay/transfer/:transferId
+GET /api/pay/user/:userId/transfers
+
+// Exchange Rates
+GET /api/pay/exchange-rates
+GET /api/pay/countries
+
+// Payment Processing
+POST /api/pay/payment/callback
+POST /api/pay/payment/verify</div>
+
+                <h5>1.3 Data Models</h5>
+                <div class="code-block">// Transfer Model
+{
+  id: String,
+  userId: String,
+  amount: Number,
+  sendCurrency: String,
+  receiveCurrency: String,
+  senderCountry: String,
+  recipientCountry: String,
+  recipientName: String,
+  recipientBank: String,
+  recipientAccount: String,
+  transferDirection: Enum['outbound', 'inbound'], // outbound: Nigeria to other countries, inbound: other countries to Nigeria
+  transferFee: Number,
+  exchangeRate: Number,
+  totalAmount: Number,
+  status: Enum['pending_payment', 'payment_confirmed', 'processing', 'completed', 'failed'],
+  paymentMethod: String,
+  blockchainTxId: String,
+  createdAt: Date,
+  completedAt: Date
+}</div>
+
+                <h5>1.4 Fee Structure</h5>
+                <ul>
+                    <li><strong>Outbound Transfers (Nigeria to other countries)</strong>: 1.5% of transfer amount (min: ₦750, max: ₦7,500)</li>
+                    <li><strong>Inbound Transfers (Other countries to Nigeria)</strong>: 1.5% of transfer amount (min: $5, max: $50 equivalent)</li>
+                    <li><strong>Exchange Rate Markup</strong>: 2.5% above interbank rates for both directions</li>
+                    <li><strong>Target Margin</strong>: 15-25% per transaction</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>Service 2: Require Trade (Crypto Exchange)</h3>
+                
+                <h4>Technical Requirements</h4>
+                
+                <h5>2.1 Core Functionality</h5>
+                <ul>
+                    <li><strong>Crypto-to-Naira Conversion</strong>: Sell crypto for instant Naira</li>
+                    <li><strong>Multi-Crypto Support</strong>: BTC, ETH, USDT, USDC, BNB</li>
+                    <li><strong>Instant Payouts</strong>: Automated bank transfers</li>
+                    <li><strong>Arbitrage Engine</strong>: Automated crypto trading for profit</li>
+                    <li><strong>Address Generation</strong>: Unique deposit addresses per transaction</li>
+                </ul>
+
+                <h5>2.2 API Endpoints</h5>
+                <div class="code-block">// Trading
+POST /api/trade/sell-crypto
+GET /api/trade/transaction/:transactionId
+GET /api/trade/user/:userId/transactions
+
+// Blockchain Integration
+POST /api/trade/webhook/deposit-confirmed
+GET /api/trade/exchange-rates
+
+// Payout Management
+POST /api/trade/payout/initiate
+GET /api/trade/payout/status/:payoutId</div>
+
+                <h5>2.3 Fee Structure</h5>
+                <ul>
+                    <li><strong>Arbitrage Spread</strong>: 2% below market rate</li>
+                    <li><strong>Transaction Fee</strong>: 0.75% of transaction amount</li>
+                    <li><strong>Target Margin</strong>: 20-30% per transaction</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>Shared Infrastructure</h3>
+                
+                <h4>3.1 Authentication & User Management</h4>
+                <div class="code-block">// User Model
+{
+  id: String,
+  email: String,
+  passwordHash: String,
+  firstName: String,
+  lastName: String,
+  phone: String,
+  kycStatus: Enum['pending', 'verified', 'rejected'],
+  kycVerifiedAt: Date,
+  isActive: Boolean,
+  createdAt: Date,
+  lastLoginAt: Date
+}</div>
+
+                <h4>3.2 Security Requirements</h4>
+                <ul>
+                    <li><strong>JWT Authentication</strong>: Secure token-based authentication</li>
+                    <li><strong>Rate Limiting</strong>: API rate limiting to prevent abuse</li>
+                    <li><strong>Input Validation</strong>: Comprehensive input sanitization</li>
+                    <li><strong>Encryption</strong>: All sensitive data encrypted at rest and in transit</li>
+                    <li><strong>Audit Logging</strong>: Complete audit trail for all transactions</li>
+                </ul>
+
+                <h4>3.3 Database Schema</h4>
+                <div class="code-block">-- Users Table
+CREATE TABLE users (
+  id UUID PRIMARY KEY,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password_hash VARCHAR(255) NOT NULL,
+  first_name VARCHAR(100) NOT NULL,
+  last_name VARCHAR(100) NOT NULL,
+  phone VARCHAR(20),
+  kyc_status VARCHAR(20) DEFAULT 'pending',
+  kyc_verified_at TIMESTAMP,
+  is_active BOOLEAN DEFAULT true,
+  created_at TIMESTAMP DEFAULT NOW(),
+  updated_at TIMESTAMP DEFAULT NOW()
+);</div>
+            </div>
+
+            <div class="section">
+                <h3>External Integrations</h3>
+                
+                <h4>4.1 Payment Gateway Integration</h4>
+                <div class="code-block">// Nigerian Payment Gateways (for outbound transfers)
+const paystackConfig = {
+  secretKey: process.env.PAYSTACK_SECRET_KEY,
+  publicKey: process.env.PAYSTACK_PUBLIC_KEY,
+  webhookSecret: process.env.PAYSTACK_WEBHOOK_SECRET
+};
+
+const flutterwaveConfig = {
+  secretKey: process.env.FLUTTERWAVE_SECRET_KEY,
+  publicKey: process.env.FLUTTERWAVE_PUBLIC_KEY,
+  webhookSecret: process.env.FLUTTERWAVE_WEBHOOK_SECRET
+};
+
+// International Payment Gateways (for inbound transfers)
+const stripeConfig = {
+  secretKey: process.env.STRIPE_SECRET_KEY,
+  publicKey: process.env.STRIPE_PUBLIC_KEY,
+  webhookSecret: process.env.STRIPE_WEBHOOK_SECRET
+};
+
+const paypalConfig = {
+  clientId: process.env.PAYPAL_CLIENT_ID,
+  clientSecret: process.env.PAYPAL_CLIENT_SECRET,
+  mode: process.env.NODE_ENV === 'production' ? 'live' : 'sandbox'
+};</div>
+
+                <h4>4.2 Crypto Exchange Integration</h4>
+                <div class="code-block">// Binance API Integration
+const binanceConfig = {
+  apiKey: process.env.BINANCE_API_KEY,
+  secretKey: process.env.BINANCE_SECRET_KEY,
+  testnet: process.env.NODE_ENV === 'development'
+};
+
+// Supported Operations
+- Get real-time prices for all currency pairs
+- Place buy/sell orders for bidirectional transfers
+- Generate deposit addresses for crypto settlement
+- Monitor transaction confirmations
+- Withdraw crypto to external addresses
+- Multi-currency trading pairs (USD, EUR, GBP, etc.)</div>
+            </div>
+
+            <div class="section">
+                <h3>Performance Requirements</h3>
+                
+                <h4>5.1 Response Times</h4>
+                <ul>
+                    <li><strong>API Response</strong>: &lt; 200ms for all endpoints</li>
+                    <li><strong>Transaction Processing</strong>: &lt; 30 seconds for crypto sales</li>
+                    <li><strong>Outbound Money Transfers (Nigeria to other countries)</strong>: &lt; 5 minutes for completion</li>
+                    <li><strong>Inbound Money Transfers (Other countries to Nigeria)</strong>: &lt; 10 minutes for completion</li>
+                    <li><strong>Exchange Rate Updates</strong>: Real-time (every 30 seconds) for all currency pairs</li>
+                </ul>
+
+                <h4>5.2 Scalability</h4>
+                <ul>
+                    <li><strong>Concurrent Users</strong>: Support 10,000+ concurrent users</li>
+                    <li><strong>Transaction Volume</strong>: Handle 100,000+ transactions daily</li>
+                    <li><strong>Database</strong>: PostgreSQL with read replicas</li>
+                    <li><strong>Caching</strong>: Redis for session management and rate limiting</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>Security Implementation</h3>
+                
+                <h4>6.1 Authentication Security</h4>
+                <div class="code-block">// JWT Implementation
+const jwtConfig = {
+  secret: process.env.JWT_SECRET,
+  expiresIn: '24h',
+  algorithm: 'HS256'
+};
+
+// Password Security
+const passwordConfig = {
+  saltRounds: 12,
+  minLength: 8,
+  requireSpecialChars: true
+};</div>
+
+                <h4>6.2 API Security</h4>
+                <div class="code-block">// Rate Limiting
+const rateLimitConfig = {
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 100, // limit each IP to 100 requests per windowMs
+  message: 'Too many requests from this IP'
+};</div>
+            </div>
+
+            <div class="section">
+                <h3>Business Logic Implementation</h3>
+                
+                <h4>10.1 Require Pay Fee Calculation</h4>
+                <div class="code-block">function calculateTransferFee(amount, transferDirection, currency) {
+  // 1.5% of transfer amount with different min/max based on direction
+  const fee = amount * 0.015;
+  
+  if (transferDirection === 'outbound') {
+    // Nigeria to other countries: min ₦750, max ₦7,500
+    return Math.min(Math.max(fee, 750), 7500);
+  } else {
+    // Other countries to Nigeria: min $5, max $50 equivalent
+    const minFee = currency === 'USD' ? 5 : 5 * getExchangeRate('USD', currency);
+    const maxFee = currency === 'USD' ? 50 : 50 * getExchangeRate('USD', currency);
+    return Math.min(Math.max(fee, minFee), maxFee);
+  }
+}
+
+function calculateExchangeRateMarkup(baseRate, currency) {
+  // Add 2.5% markup to interbank rates for profit
+  const markup = 0.025;
+  return baseRate * (1 + markup);
+}
+
+function processBidirectionalTransfer(transferData) {
+  const { amount, sendCurrency, receiveCurrency, senderCountry, recipientCountry } = transferData;
+  
+  // Determine transfer direction
+  const transferDirection = senderCountry === 'NG' ? 'outbound' : 'inbound';
+  
+  // Calculate fees based on direction
+  const transferFee = calculateTransferFee(amount, transferDirection, sendCurrency);
+  
+  // Apply exchange rate markup
+  const exchangeRate = calculateExchangeRateMarkup(getBaseRate(sendCurrency, receiveCurrency));
+  
+  return {
+    transferDirection,
+    transferFee,
+    exchangeRate,
+    totalAmount: amount + transferFee
+  };
+}</div>
+
+                <h4>10.2 Require Trade Fee Calculation</h4>
+                <div class="code-block">function getExchangeRate(cryptoType) {
+  // Base rates (interbank rates)
+  const baseRates = {
+    'BTC': 45000000, // NGN per BTC
+    'USDT': 1500,    // NGN per USDT
+    'ETH': 3000000   // NGN per ETH
+  };
+  
+  const baseRate = baseRates[cryptoType] || 1500;
+  
+  // Apply 2% spread (buy at 98% of market rate)
+  const spread = 0.02;
+  return baseRate * (1 - spread);
+}
+
+function calculateTransactionFee(amount) {
+  // 0.75% of transaction amount
+  return amount * 0.0075;
+}</div>
+            </div>
+
+            <div class="section">
+                <h3>Monitoring & Analytics</h3>
+                
+                <h4>11.1 Business Metrics</h4>
+                <div class="code-block">// Revenue Tracking
+const revenueMetrics = {
+  payService: {
+    monthlyTransactions: 0,
+    averageTransactionValue: 0,
+    totalFees: 0,
+    totalExchangeMarkup: 0
+  },
+  tradeService: {
+    monthlyTransactions: 0,
+    averageTransactionValue: 0,
+    totalArbitrageSpread: 0,
+    totalTransactionFees: 0
+  },
+  crossService: {
+    usersUsingBothServices: 0,
+    crossServiceConversionRate: 0,
+    averageCustomerLifetimeValue: 0
+  }
+};</div>
+            </div>
+
+            <div class="section">
+                <h3>Compliance & Regulatory</h3>
+                
+                <h4>9.1 Nigerian Regulations</h4>
+                <ul>
+                    <li><strong>CBN Guidelines</strong>: Compliance with Central Bank of Nigeria regulations</li>
+                    <li><strong>SEC Requirements</strong>: Securities and Exchange Commission compliance</li>
+                    <li><strong>NDIC Coverage</strong>: Nigeria Deposit Insurance Corporation requirements</li>
+                </ul>
+
+                <h4>9.2 International Compliance</h4>
+                <ul>
+                    <li><strong>AML/KYC</strong>: Anti-Money Laundering and Know Your Customer</li>
+                    <li><strong>GDPR</strong>: General Data Protection Regulation</li>
+                    <li><strong>PCI DSS</strong>: Payment Card Industry Data Security Standard</li>
+                </ul>
+            </div>
+
+            <div class="section">
+                <h3>Conclusion</h3>
+                
+                <div class="success">
+                    <h4>Key Success Factors:</h4>
+                    <ul>
+                        <li><strong>Modular Architecture</strong>: Easy to maintain and scale individual services</li>
+                        <li><strong>Comprehensive Testing</strong>: Ensures reliability and performance</li>
+                        <li><strong>Security First</strong>: Protects user data and maintains trust</li>
+                        <li><strong>Performance Optimization</strong>: Fast response times and high availability</li>
+                        <li><strong>Compliance Ready</strong>: Meets all regulatory requirements</li>
+                    </ul>
+                </div>
+
+                <p>This technical specification provides a comprehensive framework for implementing Require.ng's dual-service platform. The architecture ensures:</p>
+                
+                <ol>
+                    <li><strong>Independent Service Operation</strong>: Each service can operate and scale independently</li>
+                    <li><strong>Shared Infrastructure Efficiency</strong>: Common components reduce development and operational costs</li>
+                    <li><strong>Security & Compliance</strong>: Robust security measures and regulatory compliance</li>
+                    <li><strong>Scalability</strong>: Architecture designed for growth and high transaction volumes</li>
+                    <li><strong>Maintainability</strong>: Clean separation of concerns and comprehensive testing</li>
+                </ol>
+
+                <p>The implementation follows industry best practices and is designed to support the business model's requirements for both independent profitability and strategic synergy.</p>
+
+                <div class="highlight">
+                    <p><strong>This specification serves as the foundation for building a robust, scalable, and profitable fintech platform that can compete effectively in the Nigerian market while providing value to users worldwide.</strong></p>
+                </div>
+            </div>
+        </div>
+
+        <div class="footer">
+            <p>&copy; 2024 Require.ng - Technical Specifications V2</p>
+            <p>Two Independent, Synergistic Services Architecture</p>
+        </div>
+    </div>
+</body>
+</html>

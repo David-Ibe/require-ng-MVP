@@ -50,7 +50,7 @@ const LiveCryptoRates: React.FC = () => {
     { symbol: 'LTC', name: 'Litecoin', icon: 'Ł' },
     { symbol: 'BCH', name: 'Bitcoin Cash', icon: 'BCH' },
     { symbol: 'AVAX', name: 'Avalanche', icon: 'AVAX' },
-    { symbol: 'MATIC', name: 'Polygon', icon: 'MATIC' },
+
     { symbol: 'DOGE', name: 'Dogecoin', icon: 'Ð' },
     { symbol: 'SHIB', name: 'Shiba Inu', icon: 'SHIB' },
     { symbol: 'USDT', name: 'Tether', icon: '₮' },

@@ -174,6 +174,22 @@ const HowItWorks = () => {
                     ))}
                   </div>
                 </div>
+
+                {/* Add Try Now Button */}
+                <div className="pt-4">
+                  <Link to={service.title.includes("Send Money") ? "/send-money" : "/sell-crypto"}>
+                    <Button 
+                      className={`w-full ${
+                        service.title.includes("Send Money") 
+                          ? "bg-brand-blue hover:bg-brand-blue/90" 
+                          : "bg-brand-green hover:bg-brand-green/90"
+                      } text-white font-medium px-4 py-2 rounded-lg`}
+                    >
+                      {service.title.includes("Send Money") ? "Require Pay" : "Require Trade"} 
+                      <ArrowRight className="ml-2 h-4 w-4" />
+                    </Button>
+                  </Link>
+                </div>
               </CardContent>
             </Card>
           ))}
@@ -249,11 +265,25 @@ const HowItWorks = () => {
                 Ready to Get Started?
               </h2>
               <p className="text-white/90 mb-6 max-w-2xl mx-auto text-lg">
-                Join our growing community of early adopters who trust Require.ng for fast, secure cross-border payments.
+                Click the buttons below to try our services, or create an account to get started with Require.ng
               </p>
+              <div className="flex flex-col sm:flex-row gap-4 justify-center mb-6">
+                <Link to="/send-money">
+                  <Button size="lg" className="bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold px-8 py-3 rounded-lg">
+                    Require Pay
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
+                <Link to="/sell-crypto">
+                  <Button size="lg" className="bg-brand-green hover:bg-brand-green/90 text-white font-semibold px-8 py-3 rounded-lg">
+                    Require Trade
+                    <ArrowRight className="ml-2 h-4 w-4" />
+                  </Button>
+                </Link>
+              </div>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Link to="/signup">
-                  <Button size="lg" className="bg-bridge-orange hover:bg-bridge-orange/90 text-white font-semibold px-8 py-3 rounded-lg">
+                  <Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 px-8 py-3 rounded-lg">
                     Create Account
                     <ArrowRight className="ml-2 h-4 w-4" />
                   </Button>

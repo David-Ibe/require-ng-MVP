@@ -35,19 +35,9 @@ const AuthModal: React.FC<AuthModalProps> = ({
     <Dialog open={isOpen} onOpenChange={onClose}>
       <DialogContent className="max-w-sm mx-auto bg-white border border-gray-200 shadow-lg rounded-xl">
         <DialogHeader className="text-center pb-4">
-          <div className="flex justify-between items-center mb-3">
-            <DialogTitle className="text-xl font-semibold text-gray-900">
-              {getServiceTitle()}
-            </DialogTitle>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onClose}
-              className="h-6 w-6 p-0 hover:bg-gray-100 rounded-full"
-            >
-              <X className="h-4 w-4" />
-            </Button>
-          </div>
+          <DialogTitle className="text-xl font-semibold text-gray-900">
+            {getServiceTitle()}
+          </DialogTitle>
           <DialogDescription className="text-sm text-gray-600">
             Sign in or create an account to continue
           </DialogDescription>

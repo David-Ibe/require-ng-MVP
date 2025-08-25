@@ -6,6 +6,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
+import AuthModal from "@/components/ui/auth-modal";
 
 const Header = () => {
   const { getRate, loading } = useExchangeRate();
@@ -14,11 +15,42 @@ const Header = () => {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 
+  // Auth Modal States
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authModalData, setAuthModalData] = useState(null);
+  const [authModalService, setAuthModalService] = useState("");
+
   const getUserInitials = () => {
     if (user) {
       return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
     }
     return "U";
+  };
+
+  const handleSignUp = () => {
+    setShowAuthModal(false);
+    navigate("/signup", { 
+      state: { 
+        service: authModalService,
+        data: authModalData
+      }
+    });
+  };
+
+  const handleSignInModal = () => {
+    setShowAuthModal(false);
+    navigate("/signin", { 
+      state: { 
+        service: authModalService,
+        data: authModalData
+      }
+    });
+  };
+
+  const handleCloseAuthModal = () => {
+    setShowAuthModal(false);
+    setAuthModalData(null);
+    setAuthModalService("");
   };
 
   const handleSignIn = () => {
@@ -65,20 +97,36 @@ const Header = () => {
         {/* Center Navigation - Hidden on mobile */}
         <div className="hidden lg:flex items-center space-x-8">
           {/* Main Navigation Links */}
-          <Link 
-            to="/send-money" 
+          <button 
+            onClick={() => {
+              if (isAuthenticated) {
+                navigate('/send-money');
+              } else {
+                setAuthModalService('send-money');
+                setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
+                setShowAuthModal(true);
+              }
+            }}
             className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
           >
             <Send className="h-4 w-4" />
             <span>Send Money</span>
-          </Link>
-          <Link 
-            to="/crypto" 
+          </button>
+          <button 
+            onClick={() => {
+              if (isAuthenticated) {
+                navigate('/sell-crypto');
+              } else {
+                setAuthModalService('sell-crypto');
+                setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
+                setShowAuthModal(true);
+              }
+            }}
             className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-green font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
           >
             <Coins className="h-4 w-4" />
             <span>Sell Crypto</span>
-          </Link>
+          </button>
           <Link 
             to="/live-crypto-rates"
             className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
@@ -178,19 +226,39 @@ const Header = () => {
 
             {/* Main Navigation Links */}
             <div className="space-y-3">
-              <Link 
-                to="/send-money" 
-                className="flex items-center space-x-2 py-2"
-                onClick={() => setIsMobileMenuOpen(false)}
+              <button 
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  if (isAuthenticated) {
+                    navigate('/send-money');
+                  } else {
+                    setAuthModalService('send-money');
+                    setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
+                    setShowAuthModal(true);
+                  }
+                }}
+                className="flex items-center space-x-2 py-2 w-full text-left"
               >
                 <Send className="h-4 w-4" />
                 <span className="text-sm text-gray-600">Send Money</span>
-              </Link>
+              </button>
               
-              <div className="flex items-center space-x-2 py-2">
+              <button 
+                onClick={() => {
+                  setIsMobileMenuOpen(false);
+                  if (isAuthenticated) {
+                    navigate('/sell-crypto');
+                  } else {
+                    setAuthModalService('sell-crypto');
+                    setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
+                    setShowAuthModal(true);
+                  }
+                }}
+                className="flex items-center space-x-2 py-2 w-full text-left"
+              >
                 <Coins className="h-4 w-4" />
                 <span className="text-sm text-gray-600">Sell Crypto</span>
-              </div>
+              </button>
               
               <Link 
                 to="/live-crypto-rates"
@@ -283,6 +351,16 @@ const Header = () => {
           </div>
         </div>
       )}
+      
+      {/* Auth Modal */}
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={handleCloseAuthModal}
+        onSignUp={handleSignUp}
+        onSignIn={handleSignInModal}
+        service={authModalService}
+        data={authModalData}
+      />
     </header>
   );
 };

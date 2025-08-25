@@ -1,9 +1,20 @@
 import { Button } from "@/components/ui/Button";
 import { Separator } from "@/components/ui/separator";
 import { Mail, Phone, MapPin, Twitter, Linkedin, Facebook } from "lucide-react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { useState } from "react";
+import AuthModal from "@/components/ui/auth-modal";
 
 const Footer = () => {
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  
+  // Auth Modal States
+  const [showAuthModal, setShowAuthModal] = useState(false);
+  const [authModalData, setAuthModalData] = useState(null);
+  const [authModalService, setAuthModalService] = useState("");
+
   const handleSocialClick = (platform: string) => {
     // For demo purposes, show alert. In production, these would link to actual social media profiles
     alert(`${platform} link will be implemented soon!`);
@@ -12,6 +23,33 @@ const Footer = () => {
   const handleContactClick = (type: string) => {
     // For demo purposes, show alert. In production, these would open contact forms or dialogs
     alert(`${type} functionality will be implemented soon!`);
+  };
+
+  // Auth Modal Handlers
+  const handleSignUp = () => {
+    setShowAuthModal(false);
+    navigate("/signup", { 
+      state: { 
+        service: authModalService,
+        data: authModalData
+      }
+    });
+  };
+
+  const handleSignIn = () => {
+    setShowAuthModal(false);
+    navigate("/signin", { 
+      state: { 
+        service: authModalService,
+        data: authModalData
+      }
+    });
+  };
+
+  const handleCloseAuthModal = () => {
+    setShowAuthModal(false);
+    setAuthModalData(null);
+    setAuthModalService("");
   };
 
   return (
@@ -61,12 +99,34 @@ const Footer = () => {
           <div className="space-y-4">
             <h3 className="text-xl font-bold text-white font-heading">Services</h3>
             <div className="space-y-3">
-              <Link to="/send-money" className="block text-gray-300 hover:text-brand-green transition-colors">
-                Send Money
-              </Link>
-              <Link to="/sell-crypto" className="block text-gray-300 hover:text-brand-green transition-colors">
-                Sell Crypto
-              </Link>
+              <button 
+                onClick={() => {
+                  if (isAuthenticated) {
+                    navigate('/send-money');
+                  } else {
+                    setAuthModalService('send-money');
+                    setAuthModalData(null);
+                    setShowAuthModal(true);
+                  }
+                }}
+                className="block text-gray-300 hover:text-brand-green transition-colors text-left w-full"
+              >
+                Require Pay
+              </button>
+              <button 
+                onClick={() => {
+                  if (isAuthenticated) {
+                    navigate('/sell-crypto');
+                  } else {
+                    setAuthModalService('sell-crypto');
+                    setAuthModalData(null);
+                    setShowAuthModal(true);
+                  }
+                }}
+                className="block text-gray-300 hover:text-brand-green transition-colors text-left w-full"
+              >
+                Require Trade
+              </button>
               <Link to="/currency-converter" className="block text-gray-300 hover:text-brand-green transition-colors">
                 Currency Converter
               </Link>
@@ -137,6 +197,16 @@ const Footer = () => {
           </div>
         </div>
       </div>
+      
+      {/* Auth Modal */}
+      <AuthModal
+        isOpen={showAuthModal}
+        onClose={handleCloseAuthModal}
+        onSignUp={handleSignUp}
+        onSignIn={handleSignIn}
+        service={authModalService}
+        data={authModalData}
+      />
     </footer>
   );
 };

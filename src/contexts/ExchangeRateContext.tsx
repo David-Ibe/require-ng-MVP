@@ -96,7 +96,7 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
         'litecoin',
         'bitcoin-cash',
         'avalanche-2',
-        'polygon',
+
         'shiba-inu',
         'dogecoin'
       ].join(',');
@@ -128,7 +128,7 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
           'litecoin': 'LTC',
           'bitcoin-cash': 'BCH',
           'avalanche-2': 'AVAX',
-          'polygon': 'MATIC',
+
           'shiba-inu': 'SHIB',
           'dogecoin': 'DOGE'
         };
@@ -166,7 +166,7 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
         LTC: 105,       // Litecoin
         BCH: 520,       // Bitcoin Cash
         AVAX: 42,       // Avalanche
-        MATIC: 1.15,    // Polygon
+
         SHIB: 0.000028, // Shiba Inu
         DOGE: 0.165,    // Dogecoin
         

@@ -50,7 +50,7 @@ const Hero: React.FC = () => {
             </h1>
             
             <p className="text-xl md:text-2xl text-white/90 mb-12 max-w-3xl mx-auto font-light leading-relaxed">
-              Send money worldwide instantly with near-zero fees. Sell crypto for instant Naira. 
+              Send money worldwide instantly with near-zero fees. Convert crypto for instant Naira. 
               Built for Nigeria, powered by blockchain technology.
             </p>
 
@@ -70,7 +70,7 @@ const Hero: React.FC = () => {
                 onClick={handleGetStarted}
                 className="bg-brand-orange hover:bg-brand-orange-dark text-white font-bold px-12 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 border-0 text-lg"
               >
-                Start Sending Money
+                Get Started
               </Button>
               
               <Button 
