@@ -1,4 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { authAPI } from '@/services/api';
+import { toast } from 'sonner';
 
 // User interface
 export interface User {
@@ -53,8 +55,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     const checkAuthStatus = () => {
       try {
         // Check if user is stored in localStorage (in production, use secure storage)
-        const storedUser = localStorage.getItem('require_ng_user');
-        const token = localStorage.getItem('require_ng_token');
+        const storedUser = localStorage.getItem('user');
+        const token = localStorage.getItem('token');
         
         if (storedUser && token) {
           const userData = JSON.parse(storedUser);
@@ -62,8 +64,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         }
       } catch (error) {
         console.error('Error checking auth status:', error);
-        localStorage.removeItem('require_ng_user');
-        localStorage.removeItem('require_ng_token');
+        localStorage.removeItem('user');
+        localStorage.removeItem('token');
       } finally {
         setIsLoading(false);
       }
@@ -75,107 +77,72 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const login = async (email: string, password: string): Promise<boolean> => {
     setIsLoading(true);
     try {
-      // Simulate API call - In production, replace with actual API
-      await new Promise(resolve => setTimeout(resolve, 1500));
+      const response = await authAPI.login({ email, password });
+      const { data } = response;
       
-      // Demo users for testing
-      const demoUsers = [
-        {
-          id: '1',
-          email: 'demo@require.ng',
-          firstName: 'John',
-          lastName: 'Doe',
-          phone: '+234 805 123 4567',
-          isVerified: true,
-          createdAt: '2024-01-15',
-          lastLogin: new Date().toISOString(),
-          profileImage: undefined
-        },
-        {
-          id: '2', 
-          email: 'jane@require.ng',
-          firstName: 'Jane',
-          lastName: 'Smith',
-          phone: '+234 806 987 6543',
-          isVerified: true,
-          createdAt: '2024-02-01',
-          lastLogin: new Date().toISOString(),
-          profileImage: undefined
-        }
-      ];
-
-      // Check credentials (demo logic)
-      const foundUser = demoUsers.find(u => u.email === email);
-      
-      if (foundUser && password === 'demo123') {
-        // Generate demo token
-        const token = 'demo_token_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-        
+      if (data.success) {
         // Store user and token
-        localStorage.setItem('require_ng_user', JSON.stringify(foundUser));
-        localStorage.setItem('require_ng_token', token);
+        localStorage.setItem('user', JSON.stringify(data.user));
+        localStorage.setItem('token', data.token);
         
-        setUser(foundUser);
-        setIsLoading(false);
+        setUser(data.user);
+        toast.success('Login successful!');
         return true;
       } else {
-        setIsLoading(false);
+        toast.error(data.message || 'Login failed');
         return false;
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('Login error:', error);
-      setIsLoading(false);
+      const errorMessage = error.response?.data?.message || 'An unexpected error occurred during login.';
+      toast.error(errorMessage);
       return false;
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const register = async (userData: RegisterData): Promise<boolean> => {
     setIsLoading(true);
     try {
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 2000));
+      const response = await authAPI.register(userData);
+      const { data } = response;
       
-      // Create new user
-      const newUser: User = {
-        id: Date.now().toString(),
-        email: userData.email,
-        firstName: userData.firstName,
-        lastName: userData.lastName,
-        phone: userData.phone,
-        isVerified: false, // Would need email verification in production
-        createdAt: new Date().toISOString(),
-        lastLogin: new Date().toISOString()
-      };
-
-      // Generate token
-      const token = 'demo_token_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
-      
-      // Store user and token
-      localStorage.setItem('require_ng_user', JSON.stringify(newUser));
-      localStorage.setItem('require_ng_token', token);
-      
-      setUser(newUser);
-      setIsLoading(false);
-      return true;
-    } catch (error) {
+      if (data.success) {
+        // Store user and token
+        localStorage.setItem('user', JSON.stringify(data.user));
+        localStorage.setItem('token', data.token);
+        
+        setUser(data.user);
+        toast.success('Registration successful!');
+        return true;
+      } else {
+        toast.error(data.message || 'Registration failed');
+        return false;
+      }
+    } catch (error: any) {
       console.error('Registration error:', error);
-      setIsLoading(false);
+      const errorMessage = error.response?.data?.message || 'An unexpected error occurred during registration.';
+      toast.error(errorMessage);
       return false;
+    } finally {
+      setIsLoading(false);
     }
   };
 
   const logout = () => {
     // Clear storage
-    localStorage.removeItem('require_ng_user');
-    localStorage.removeItem('require_ng_token');
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
     setUser(null);
+    toast.info('Logged out successfully!');
   };
 
   const updateUser = (userData: Partial<User>) => {
     if (user) {
       const updatedUser = { ...user, ...userData };
       setUser(updatedUser);
-      localStorage.setItem('require_ng_user', JSON.stringify(updatedUser));
+      localStorage.setItem('user', JSON.stringify(updatedUser));
     }
   };
 
