@@ -6,9 +6,9 @@ module.exports = {
     connection: {
       host: process.env.DB_HOST || 'localhost',
       port: process.env.DB_PORT || 5432,
-      database: process.env.DB_NAME || 'requireng_db',
+      database: process.env.DB_NAME || 'requireng',
       user: process.env.DB_USER || 'postgres',
-      password: process.env.DB_PASSWORD || 'password'
+      password: 'kymoby85$'
     },
     pool: {
       min: 2,

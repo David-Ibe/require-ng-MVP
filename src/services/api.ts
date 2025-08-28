@@ -45,10 +45,13 @@ export const authAPI = {
     password: string;
     firstName: string;
     lastName: string;
+    phone?: string;
   }) => api.post('/auth/register', data),
 
   login: (data: { email: string; password: string }) =>
     api.post('/auth/login', data),
+
+  getProfile: () => api.get('/auth/profile'),
 
   verifyKYC: (data: {
     userId: string;
@@ -57,6 +60,24 @@ export const authAPI = {
   }) => api.post('/auth/kyc/verify', data),
 
   getKYCStatus: (userId: string) => api.get(`/auth/kyc/status/${userId}`),
+};
+
+// Exchange Rates API
+export const exchangeRatesAPI = {
+  getAllRates: (refresh?: boolean) => 
+    api.get(`/exchange-rates${refresh ? '?refresh=true' : ''}`),
+  
+  getLiveRates: () => api.get('/exchange-rates/live'),
+  
+  getRate: (fromCurrency: string, toCurrency: string) => 
+    api.get(`/exchange-rates/${fromCurrency}/${toCurrency}`),
+  
+  updateRate: (data: {
+    from_currency: string;
+    to_currency: string;
+    rate: number;
+    source: string;
+  }) => api.post('/exchange-rates/update', data),
 };
 
 // Trade API (Crypto to Naira)

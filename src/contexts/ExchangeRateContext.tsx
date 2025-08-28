@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
+import { exchangeRatesAPI } from '@/services/api';
 
 interface ExchangeRateData {
   [key: string]: number;
@@ -15,6 +16,7 @@ interface ExchangeRateContextType {
   error: string;
   lastUpdated: Date | null;
   fetchRates: (baseCurrency?: string) => Promise<void>;
+  fetchLiveRates: () => Promise<void>;
   fetchCryptoPrices: () => Promise<void>;
   getRate: (fromCurrency: string, toCurrency: string) => number;
   getCryptoPrice: (cryptoId: string) => number;
@@ -43,8 +45,12 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
     setError('');
     
     try {
-      // Using exchangerate-api.com (free tier)
-      const response = await fetch(`https://api.exchangerate-api.com/v4/latest/${baseCurrency}`);
+      console.log('🔄 Fetching live exchange rates from external APIs...');
+      
+      // Fetch live rates directly from external APIs
+      const response = await fetch(
+        `https://api.exchangerate-api.com/v4/latest/${baseCurrency}`
+      );
       
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
@@ -52,28 +58,40 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
       
       const data = await response.json();
       
-      if (data.rates) {
-        setRates(data.rates);
+      if (data && data.rates) {
+        const ratesData: ExchangeRateData = {};
+        
+        // Convert API response to our format
+        Object.entries(data.rates).forEach(([currency, rate]) => {
+          ratesData[`${baseCurrency}_${currency}`] = parseFloat(rate as string);
+        });
+        
+        setRates(ratesData);
         setLastUpdated(new Date());
+        console.log('✅ Live exchange rates loaded:', Object.keys(ratesData).length, 'rates');
+        console.log('📈 Sample rates:', {
+          USD_NGN: ratesData['USD_NGN'],
+          USD_EUR: ratesData['USD_EUR'],
+          USD_GBP: ratesData['USD_GBP']
+        });
       } else {
-        throw new Error('Invalid response format');
+        throw new Error('Invalid response format from exchange rate API');
       }
     } catch (err) {
-      console.error('Error fetching exchange rates:', err);
+      console.error('❌ Error fetching exchange rates:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch exchange rates');
       
       // Set fallback rates for common currencies (using current market rates)
       setRates({
-        USD: 1,
-        EUR: 0.85,
-        GBP: 0.73,
-        NGN: 1600.00,  // Updated to current market rate
-        CAD: 1.25,
-        AUD: 1.35,
-        JPY: 110.0,
-        CHF: 0.92,
-        CNY: 6.45,
-        INR: 74.0,
+        USD_NGN: 1600.00,
+        EUR_NGN: 1700.00,
+        GBP_NGN: 2100.00,
+        NGN_USD: 0.000625,
+        NGN_EUR: 0.000588,
+        NGN_GBP: 0.000476,
+        BTC_NGN: 85000000.00,
+        ETH_NGN: 2800000.00,
+        USDT_NGN: 1600.00,
       });
     } finally {
       setLoading(false);
@@ -196,31 +214,45 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
   const getRate = (fromCurrency: string, toCurrency: string): number => {
     if (fromCurrency === toCurrency) return 1;
     
-    // If we have rates for the base currency (USD), we can calculate cross-rates
-    if (rates[fromCurrency] && rates[toCurrency]) {
-      return rates[toCurrency] / rates[fromCurrency];
+    // Check if we have the direct rate
+    const directKey = `${fromCurrency}_${toCurrency}`;
+    if (rates[directKey]) {
+      return rates[directKey];
+    }
+    
+    // Check if we have the reverse rate
+    const reverseKey = `${toCurrency}_${fromCurrency}`;
+    if (rates[reverseKey]) {
+      return 1 / rates[reverseKey];
+    }
+    
+    // For crypto rates, check cryptoPrices
+    if (fromCurrency === 'BTC' || fromCurrency === 'ETH' || fromCurrency === 'USDT') {
+      const cryptoPrice = cryptoPrices[fromCurrency];
+      if (cryptoPrice) {
+        if (toCurrency === 'USD') {
+          return cryptoPrice;
+        } else if (toCurrency === 'NGN') {
+          const usdToNgn = rates['USD_NGN'] || 1600;
+          return cryptoPrice * usdToNgn;
+        }
+      }
     }
     
     // Fallback rates for common pairs
-    const fallbackRates: { [key: string]: { [key: string]: number } } = {
-      NGN: {
-        USD: 1 / 1600.00,
-        EUR: 1 / 1700.0,
-        GBP: 1 / 2100.0,
-      },
-      USD: {
-        NGN: 1600.00,
-        EUR: 0.85,
-        GBP: 0.73,
-      },
-      EUR: {
-        NGN: 1700.0,
-        USD: 1.18,
-        GBP: 0.86,
-      },
+    const fallbackRates: { [key: string]: number } = {
+      'USD_NGN': 1600.00,
+      'EUR_NGN': 1700.00,
+      'GBP_NGN': 2100.00,
+      'NGN_USD': 0.000625,
+      'NGN_EUR': 0.000588,
+      'NGN_GBP': 0.000476,
+      'BTC_NGN': 85000000.00,
+      'ETH_NGN': 2800000.00,
+      'USDT_NGN': 1600.00,
     };
     
-    return fallbackRates[fromCurrency]?.[toCurrency] || 1;
+    return fallbackRates[directKey] || fallbackRates[reverseKey] || 1;
   };
 
   const getCryptoPrice = (cryptoId: string): number => {
@@ -270,11 +302,16 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
     return amount * rate;
   };
 
+  // Fetch live rates function
+  const fetchLiveRates = async () => {
+    await fetchRates('USD');
+  };
+
   // Fetch rates and crypto prices on mount
   useEffect(() => {
     const fetchAllData = async () => {
       await Promise.all([
-        fetchRates(),
+        fetchRates('USD'), // Always fetch live rates
         fetchCryptoPrices()
       ]);
     };
@@ -283,7 +320,7 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
     
     // Refresh rates every 5 minutes
     const ratesInterval = setInterval(() => {
-      fetchRates();
+      fetchRates('USD');
     }, 5 * 60 * 1000);
     
     // Refresh crypto prices every 2 minutes
@@ -304,6 +341,7 @@ export const ExchangeRateProvider: React.FC<ExchangeRateProviderProps> = ({ chil
     error,
     lastUpdated,
     fetchRates,
+    fetchLiveRates,
     fetchCryptoPrices,
     getRate,
     getCryptoPrice,

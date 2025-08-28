@@ -9,7 +9,7 @@ const PORT = process.env.PORT || 5000;
 // Security middleware
 app.use(helmet());
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:3000',
+  origin: ['http://localhost:3000', 'http://localhost:5173', 'http://127.0.0.1:5173'],
   credentials: true
 }));
 
@@ -48,9 +48,14 @@ app.get('/', (req, res) => {
 });
 
 // API Routes
-app.use('/api/auth', require('./src/routes/auth'));
-app.use('/api/trade', require('./src/routes/trade'));
-app.use('/api/pay', require('./src/routes/pay'));
+app.use('/api/auth', require('./routes/auth'));
+app.use('/api/exchange-rates', require('./routes/exchange-rates'));
+app.use('/api/users', require('./routes/users'));
+app.use('/api/wallets', require('./routes/wallets'));
+app.use('/api/transactions', require('./routes/transactions'));
+app.use('/api/payments', require('./routes/payments'));
+app.use('/api/crypto', require('./routes/crypto'));
+app.use('/api/kyc', require('./routes/kyc'));
 
 // Error handling middleware
 app.use((err, req, res, next) => {

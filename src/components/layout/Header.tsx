@@ -163,6 +163,12 @@ const Header = () => {
                 >
                   Dashboard
                 </Link>
+                <Link 
+                  to="/wallet"
+                  className="text-brand-charcoal-light hover:text-brand-green font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
+                >
+                  Wallet
+                </Link>
                 <div className="flex items-center space-x-2">
                   <Avatar className="h-9 w-9">
                     <AvatarImage src={user?.profileImage} />
@@ -310,6 +316,13 @@ const Header = () => {
                   >
                     <User className="h-4 w-4" />
                     <span className="text-sm">Dashboard</span>
+                  </Link>
+                  <Link 
+                    to="/wallet"
+                    className="flex items-center space-x-2 py-2 text-gray-600 hover:text-gray-900"
+                    onClick={() => setIsMobileMenuOpen(false)}
+                  >
+                    <span className="text-sm">Wallet</span>
                   </Link>
                   <Button 
                     onClick={() => { logout(); navigate('/'); setIsMobileMenuOpen(false); }}

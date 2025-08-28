@@ -1,8 +1,12 @@
 const express = require('express');
 const router = express.Router();
 
-router.post('/upload', (req, res) => {
-  res.json({ success: true, message: 'KYC document uploaded' });
+// Submit KYC
+router.post('/submit', (req, res) => {
+  res.json({ 
+    success: true, 
+    message: 'KYC endpoint - to be implemented' 
+  });
 });
 
 module.exports = router;

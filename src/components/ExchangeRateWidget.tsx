@@ -8,19 +8,13 @@ import { useExchangeRate } from '@/contexts/ExchangeRateContext';
 interface ExchangeRateWidgetProps {
   className?: string;
   showRefreshButton?: boolean;
-  currencies?: Array<{ from: string; to: string; label?: string }>;
 }
 
 const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   className = '',
   showRefreshButton = true,
-  currencies = [
-    { from: 'USD', to: 'NGN', label: 'USD/NGN' },
-    { from: 'EUR', to: 'NGN', label: 'EUR/NGN' },
-    { from: 'GBP', to: 'NGN', label: 'GBP/NGN' },
-  ]
 }) => {
-  const { getRate, loading, error, lastUpdated, fetchRates } = useExchangeRate();
+  const { getRate, loading, error, lastUpdated, fetchRates, cryptoPrices, formatCryptoPrice } = useExchangeRate();
 
   const formatRate = (rate: number): string => {
     return rate.toFixed(2);
@@ -67,40 +61,98 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
           </div>
         )}
         
-        <div className="grid gap-3">
-          {currencies.map(({ from, to, label }) => {
-            const rate = getRate(from, to);
-            const previousRate = rate * 0.999; // Simulate previous rate for demo
-            const isUp = rate > previousRate;
-            
-            return (
-              <div key={`${from}-${to}`} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-2">
-                  <span className="font-medium text-sm">
-                    {label || `${from}/${to}`}
-                  </span>
-                  <div className="flex items-center gap-1">
-                    {isUp ? (
-                      <TrendingUp className="h-3 w-3 text-green-600" />
-                    ) : (
-                      <TrendingDown className="h-3 w-3 text-red-600" />
-                    )}
+        <div className="grid md:grid-cols-2 gap-6">
+          {/* 5 Currencies */}
+          <div>
+            <h3 className="font-semibold mb-3 text-brand-charcoal-dark">Currencies</h3>
+            <div className="space-y-3">
+              {[
+                { from: 'USD', to: 'NGN', label: 'USD/NGN' },
+                { from: 'EUR', to: 'NGN', label: 'EUR/NGN' },
+                { from: 'GBP', to: 'NGN', label: 'GBP/NGN' },
+                { from: 'USD', to: 'EUR', label: 'USD/EUR' },
+                { from: 'USD', to: 'GBP', label: 'USD/GBP' },
+              ].map(({ from, to, label }) => {
+                const rate = getRate(from, to);
+                const previousRate = rate * 0.999; // Simulate previous rate for demo
+                const isUp = rate > previousRate;
+                
+                return (
+                  <div key={`${from}-${to}`} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-sm">
+                        {label || `${from}/${to}`}
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {isUp ? (
+                          <TrendingUp className="h-3 w-3 text-green-600" />
+                        ) : (
+                          <TrendingDown className="h-3 w-3 text-red-600" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-lg">
+                        {formatRate(rate)}
+                      </span>
+                      <Badge 
+                        variant={isUp ? "default" : "secondary"}
+                        className={`text-xs ${isUp ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
+                      >
+                        {isUp ? '+' : '-'}0.01%
+                      </Badge>
+                    </div>
                   </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="font-bold text-lg">
-                    {formatRate(rate)}
-                  </span>
-                  <Badge 
-                    variant={isUp ? "default" : "secondary"}
-                    className={`text-xs ${isUp ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
-                  >
-                    {isUp ? '+' : '-'}0.01%
-                  </Badge>
-                </div>
-              </div>
-            );
-          })}
+                );
+              })}
+            </div>
+          </div>
+
+          {/* 5 Cryptocurrencies */}
+          <div>
+            <h3 className="font-semibold mb-3 text-brand-charcoal-dark">Cryptocurrencies</h3>
+            <div className="space-y-3">
+              {[
+                { symbol: 'BTC', name: 'Bitcoin' },
+                { symbol: 'ETH', name: 'Ethereum' },
+                { symbol: 'USDT', name: 'Tether' },
+                { symbol: 'BNB', name: 'Binance Coin' },
+                { symbol: 'SOL', name: 'Solana' },
+              ].map(({ symbol, name }) => {
+                const price = cryptoPrices[symbol] || 0;
+                const previousPrice = price * 0.999; // Simulate previous price for demo
+                const isUp = price > previousPrice;
+                
+                return (
+                  <div key={symbol} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-sm">
+                        {symbol}/USD
+                      </span>
+                      <div className="flex items-center gap-1">
+                        {isUp ? (
+                          <TrendingUp className="h-3 w-3 text-green-600" />
+                        ) : (
+                          <TrendingDown className="h-3 w-3 text-red-600" />
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-bold text-lg">
+                        {formatCryptoPrice(symbol, 'USD')}
+                      </span>
+                      <Badge 
+                        variant={isUp ? "default" : "secondary"}
+                        className={`text-xs ${isUp ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
+                      >
+                        {isUp ? '+' : '-'}0.01%
+                      </Badge>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
         </div>
         
         {loading && (

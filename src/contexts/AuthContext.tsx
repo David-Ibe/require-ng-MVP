@@ -77,6 +77,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const login = async (email: string, password: string): Promise<boolean> => {
     setIsLoading(true);
     try {
+      // Demo login bypass for development
+      if (email === 'demo@require.ng' && password === 'demo123') {
+        const demoUser = {
+          id: 'demo-user-123',
+          email: 'demo@require.ng',
+          firstName: 'Demo',
+          lastName: 'User',
+          phone: '+2348012345678',
+          isVerified: true,
+          createdAt: new Date().toISOString(),
+          lastLogin: new Date().toISOString(),
+          profileImage: undefined
+        };
+        
+        localStorage.setItem('user', JSON.stringify(demoUser));
+        localStorage.setItem('token', 'demo-token-123');
+        
+        setUser(demoUser);
+        toast.success('Demo login successful!');
+        return true;
+      }
+
+      // Try backend login
       const response = await authAPI.login({ email, password });
       const { data } = response;
       
@@ -94,6 +117,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     } catch (error: any) {
       console.error('Login error:', error);
+      // If backend is not available, suggest demo credentials
+      if (error.code === 'ERR_NETWORK' || error.response?.status === 500) {
+        toast.error('Backend server not available. Use demo credentials: demo@require.ng / demo123');
+        return false;
+      }
       const errorMessage = error.response?.data?.message || 'An unexpected error occurred during login.';
       toast.error(errorMessage);
       return false;
@@ -105,6 +133,29 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
   const register = async (userData: RegisterData): Promise<boolean> => {
     setIsLoading(true);
     try {
+      // Demo registration bypass for development
+      if (userData.email === 'demo@require.ng') {
+        const demoUser = {
+          id: 'demo-user-123',
+          email: userData.email,
+          firstName: userData.firstName,
+          lastName: userData.lastName,
+          phone: userData.phone || '+2348012345678',
+          isVerified: true,
+          createdAt: new Date().toISOString(),
+          lastLogin: new Date().toISOString(),
+          profileImage: undefined
+        };
+        
+        localStorage.setItem('user', JSON.stringify(demoUser));
+        localStorage.setItem('token', 'demo-token-123');
+        
+        setUser(demoUser);
+        toast.success('Demo registration successful!');
+        return true;
+      }
+
+      // Try backend registration
       const response = await authAPI.register(userData);
       const { data } = response;
       
@@ -122,6 +173,11 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       }
     } catch (error: any) {
       console.error('Registration error:', error);
+      // If backend is not available, suggest demo credentials
+      if (error.code === 'ERR_NETWORK' || error.response?.status === 500) {
+        toast.error('Backend server not available. Use demo credentials: demo@require.ng / demo123');
+        return false;
+      }
       const errorMessage = error.response?.data?.message || 'An unexpected error occurred during registration.';
       toast.error(errorMessage);
       return false;

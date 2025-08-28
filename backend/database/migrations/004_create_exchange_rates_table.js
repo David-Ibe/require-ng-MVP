@@ -36,9 +36,7 @@ exports.up = function(knex) {
     table.index(['valid_from', 'valid_until']);
     
     // Unique constraint for active rates
-    table.unique(['from_currency', 'to_currency', 'source'], {
-      predicate: knex.where('is_active', true)
-    });
+    table.unique(['from_currency', 'to_currency', 'source']);
   });
 };
 
