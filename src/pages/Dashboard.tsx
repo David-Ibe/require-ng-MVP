@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -6,15 +6,20 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { 
   Wallet, 
   Send, 
-  TrendingUp, 
-  ArrowUpRight,
   ArrowDownRight,
+  ArrowUpRight,
   Eye,
   EyeOff,
   DollarSign,
   Activity,
   RefreshCw,
-  LogOut
+  LogOut,
+  TrendingUp,
+  TrendingDown,
+  Clock,
+  Shield,
+  Zap,
+  Repeat
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -22,47 +27,66 @@ import { useExchangeRate } from "@/contexts/ExchangeRateContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useScrollToTop } from "@/hooks";
+import WalletService from "@/services/walletService";
 
 const Dashboard = () => {
   const { user: authUser, logout } = useAuth();
   const { getRate } = useExchangeRate();
   const navigate = useNavigate();
   const [showBalance, setShowBalance] = useState(true);
-  
-  const walletData = {
-    ngnBalance: 187500.00,
-    usdBalance: 1250.75,
-    usdtBalance: 500.00,
-    totalTransactions: 47,
-    thisMonth: 12
-  };
-
-  const recentTransactions = [
-    {
-      id: 1,
-      type: 'sent',
-      amount: 50000,
-      currency: 'NGN',
-      recipient: 'John Doe',
-      date: '2024-01-15T10:30:00Z',
-      status: 'completed'
-    },
-    {
-      id: 2,
-      type: 'received',
-      amount: 250,
-      currency: 'USD',
-      sender: 'Sarah Smith',
-      date: '2024-01-14T15:45:00Z',
-      status: 'completed'
-    }
-  ];
+  const [loading, setLoading] = useState(false);
+  const [walletData, setWalletData] = useState<any>(null);
+  const [recentTransactions, setRecentTransactions] = useState<any[]>([]);
+  const [walletService] = useState(new WalletService());
 
   useScrollToTop();
+
+  // Initialize wallet data
+  useEffect(() => {
+    if (authUser?.id) {
+      initializeWallet();
+    }
+  }, [authUser]);
+
+  const initializeWallet = async () => {
+    try {
+      setLoading(true);
+      let wallet = await walletService.getWallet(authUser.id);
+      
+      if (!wallet) {
+        wallet = await walletService.createWallet(authUser.id);
+      }
+
+      setWalletData(wallet);
+
+      // Load recent transactions
+      const transactions = await walletService.getTransactionHistory(wallet.id, 5);
+      setRecentTransactions(transactions);
+
+      // Subscribe to real-time updates
+      const unsubscribeWallet = walletService.subscribeToWalletUpdates(wallet.id, (updatedWallet) => {
+        setWalletData(updatedWallet);
+      });
+
+      const unsubscribeTransactions = walletService.subscribeToTransactionUpdates(wallet.id, (updatedTransactions) => {
+        setRecentTransactions(updatedTransactions.slice(0, 5));
+      });
+
+      return () => {
+        unsubscribeWallet();
+        unsubscribeTransactions();
+      };
+    } catch (error) {
+      console.error('Error initializing wallet:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const formatCurrency = (amount: number, currency: string) => {
     if (currency === 'NGN') return `₦${amount.toLocaleString()}`;
     if (currency === 'USD') return `$${amount.toLocaleString()}`;
+    if (currency === 'USDT') return `${amount.toLocaleString()} USDT`;
     return `${amount.toLocaleString()} ${currency}`;
   };
 
@@ -79,43 +103,63 @@ const Dashboard = () => {
     switch (type) {
       case 'sent': return <ArrowUpRight className="h-4 w-4 text-red-500" />;
       case 'received': return <ArrowDownRight className="h-4 w-4 text-green-500" />;
+      case 'swap': return <Repeat className="h-4 w-4 text-blue-500" />;
       default: return <Activity className="h-4 w-4 text-gray-500" />;
     }
   };
 
-  const totalBalanceUSD = walletData.usdBalance + (walletData.ngnBalance / getRate('USD', 'NGN')) + walletData.usdtBalance;
+  const getTransactionLabel = (transaction: any) => {
+    switch (transaction.type) {
+      case 'sent': return `Sent to ${transaction.recipient || 'Unknown'}`;
+      case 'received': return `Received from ${transaction.sender || 'Unknown'}`;
+      case 'swap': return `Swapped ${transaction.fromCurrency} to ${transaction.toCurrency}`;
+      default: return 'Transaction';
+    }
+  };
+
+  const totalBalanceUSD = walletData ? 
+    walletData.balances.USD + 
+    (walletData.balances.NGN / getRate('USD', 'NGN')) + 
+    walletData.balances.USDT : 0;
 
   const handleLogout = () => {
     logout();
     navigate('/');
   };
 
+  const getBalanceChange = () => {
+    // Mock data - in real app, this would come from historical data
+    return { percentage: 2.5, isPositive: true };
+  };
+
+  const balanceChange = getBalanceChange();
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="min-h-screen bg-gradient-to-br from-gray-50 to-gray-100">
       <Header />
       
-      <main className="container mx-auto px-4 py-8 max-w-6xl">
-        {/* Welcome Section */}
+      <main className="container mx-auto px-4 py-6 max-w-5xl">
+        {/* Command Center Header */}
         <div className="mb-8">
           <div className="flex items-center justify-between">
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                Hi, {authUser?.firstName}!
+              <h1 className="text-2xl font-bold text-gray-900 mb-1">
+                Your Financial Command Center
               </h1>
-              <p className="text-gray-600">
-                Here's what's happening with your account today
+              <p className="text-gray-600 text-sm">
+                Secure • Transparent • User-Controlled
               </p>
             </div>
-            <div className="flex items-center gap-3">
-                             <Button 
-                 variant="outline" 
-                 size="sm" 
-                 onClick={() => setShowBalance(!showBalance)}
-                 className="flex items-center gap-2 text-gray-900 font-medium"
-               >
-                 {showBalance ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                 {showBalance ? 'Hide' : 'Show'} Balance
-               </Button>
+            <div className="flex items-center gap-2">
+              <Button 
+                variant="ghost" 
+                size="sm" 
+                onClick={() => setShowBalance(!showBalance)}
+                className="flex items-center gap-2 text-gray-600 hover:text-gray-900"
+              >
+                {showBalance ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                <span className="hidden sm:inline">{showBalance ? 'Hide' : 'Show'}</span>
+              </Button>
               <Button 
                 variant="ghost" 
                 size="sm" 
@@ -123,199 +167,208 @@ const Dashboard = () => {
                 className="flex items-center gap-2 text-gray-600 hover:text-red-600"
               >
                 <LogOut className="h-4 w-4" />
-                Sign Out
+                <span className="hidden sm:inline">Sign Out</span>
               </Button>
             </div>
           </div>
         </div>
 
-        {/* Quick Actions */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-8">
+        {/* Primary Balance Display */}
+        <Card className="mb-6 bg-gradient-to-r from-brand-blue to-brand-blue-dark text-white border-0 shadow-lg">
+          <CardContent className="p-8">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-3">
+                <Shield className="h-6 w-6 text-white/80" />
+                <span className="text-sm font-medium text-white/80">Total Portfolio Value</span>
+              </div>
+              <Badge variant="secondary" className="bg-white/20 text-white border-0">
+                <Clock className="h-3 w-3 mr-1" />
+                Live
+              </Badge>
+            </div>
+            <div className="text-4xl font-bold mb-2">
+              {showBalance ? `$${totalBalanceUSD.toLocaleString()}` : '****'}
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              {balanceChange.isPositive ? (
+                <TrendingUp className="h-4 w-4 text-green-300" />
+              ) : (
+                <TrendingDown className="h-4 w-4 text-red-300" />
+              )}
+              <span className="text-white/80">
+                {balanceChange.isPositive ? '+' : ''}{balanceChange.percentage}% this month
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Core Action Buttons */}
+        <div className="grid grid-cols-3 gap-4 mb-8">
           <Button 
             onClick={() => navigate('/wallet')}
-            className="h-20 flex flex-col items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 hover:border-brand-blue"
+            className="h-16 flex flex-col items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 hover:border-brand-blue shadow-sm"
           >
-            <Wallet className="h-6 w-6 text-brand-blue" />
-            <span className="font-medium">Open Wallet</span>
+            <Wallet className="h-5 w-5 text-brand-blue" />
+            <span className="text-sm font-medium">Send & Receive</span>
           </Button>
           
           <Button 
-            onClick={() => navigate('/send-money')}
-            className="h-20 flex flex-col items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 hover:border-brand-green"
+            onClick={() => navigate('/wallet')}
+            className="h-16 flex flex-col items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 hover:border-brand-green shadow-sm"
           >
-            <Send className="h-6 w-6 text-brand-green" />
-            <span className="font-medium">Send Money</span>
+            <Repeat className="h-5 w-5 text-brand-green" />
+            <span className="text-sm font-medium">Currency Swap</span>
           </Button>
           
           <Button 
-            onClick={() => navigate('/sell-crypto')}
-            className="h-20 flex flex-col items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 hover:border-brand-orange"
+            onClick={() => navigate('/wallet')}
+            className="h-16 flex flex-col items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 hover:border-brand-orange shadow-sm"
           >
-            <TrendingUp className="h-6 w-6 text-brand-orange" />
-            <span className="font-medium">Sell Crypto</span>
+            <Activity className="h-5 w-5 text-brand-orange" />
+            <span className="text-sm font-medium">Transaction History</span>
           </Button>
         </div>
 
-        {/* Balance Overview */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mb-8">
-          {/* Total Balance */}
-          <Card className="bg-gradient-to-br from-brand-blue to-brand-blue-dark text-white">
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium text-white">Total Balance</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold mb-2">
-                {showBalance ? `$${totalBalanceUSD.toLocaleString()}` : '****'}
-              </div>
-              <div className="flex items-center gap-2 text-sm text-white">
-                <TrendingUp className="h-4 w-4" />
-                <span>+2.5% this month</span>
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Transaction Stats */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">This Month</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="text-3xl font-bold mb-2 text-gray-900">
-                {walletData.thisMonth}
-              </div>
-                              <div className="text-sm text-gray-700">
-                  transactions completed
-                </div>
-            </CardContent>
-          </Card>
-
-          {/* Account Status */}
-          <Card>
-            <CardHeader className="pb-3">
-              <CardTitle className="text-sm font-medium">Account Status</CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="flex items-center gap-2 mb-2">
-                <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-                <span className="font-medium text-gray-900">Verified</span>
-              </div>
-              <div className="text-sm text-gray-700">
-                All features unlocked
-              </div>
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Balances and Recent Activity */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-          {/* Currency Balances */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <DollarSign className="h-5 w-5" />
-                Your Balances
+        {/* Asset Overview and Activity */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Multi-Currency Portfolio */}
+          <Card className="bg-white shadow-sm border-0">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <DollarSign className="h-5 w-5 text-brand-blue" />
+                Your Assets
               </CardTitle>
+              <p className="text-sm text-gray-600">Multi-currency portfolio for global transactions</p>
             </CardHeader>
             <CardContent className="space-y-4">
-              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center">
-                    <span className="text-green-600 font-bold text-sm">$</span>
+              {walletData ? Object.entries(walletData.balances).map(([currency, amount]) => (
+                <div key={currency} className="flex items-center justify-between p-4 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-10 h-10 rounded-full flex items-center justify-center ${
+                      currency === 'USD' ? 'bg-green-100' :
+                      currency === 'NGN' ? 'bg-blue-100' :
+                      currency === 'USDT' ? 'bg-purple-100' : 'bg-gray-100'
+                    }`}>
+                      <span className={`font-bold text-sm ${
+                        currency === 'USD' ? 'text-green-600' :
+                        currency === 'NGN' ? 'text-blue-600' :
+                        currency === 'USDT' ? 'text-purple-600' : 'text-gray-600'
+                      }`}>
+                        {currency === 'USD' ? '$' : currency === 'NGN' ? '₦' : '₮'}
+                      </span>
+                    </div>
+                    <div>
+                      <div className="font-semibold text-gray-900">{currency}</div>
+                      <div className="text-sm text-gray-600">
+                        {currency === 'USD' ? 'US Dollar' : 
+                         currency === 'NGN' ? 'Nigerian Naira' : 
+                         currency === 'USDT' ? 'Tether USD' : currency}
+                      </div>
+                    </div>
                   </div>
-                  <div>
-                    <div className="font-medium">USD</div>
-                    <div className="text-sm text-gray-700">US Dollar</div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-bold">
-                    {showBalance ? formatCurrency(walletData.usdBalance, 'USD') : '****'}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-blue-100 rounded-full flex items-center justify-center">
-                    <span className="text-blue-600 font-bold text-sm">₦</span>
-                  </div>
-                  <div>
-                    <div className="font-medium">NGN</div>
-                    <div className="text-sm text-gray-700">Nigerian Naira</div>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <div className="font-bold">
-                    {showBalance ? formatCurrency(walletData.ngnBalance, 'NGN') : '****'}
-                  </div>
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                    <span className="text-purple-600 font-bold text-sm">₮</span>
-                  </div>
-                  <div>
-                    <div className="font-medium">USDT</div>
-                    <div className="text-sm text-gray-700">Tether USD</div>
+                  <div className="text-right">
+                    <div className="font-bold text-gray-900">
+                      {showBalance ? formatCurrency(amount as number, currency) : '****'}
+                    </div>
+                    {currency !== 'USD' && (
+                      <div className="text-xs text-gray-500">
+                        ≈ ${((amount as number) / getRate('USD', currency)).toFixed(2)}
+                      </div>
+                    )}
                   </div>
                 </div>
-                <div className="text-right">
-                  <div className="font-bold">
-                    {showBalance ? formatCurrency(walletData.usdtBalance, 'USDT') : '****'}
-                  </div>
+              )) : (
+                <div className="text-center py-8 text-gray-500">
+                  {loading ? (
+                    <div className="flex items-center justify-center gap-2">
+                      <RefreshCw className="h-4 w-4 animate-spin" />
+                      Loading assets...
+                    </div>
+                  ) : (
+                    'No wallet data available'
+                  )}
                 </div>
-              </div>
+              )}
             </CardContent>
           </Card>
 
-          {/* Recent Transactions */}
-          <Card>
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-5 w-5" />
+          {/* Recent Activity */}
+          <Card className="bg-white shadow-sm border-0">
+            <CardHeader className="pb-4">
+              <CardTitle className="flex items-center gap-2 text-lg">
+                <Activity className="h-5 w-5 text-brand-orange" />
                 Recent Activity
               </CardTitle>
+              <p className="text-sm text-gray-600">Your latest financial transactions</p>
             </CardHeader>
             <CardContent>
-              <div className="space-y-4">
-                {recentTransactions.map((transaction) => (
-                  <div key={transaction.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <div className="space-y-3">
+                {recentTransactions.length > 0 ? recentTransactions.map((transaction) => (
+                  <div key={transaction.id} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-gray-100 transition-colors">
                     <div className="flex items-center gap-3">
                       {getTransactionIcon(transaction.type)}
                       <div>
-                        <div className="font-medium text-sm">
-                          {transaction.type === 'sent' && `Sent to ${transaction.recipient}`}
-                          {transaction.type === 'received' && `Received from ${transaction.sender}`}
+                        <div className="font-medium text-sm text-gray-900">
+                          {getTransactionLabel(transaction)}
                         </div>
-                        <div className="text-xs text-gray-700">
+                        <div className="text-xs text-gray-600">
                           {formatDate(transaction.date)}
                         </div>
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="font-medium text-sm">
+                      <div className="font-medium text-sm text-gray-900">
                         {formatCurrency(transaction.amount, transaction.currency)}
                       </div>
-                      <Badge variant="secondary" className="text-xs">
+                      <Badge 
+                        variant="secondary" 
+                        className={`text-xs ${
+                          transaction.status === 'completed' ? 'bg-green-100 text-green-700' :
+                          transaction.status === 'pending' ? 'bg-yellow-100 text-yellow-700' :
+                          'bg-gray-100 text-gray-700'
+                        }`}
+                      >
                         {transaction.status}
                       </Badge>
                     </div>
                   </div>
-                ))}
+                )) : (
+                  <div className="text-center py-8 text-gray-500">
+                    <Activity className="h-8 w-8 mx-auto mb-2 text-gray-400" />
+                    <p className="text-sm">No recent transactions</p>
+                  </div>
+                )}
               </div>
               
               <Button 
                 variant="outline" 
-                className="w-full mt-4"
+                className="w-full mt-4 border-gray-200 hover:border-brand-blue hover:text-brand-blue"
                 onClick={() => navigate('/wallet')}
               >
-                View All Transactions
+                View Full History
               </Button>
             </CardContent>
           </Card>
         </div>
+
+        {/* Security Status */}
+        <Card className="mt-6 bg-white shadow-sm border-0">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-3">
+                <Shield className="h-5 w-5 text-green-600" />
+                <div>
+                  <div className="font-semibold text-gray-900">Account Security</div>
+                  <div className="text-sm text-gray-600">Your assets are protected by blockchain technology</div>
+                </div>
+              </div>
+              <Badge variant="secondary" className="bg-green-100 text-green-700 border-0">
+                <Zap className="h-3 w-3 mr-1" />
+                Secure
+              </Badge>
+            </div>
+          </CardContent>
+        </Card>
       </main>
       
       <Footer />
