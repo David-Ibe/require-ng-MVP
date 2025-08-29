@@ -1,22 +1,22 @@
 import axios from 'axios';
 
-// API base URL
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000/api';
-
-// Create axios instance
+// Create axios instance with same-origin base URL (goes through Vite proxy)
 const api = axios.create({
-  baseURL: API_BASE_URL,
-  headers: {
-    'Content-Type': 'application/json',
-  },
+  baseURL: '/api',
+  timeout: 30000,
 });
 
-// Request interceptor to add auth token
+// Add auth interceptor
 api.interceptors.request.use(
-  (config) => {
-    const token = localStorage.getItem('token');
-    if (token) {
-      config.headers.Authorization = `Bearer ${token}`;
+  async (config) => {
+    try {
+      // Get JWT token from localStorage (from backend login)
+      const token = localStorage.getItem('token');
+      if (token) {
+        config.headers.Authorization = `Bearer ${token}`;
+      }
+    } catch (_) {
+      // ignore, fallback to unauthenticated request
     }
     return config;
   },
@@ -25,132 +25,105 @@ api.interceptors.request.use(
   }
 );
 
-// Response interceptor for error handling
+// Add response interceptor for error handling
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) {
-      localStorage.removeItem('token');
-      localStorage.removeItem('user');
-      window.location.href = '/signin';
-    }
+    console.error('API Error:', error.response?.data || error.message);
     return Promise.reject(error);
   }
 );
 
 // Auth API
 export const authAPI = {
-  register: (data: {
-    email: string;
-    password: string;
-    firstName: string;
-    lastName: string;
-    phone?: string;
-  }) => api.post('/auth/register', data),
+  login: (credentials: { email: string; password: string }) =>
+    api.post('/auth/login', credentials),
+  register: (userData: { email: string; password: string; firstName: string; lastName: string }) =>
+    api.post('/auth/register', userData),
+  verifyEmail: (token: string) => api.post('/auth/verify-email', { token }),
+  forgotPassword: (email: string) => api.post('/auth/forgot-password', { email }),
+  resetPassword: (token: string, password: string) =>
+    api.post('/auth/reset-password', { token, password }),
+  refreshToken: () => api.post('/auth/refresh-token'),
+  logout: () => api.post('/auth/logout'),
+};
 
-  login: (data: { email: string; password: string }) =>
-    api.post('/auth/login', data),
-
-  getProfile: () => api.get('/auth/profile'),
-
-  verifyKYC: (data: {
-    userId: string;
-    idNumber: string;
-    idType: string;
-  }) => api.post('/auth/kyc/verify', data),
-
-  getKYCStatus: (userId: string) => api.get(`/auth/kyc/status/${userId}`),
+// User API
+export const userAPI = {
+  getProfile: () => api.get('/users/profile'),
+  updateProfile: (data: any) => api.put('/users/profile', data),
+  uploadKYC: (formData: FormData) =>
+    api.post('/users/kyc', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  getKYCStatus: () => api.get('/users/kyc/status'),
 };
 
 // Exchange Rates API
 export const exchangeRatesAPI = {
   getAllRates: (refresh?: boolean) => 
     api.get(`/exchange-rates${refresh ? '?refresh=true' : ''}`),
-  
   getLiveRates: () => api.get('/exchange-rates/live'),
-  
-  getRate: (fromCurrency: string, toCurrency: string) => 
-    api.get(`/exchange-rates/${fromCurrency}/${toCurrency}`),
-  
-  updateRate: (data: {
-    from_currency: string;
-    to_currency: string;
-    rate: number;
-    source: string;
-  }) => api.post('/exchange-rates/update', data),
+  updateRates: (rates: any) => api.post('/exchange-rates/update', rates),
 };
 
-// Trade API (Crypto to Naira)
-export const tradeAPI = {
-  sellCrypto: (data: {
-    userId: string;
-    cryptoType: string;
-    amount: number;
-    bankAccount: string;
-    bankCode: string;
-  }) => api.post('/trade/sell-crypto', data),
-
-  getTransactionStatus: (transactionId: string) =>
-    api.get(`/trade/transaction/${transactionId}`),
-
-  getUserTransactions: (userId: string) =>
-    api.get(`/trade/user/${userId}/transactions`),
-
-  // Webhook endpoint (for testing)
-  confirmDeposit: (data: {
-    address: string;
-    amount: number;
-    txid: string;
-    confirmations: number;
-  }) => api.post('/trade/webhook/deposit-confirmed', data),
+// Wallet API
+export const walletAPI = {
+  getMe: () => api.get('/wallets/me'),
+  createWallet: (cryptoType: string) => api.post('/wallets/create', { cryptoType }),
+  getBalance: (cryptoType: string) => api.get(`/wallets/balance/${cryptoType}`),
+  send: (data: { amount: number; currency: string; recipientAddress: string }) =>
+    api.post('/wallets/send', data),
+  swap: (data: { fromCurrency: string; toCurrency: string; amount: number; rate: number }) =>
+    api.post('/wallets/swap', data),
+  getSupportedCryptos: () => api.get('/wallets/supported-cryptos'),
+  validateAddress: (address: string, cryptoType: string) =>
+    api.post('/wallets/validate-address', { address, cryptoType }),
+  getTransactions: (userId: string, limit = 50) =>
+    api.get(`/transactions/user/${userId}?limit=${limit}`),
+  // CRITICAL: Wallet address permanence endpoints for Require.ng consistency
+  getPermanentAddress: (cryptoType: string) => api.get(`/wallets/permanent-address/${cryptoType}`),
+  validatePermanence: () => api.get('/wallets/validate-permanence'),
+  lockAddresses: (cryptoTypes: string[]) => api.post('/wallets/lock-addresses', { cryptoTypes })
 };
 
-// Pay API (Naira to Global)
-export const payAPI = {
-  sendMoney: (data: {
-    userId: string;
-    amount: number;
-    recipientName: string;
-    recipientBank: string;
-    recipientAccount: string;
-    recipientCountry: string;
-    paymentMethod: string;
-  }) => api.post('/pay/send-money', data),
-
-  getTransferStatus: (transferId: string) =>
-    api.get(`/pay/transfer/${transferId}`),
-
-  getUserTransfers: (userId: string) =>
-    api.get(`/pay/user/${userId}/transfers`),
-
-  getCountries: () => api.get('/pay/countries'),
-
-  getExchangeRates: () => api.get('/pay/exchange-rates'),
-
-  // Payment callback (for testing)
-  paymentCallback: (data: {
-    transferId: string;
-    paymentStatus: string;
-    transactionId: string;
-  }) => api.post('/pay/payment/callback', data),
+// Swap API
+export const swapAPI = {
+  getRate: (fromCurrency: string, toCurrency: string) =>
+    api.get(`/swap/rate/${fromCurrency}/${toCurrency}`),
+  calculate: (data: { fromCurrency: string; toCurrency: string; amount: number }) =>
+    api.post('/swap/calculate', data),
+  execute: (data: { fromCurrency: string; toCurrency: string; amount: number }) =>
+    api.post('/swap/execute', data),
+  getHistory: (limit = 20) => api.get(`/swap/history?limit=${limit}`),
+  getPairs: () => api.get('/swap/pairs'),
+  validate: (data: { fromCurrency: string; toCurrency: string; amount: number }) =>
+    api.post('/swap/validate', data)
 };
 
-// Utility functions
-export const formatCurrency = (amount: number, currency: string = 'NGN') => {
-  return new Intl.NumberFormat('en-NG', {
-    style: 'currency',
-    currency,
-  }).format(amount);
+// Crypto API
+export const cryptoAPI = {
+  getPrices: () => api.get('/crypto/prices'),
+  getMarketData: () => api.get('/crypto/market-data'),
+  getPriceHistory: (symbol: string, days: number) =>
+    api.get(`/crypto/price-history/${symbol}?days=${days}`),
 };
 
-export const formatDate = (date: string | Date) => {
-  return new Intl.DateTimeFormat('en-NG', {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  }).format(new Date(date));
+// Payments API
+export const paymentsAPI = {
+  createPayment: (data: any) => api.post('/payments/create', data),
+  getPaymentStatus: (paymentId: string) => api.get(`/payments/${paymentId}/status`),
+  getPaymentHistory: () => api.get('/payments/history'),
+};
+
+// KYC API
+export const kycAPI = {
+  submitDocument: (formData: FormData) =>
+    api.post('/kyc/submit', formData, {
+      headers: { 'Content-Type': 'multipart/form-data' },
+    }),
+  getStatus: () => api.get('/kyc/status'),
+  getDocuments: () => api.get('/kyc/documents'),
 };
 
 export default api;
