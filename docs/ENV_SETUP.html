@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Require.ng Environment Setup Guide</title>
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, "Helvetica Neue", Arial, "Noto Sans", "Apple Color Emoji", "Segoe UI Emoji"; line-height: 1.55; margin: 24px; color: #111827; }
+      h1, h2, h3 { color: #0f172a; }
+      code, pre { background: #f8fafc; border: 1px solid #e5e7eb; padding: 2px 4px; border-radius: 4px; }
+      pre { padding: 12px; overflow: auto; }
+      .note { background: #fffbeb; border: 1px solid #fde68a; padding: 12px; border-radius: 8px; }
+      .ok { background: #ecfdf5; border: 1px solid #34d399; padding: 12px; border-radius: 8px; }
+      a { color: #2563eb; text-decoration: none; }
+      a:hover { text-decoration: underline; }
+      ul { margin-top: 4px; }
+      li { margin: 6px 0; }
+      hr { border: 0; border-top: 1px solid #e5e7eb; margin: 28px 0; }
+    </style>
+  </head>
+  <body>
+    <h1>Require.ng – Keys, Tokens, and Environment Configuration</h1>
+    <p>This document lists all environment variables the app expects, why they are needed, and where/how to obtain them. Use it to provision credentials and configure both backend and frontend.</p>
+
+    <div class="note">
+      <strong>Tip:</strong> Keep secrets out of source control. Store them in <code>.env</code> files locally, use secret managers in production (e.g., AWS Secrets Manager, GCP Secret Manager, Vault).
+    </div>
+
+    <hr />
+
+    <h2>Backend (.env)</h2>
+    <h3>1) Database (PostgreSQL)</h3>
+    <ul>
+      <li><code>DB_HOST</code>, <code>DB_PORT</code>, <code>DB_NAME</code>, <code>DB_USER</code>, <code>DB_PASSWORD</code></li>
+    </ul>
+    <p>
+      Provision a PostgreSQL instance (local or managed).
+      <br />
+      • Local: install Postgres from <a href="https://www.postgresql.org/download/" target="_blank" rel="noopener">postgresql.org</a>.
+      <br />
+      • Managed: e.g., <a href="https://render.com/" target="_blank" rel="noopener">Render</a>, <a href="https://railway.app/" target="_blank" rel="noopener">Railway</a>, <a href="https://neon.tech/" target="_blank" rel="noopener">Neon</a>, <a href="https://supabase.com/" target="_blank" rel="noopener">Supabase</a>.
+    </p>
+
+    <h3>2) JWT</h3>
+    <ul>
+      <li><code>JWT_SECRET</code> (long random string), <code>JWT_EXPIRES_IN</code> (e.g., <code>24h</code>)</li>
+    </ul>
+    <p>Generate with: <code>node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"</code></p>
+
+    <h3>3) Firebase Admin (server-side auth verification)</h3>
+    <ul>
+      <li><code>FIREBASE_PROJECT_ID</code>, <code>FIREBASE_PRIVATE_KEY_ID</code>, <code>FIREBASE_PRIVATE_KEY</code>, <code>FIREBASE_CLIENT_EMAIL</code>, <code>FIREBASE_CLIENT_ID</code>, <code>FIREBASE_AUTH_URI</code>, <code>FIREBASE_TOKEN_URI</code>, <code>FIREBASE_AUTH_PROVIDER_X509_CERT_URL</code>, <code>FIREBASE_CLIENT_X509_CERT_URL</code></li>
+    </ul>
+    <p>
+      In <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console</a> → Project Settings → Service Accounts → Generate new private key. Keep it secure. Convert JSON fields to <code>.env</code> entries; escape newlines in <code>FIREBASE_PRIVATE_KEY</code> as <code>\n</code>.
+    </p>
+
+    <h3>4) Key Encryption (wallet private keys)</h3>
+    <ul>
+      <li><code>ENCRYPTION_SECRET</code> – a strong secret used for encrypting private keys.</li>
+    </ul>
+    <p>Generate with: <code>node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"</code></p>
+
+    <h3>5) Blockchain RPC Providers</h3>
+    <ul>
+      <li><code>ETHEREUM_RPC_URL</code> – e.g., <a href="https://www.alchemy.com/" target="_blank" rel="noopener">Alchemy</a>, <a href="https://www.infura.io/" target="_blank" rel="noopener">Infura</a></li>
+      <li><code>POLYGON_RPC_URL</code> – e.g., <a href="https://www.alchemy.com/" target="_blank" rel="noopener">Alchemy</a> or public: <code>https://polygon-rpc.com</code></li>
+      <li><code>BSC_RPC_URL</code> – e.g., <code>https://bsc-dataseed.binance.org</code></li>
+      <li><code>TRON_NETWORK_URL</code> – e.g., <a href="https://www.trongrid.io/" target="_blank" rel="noopener">TronGrid</a></li>
+      <li><code>TRON_PRIVATE_KEY</code> – an operational key for TronWeb initialization. Use a low-privilege key if you only need address generation/queries.</li>
+    </ul>
+    <p>Create accounts at the providers above, generate API keys/endpoints, and paste the HTTPS RPC URLs here.</p>
+
+    <h3>6) Exchange Rates</h3>
+    <ul>
+      <li><code>EXCHANGE_RATE_API_KEY</code> (if using a paid fiat provider). For crypto pricing we use CoinGecko’s public endpoints by default.</li>
+    </ul>
+    <p>
+      • Fiat: <a href="https://www.exchangerate-api.com/" target="_blank" rel="noopener">exchangerate-api.com</a>, <a href="https://openexchangerates.org/" target="_blank" rel="noopener">Open Exchange Rates</a>.
+      <br />
+      • Crypto: <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">CoinGecko API</a> (free tier sufficient for basic usage).
+    </p>
+
+    <h3>7) Server</h3>
+    <ul>
+      <li><code>PORT</code> – backend port (current default: <code>5000</code>)</li>
+      <li><code>NODE_ENV</code> – <code>development</code> or <code>production</code></li>
+    </ul>
+
+    <hr />
+
+    <h2>Frontend (.env)</h2>
+    <h3>Firebase Web (Client Auth)</h3>
+    <ul>
+      <li><code>VITE_FIREBASE_API_KEY</code></li>
+      <li><code>VITE_FIREBASE_AUTH_DOMAIN</code></li>
+      <li><code>VITE_FIREBASE_PROJECT_ID</code></li>
+      <li><code>VITE_FIREBASE_STORAGE_BUCKET</code></li>
+      <li><code>VITE_FIREBASE_MESSAGING_SENDER_ID</code></li>
+      <li><code>VITE_FIREBASE_APP_ID</code></li>
+    </ul>
+    <p>
+      In <a href="https://console.firebase.google.com/" target="_blank" rel="noopener">Firebase Console</a> → Project Settings → General → Your Apps → Web App. Copy the config values and prefix with <code>VITE_</code> as shown.
+    </p>
+
+    <hr />
+
+    <h2>Optional Integrations</h2>
+    <h3>Payments</h3>
+    <ul>
+      <li>Paystack: <code>PAYSTACK_SECRET_KEY</code> – <a href="https://dashboard.paystack.com/#/signup" target="_blank" rel="noopener">Sign up</a></li>
+      <li>Flutterwave: <code>FLUTTERWAVE_SECRET_KEY</code> – <a href="https://flutterwave.com/ng/" target="_blank" rel="noopener">Sign up</a></li>
+    </ul>
+
+    <h3>KYC</h3>
+    <ul>
+      <li>Youverify: <code>YOUVERIFY_API_KEY</code> (+ any org/project IDs) – <a href="https://youverify.co/" target="_blank" rel="noopener">Contact sales / Sign up</a></li>
+    </ul>
+
+    <h3>Market Data</h3>
+    <ul>
+      <li>Binance (if used): <code>BINANCE_API_KEY</code>, <code>BINANCE_API_SECRET</code> – <a href="https://www.binance.com/en/my/settings/api-management" target="_blank" rel="noopener">Create API key</a></li>
+    </ul>
+
+    <hr />
+
+    <h2>Sample .env Files</h2>
+    <h3>Backend (.env)</h3>
+    <pre><code># Database
+DB_HOST=localhost
+DB_PORT=5432
+DB_NAME=require_ng
+DB_USER=postgres
+DB_PASSWORD=your_password
+
+# JWT
+JWT_SECRET=replace_with_long_random_string
+JWT_EXPIRES_IN=24h
+
+# Firebase Admin
+FIREBASE_PROJECT_ID=your_project_id
+FIREBASE_PRIVATE_KEY_ID=your_private_key_id
+FIREBASE_PRIVATE_KEY="-----BEGIN PRIVATE KEY-----\n...\n-----END PRIVATE KEY-----\n"
+FIREBASE_CLIENT_EMAIL=your_client_email@your_project.iam.gserviceaccount.com
+FIREBASE_CLIENT_ID=...
+FIREBASE_AUTH_URI=https://accounts.google.com/o/oauth2/auth
+FIREBASE_TOKEN_URI=https://oauth2.googleapis.com/token
+FIREBASE_AUTH_PROVIDER_X509_CERT_URL=https://www.googleapis.com/oauth2/v1/certs
+FIREBASE_CLIENT_X509_CERT_URL=https://www.googleapis.com/robot/v1/metadata/x509/...
+
+# Encryption for private keys
+ENCRYPTION_SECRET=replace_with_long_random_string
+
+# Blockchain RPC
+ETHEREUM_RPC_URL=https://eth-mainnet.g.alchemy.com/v2/your_key
+POLYGON_RPC_URL=https://polygon-rpc.com
+BSC_RPC_URL=https://bsc-dataseed.binance.org
+TRON_NETWORK_URL=https://api.trongrid.io
+TRON_PRIVATE_KEY=optional_low_priv_key
+
+# Exchange Rates
+EXCHANGE_RATE_API_KEY=optional_if_using_paid_provider
+
+# Server
+PORT=5000
+NODE_ENV=development</code></pre>
+
+    <h3>Frontend (.env)</h3>
+    <pre><code>VITE_FIREBASE_API_KEY=...
+VITE_FIREBASE_AUTH_DOMAIN=...
+VITE_FIREBASE_PROJECT_ID=...
+VITE_FIREBASE_STORAGE_BUCKET=...
+VITE_FIREBASE_MESSAGING_SENDER_ID=...
+VITE_FIREBASE_APP_ID=...</code></pre>
+
+    <hr />
+
+    <h2>Setup Checklist</h2>
+    <ul>
+      <li>Provision PostgreSQL and populate DB env vars</li>
+      <li>Create Firebase project (Web app + Service Account) and set both frontend+backend envs</li>
+      <li>Generate <code>JWT_SECRET</code> and <code>ENCRYPTION_SECRET</code></li>
+      <li>Get RPC URLs (Ethereum, Polygon, BSC, Tron) and set in backend</li>
+      <li>(Optional) Set Payments/KYC/Market APIs</li>
+      <li>Run backend migrations</li>
+      <li>Start backend on <code>5000</code> and frontend (Vite) with proxy to <code>/api</code></li>
+    </ul>
+
+    <div class="ok">
+      <strong>Security Best Practices:</strong>
+      <ul>
+        <li>Never commit real secrets to git.</li>
+        <li>Use separate credentials per environment (dev/stage/prod).</li>
+        <li>Scope API keys minimally; rotate regularly.</li>
+        <li>Store blockchain private keys encrypted and access-controlled.</li>
+      </ul>
+    </div>
+
+  </body>
+  </html>
+
+
