@@ -1,4 +1,5 @@
 export { default as Button } from './Button';
+export { default as ReceiveCrypto } from './ReceiveCrypto';
 
 // UI Components
 export * from './ui';

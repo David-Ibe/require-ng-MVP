@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/Button';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useExchangeRate } from '@/hooks/useExchangeRate';
+import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 
 const MoneyTransfer: React.FC = () => {
   const [sendAmount, setSendAmount] = useState<string>('15000');
@@ -12,8 +12,9 @@ const MoneyTransfer: React.FC = () => {
   const [sendCurrency, setSendCurrency] = useState<string>('NGN');
   const [receiveCurrency, setReceiveCurrency] = useState<string>('USD');
 
-  // Use custom hook for exchange rate
-  const { exchangeRate, loading, error, fetchRate } = useExchangeRate(sendCurrency, receiveCurrency);
+  // Use real-time rates context
+  const { rates, loading, error, refreshRates } = useRealTimeRates();
+  const exchangeRate = rates[sendCurrency]?.[receiveCurrency.toLowerCase()] || 1;
 
   // Calculate transfer fee (1.5% of send amount)
   const transferFee = parseFloat(sendAmount) * 0.015;
@@ -114,13 +115,13 @@ const MoneyTransfer: React.FC = () => {
                 <span className="font-medium">
                   1 {receiveCurrency} = ₦{exchangeRate.toFixed(2)}
                 </span>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={fetchRate}
-                  disabled={loading}
-                  className="h-6 w-6 p-0 text-sm sm:text-base"
-                >
+                                 <Button
+                   variant="ghost"
+                   size="sm"
+                   onClick={refreshRates}
+                   disabled={loading}
+                   className="h-6 w-6 p-0 text-sm sm:text-base"
+                 >
                   <svg
                     className={`h-3 w-3 ${loading ? 'animate-spin' : ''}`}
                     fill="none"

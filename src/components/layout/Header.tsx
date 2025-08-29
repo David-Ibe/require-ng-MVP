@@ -1,7 +1,7 @@
 import { Button } from "@/components/ui/Button";
 import { ChevronDown, Globe, HelpCircle, Calculator, FileText, TrendingUp, Send, Coins, ArrowRight, User, LogOut, Download, Smartphone } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { Link } from "react-router-dom";
 import { useState } from "react";
@@ -9,9 +9,9 @@ import { useNavigate } from "react-router-dom";
 import AuthModal from "@/components/ui/auth-modal";
 
 const Header = () => {
-  const { getRate, loading } = useExchangeRate();
+  const { rates, loading } = useRealTimeRates();
   const { user, isAuthenticated, logout } = useAuth();
-  const usdToNgn = getRate('USD', 'NGN');
+  const usdToNgn = rates['USD']?.ngn || 1600;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const navigate = useNavigate();
 

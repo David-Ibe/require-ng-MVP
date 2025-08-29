@@ -5,20 +5,20 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock } from "lucide-react";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 
 const SendMoneyFlow = () => {
   const [step, setStep] = useState(1);
   const [amount, setAmount] = useState("");
   const [recipientCurrency, setRecipientCurrency] = useState("USD");
-  const { getRate, convertAmount } = useExchangeRate();
+  const { rates } = useRealTimeRates();
 
   const nextStep = () => setStep(step + 1);
   const prevStep = () => setStep(step - 1);
 
   const transferFee = amount ? parseFloat(amount) * 0.015 : 0;
-  const exchangeRate = getRate('NGN', recipientCurrency);
-  const recipientAmount = amount ? convertAmount(parseFloat(amount), 'NGN', recipientCurrency) : 0;
+  const exchangeRate = rates['NGN']?.[recipientCurrency.toLowerCase()] || 1;
+  const recipientAmount = amount ? parseFloat(amount) * exchangeRate : 0;
 
   return (
     <section className="py-16 lg:py-24 bg-gray-50" id="pay">

@@ -7,11 +7,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { TrendingUp, RefreshCw, ArrowRightLeft, Calculator, Info, Copy, Check } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useScrollToTop } from "@/hooks";
 
 const CurrencyConverter = () => {
-  const { getRate, loading, fetchRates } = useExchangeRate();
+  const { rates, loading, refreshRates } = useRealTimeRates();
   const [amount, setAmount] = useState("100");
   const [fromCurrency, setFromCurrency] = useState("USD");
   const [toCurrency, setToCurrency] = useState("NGN");
@@ -44,14 +44,14 @@ const CurrencyConverter = () => {
       return;
     }
 
-    const rate = getRate(fromCurrency, toCurrency);
+    const rate = rates[fromCurrency]?.[toCurrency.toLowerCase()] || 1;
     const converted = parseFloat(amount) * rate;
     setConvertedAmount(converted.toFixed(2));
   };
 
   const handleRefresh = async () => {
     try {
-      await fetchRates();
+      await refreshRates();
       setLastUpdated(new Date());
     } catch (error) {
       console.error("Failed to refresh rates:", error);
@@ -74,7 +74,7 @@ const CurrencyConverter = () => {
     return currencies.find(c => c.code === code)?.symbol || code;
   };
 
-  const currentRate = getRate(fromCurrency, toCurrency);
+      const currentRate = rates[fromCurrency]?.[toCurrency.toLowerCase()] || 1;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -249,7 +249,7 @@ const CurrencyConverter = () => {
                   { from: "GBP", to: "NGN", amount: "100" },
                   { from: "USD", to: "EUR", amount: "100" },
                 ].map((conversion, index) => {
-                  const rate = getRate(conversion.from, conversion.to);
+                  const rate = rates[conversion.from]?.[conversion.to.toLowerCase()] || 1;
                   const result = (parseFloat(conversion.amount) * rate).toFixed(2);
                   return (
                     <div

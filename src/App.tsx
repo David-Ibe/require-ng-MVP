@@ -3,7 +3,7 @@ import { Toaster as Sonner } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { ExchangeRateProvider } from "@/contexts/ExchangeRateContext";
+import { RealTimeRatesProvider } from "@/contexts/RealTimeRatesContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
 import ScrollToTop from "@/components/ScrollToTop";
@@ -33,6 +33,7 @@ import TermsOfService from "./pages/TermsOfService";
 import Compliance from "./pages/Compliance";
 import About from "./pages/About";
 import Wallet from "./pages/Wallet";
+import Transactions from "./pages/Transactions";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -41,8 +42,8 @@ const App = () => (
   <ErrorBoundary>
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <ExchangeRateProvider>
-          <TooltipProvider>
+        <RealTimeRatesProvider>
+            <TooltipProvider>
             <Toaster />
             <Sonner />
             <BrowserRouter>
@@ -80,13 +81,18 @@ const App = () => (
                     <Wallet />
                   </ProtectedRoute>
                 } />
+                <Route path="/transactions" element={
+                  <ProtectedRoute>
+                    <Transactions />
+                  </ProtectedRoute>
+                } />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
                 <Route path="*" element={<NotFound />} />
               </Routes>
               <ChatBot />
             </BrowserRouter>
           </TooltipProvider>
-        </ExchangeRateProvider>
+        </RealTimeRatesProvider>
       </AuthProvider>
     </QueryClientProvider>
   </ErrorBoundary>

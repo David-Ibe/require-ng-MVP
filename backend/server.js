@@ -1,3 +1,6 @@
+// Load environment variables
+require('dotenv').config();
+
 const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
@@ -9,14 +12,14 @@ const PORT = process.env.PORT || 5000;
 // Security middleware
 app.use(helmet());
 app.use(cors({
-  origin: ['http://localhost:3000', 'http://localhost:5173', 'http://127.0.0.1:5173'],
+  origin: ['http://localhost:3000', 'http://localhost:5173', 'http://localhost:8080', 'http://127.0.0.1:5173'],
   credentials: true
 }));
 
-// Rate limiting
+// Rate limiting - increased for development
 const limiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 100 // limit each IP to 100 requests per windowMs
+  max: 10000 // limit each IP to 10000 requests per windowMs (increased for development)
 });
 app.use('/api/', limiter);
 
@@ -41,21 +44,55 @@ app.get('/', (req, res) => {
     endpoints: {
       health: '/health',
       auth: '/api/auth/*',
-      trade: '/api/trade/*',
-      pay: '/api/pay/*'
+      wallets: '/api/wallets/*',
+      exchangeRates: '/api/exchange-rates/*',
+      transactions: '/api/transactions/*'
     }
   });
 });
 
 // API Routes
-app.use('/api/auth', require('./routes/auth'));
-app.use('/api/exchange-rates', require('./routes/exchange-rates'));
-app.use('/api/users', require('./routes/users'));
-app.use('/api/wallets', require('./routes/wallets'));
-app.use('/api/transactions', require('./routes/transactions'));
-app.use('/api/payments', require('./routes/payments'));
-app.use('/api/crypto', require('./routes/crypto'));
-app.use('/api/kyc', require('./routes/kyc'));
+try {
+  app.use('/api/auth', require('./routes/auth'));
+  console.log('✅ Auth routes loaded');
+} catch (error) {
+  console.error('❌ Auth routes failed:', error.message);
+}
+
+try {
+  app.use('/api/wallets', require('./routes/wallets'));
+  console.log('✅ Wallet routes loaded');
+} catch (error) {
+  console.error('❌ Wallet routes failed:', error.message);
+}
+
+try {
+  app.use('/api/exchange-rates', require('./routes/exchange-rates'));
+  console.log('✅ Exchange rates routes loaded');
+} catch (error) {
+  console.error('❌ Exchange rates routes failed:', error.message);
+}
+
+try {
+  app.use('/api/transactions', require('./routes/transactions'));
+  console.log('✅ Transaction routes loaded');
+} catch (error) {
+  console.error('❌ Transaction routes failed:', error.message);
+}
+
+try {
+  app.use('/api/crypto', require('./routes/crypto'));
+  console.log('✅ Crypto routes loaded');
+} catch (error) {
+  console.error('❌ Crypto routes failed:', error.message);
+}
+
+try {
+  app.use('/api/swap', require('./routes/swap'));
+  console.log('✅ Swap routes loaded');
+} catch (error) {
+  console.error('❌ Swap routes failed:', error.message);
+}
 
 // Error handling middleware
 app.use((err, req, res, next) => {
@@ -72,9 +109,10 @@ app.use('*', (req, res) => {
 });
 
 // Start server
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   console.log(`Require.ng API server running on port ${PORT}`);
   console.log(`Health check: http://localhost:${PORT}/health`);
+  console.log(`Server accessible from: http://0.0.0.0:${PORT}`);
 });
 
 module.exports = app;

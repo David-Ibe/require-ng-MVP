@@ -5,15 +5,15 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ArrowRight, Calculator, Wallet, CheckCircle } from "lucide-react";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 
 const SellCryptoFlow = () => {
   const [step, setStep] = useState(1);
   const [cryptoAmount, setCryptoAmount] = useState("");
   const [selectedCrypto, setSelectedCrypto] = useState("USDT");
-  const { getRate, getCryptoPrice, loading } = useExchangeRate();
-  const usdToNgn = getRate('USD', 'NGN');
-  const cryptoUsdPrice = getCryptoPrice(selectedCrypto);
+  const { rates, loading } = useRealTimeRates();
+  const usdToNgn = rates['USD']?.ngn || 1600;
+  const cryptoUsdPrice = rates[selectedCrypto]?.usd || 0;
 
   const exchangeRate = cryptoUsdPrice * usdToNgn; // NGN per 1 unit of selected crypto
 

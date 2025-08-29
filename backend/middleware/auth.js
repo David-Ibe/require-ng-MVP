@@ -1,8 +1,23 @@
 const jwt = require('jsonwebtoken');
 const { db } = require('../config/database');
 const logger = require('../utils/logger');
+let firebaseAdmin;
+try {
+  firebaseAdmin = require('firebase-admin');
+  if (!firebaseAdmin.apps.length) {
+    firebaseAdmin.initializeApp({
+      credential: firebaseAdmin.credential.cert({
+        projectId: process.env.FIREBASE_PROJECT_ID,
+        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
+        privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n')
+      })
+    });
+  }
+} catch (e) {
+  // Firebase not configured; fallback to JWT verification where applicable
+}
 
-// Verify JWT token
+// Verify Firebase ID token (preferred) or fallback JWT token
 const authenticateToken = async (req, res, next) => {
   try {
     const authHeader = req.headers['authorization'];
@@ -15,12 +30,22 @@ const authenticateToken = async (req, res, next) => {
       });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
-    
-    // Get user from database
-    const user = await db('users')
-      .where({ id: decoded.userId })
-      .first();
+    let user = null;
+
+    // Try Firebase first
+    if (firebaseAdmin) {
+      try {
+        const decodedFirebase = await firebaseAdmin.auth().verifyIdToken(token);
+        user = await db('users').where({ id: decodedFirebase.uid }).first();
+      } catch (err) {
+        // If Firebase verification fails, try local JWT
+      }
+    }
+
+    if (!user) {
+      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'kymoby85$');
+      user = await db('users').where({ id: decoded.userId }).first();
+    }
 
     if (!user) {
       return res.status(401).json({

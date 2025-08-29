@@ -20,7 +20,7 @@ import {
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { useScrollToTop } from "@/hooks";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -28,15 +28,14 @@ import { toast } from "sonner";
 const SellCrypto = () => {
   useScrollToTop();
   
-  const { 
-    getCryptoPrice, 
-    getCryptoPriceChange, 
-    formatCryptoPrice,
-    getRate,
+  const {
+    rates,
     loading,
+    refreshRates,
+    fetchCryptoPrices,
     lastUpdated,
-    fetchCryptoPrices
-  } = useExchangeRate();
+    getCryptoPriceChange
+  } = useRealTimeRates();
   
   const navigate = useNavigate();
   
@@ -85,19 +84,40 @@ const SellCrypto = () => {
     { code: "057", name: "Zenith Bank" }
   ];
 
-  // Get live rates
-  const usdToNgn = getRate('USD', 'NGN');
+  // Get live rates - using the new rates structure
+  const usdToNgn = rates['USD']?.ngn || 1600;
   
-  const getCryptoNairaRate = (symbol: string) => {
-    // First try to get direct NGN price from crypto API
-    const directNgnPrice = getCryptoPrice(`${symbol}_NGN`);
-    if (directNgnPrice && directNgnPrice > 0) {
-      return directNgnPrice;
+  const formatCryptoPrice = (symbol: string) => {
+    const cryptoRate = rates[symbol];
+    const price = cryptoRate?.usd || 0;
+    if (price < 0.01) {
+      return `$${price.toFixed(8)}`;
+    } else if (price < 1) {
+      return `$${price.toFixed(6)}`;
+    } else if (price < 100) {
+      return `$${price.toFixed(2)}`;
+    } else {
+      return `$${price.toLocaleString('en-US', { 
+        minimumFractionDigits: 0, 
+        maximumFractionDigits: 0 
+      })}`;
     }
-    
-    // Fallback to USD price * NGN rate
-    const usdPrice = getCryptoPrice(symbol);
-    return usdPrice * usdToNgn;
+  };
+
+  const getCryptoNairaRate = (symbol: string) => {
+    // Get crypto rate from the new structure
+    const cryptoRate = rates[symbol];
+    if (cryptoRate) {
+      // First try to get direct NGN price
+      if (cryptoRate.ngn && cryptoRate.ngn > 0) {
+        return cryptoRate.ngn;
+      }
+      // Fallback to USD price * NGN rate
+      if (cryptoRate.usd && cryptoRate.usd > 0) {
+        return cryptoRate.usd * usdToNgn;
+      }
+    }
+    return 0;
   };
 
   // Calculate Naira value when amount or crypto changes
@@ -114,7 +134,7 @@ const SellCrypto = () => {
     } else {
       setNairaValue(0);
     }
-  }, [amount, selectedCrypto, usdToNgn, getCryptoPrice]);
+  }, [amount, selectedCrypto, usdToNgn, rates]);
 
   const handleRefresh = async () => {
     setRefreshing(true);
@@ -139,7 +159,7 @@ const SellCrypto = () => {
     
     setIsValidatingAccount(true);
     try {
-      const response = await fetch('/api/payments/resolve-account', {
+      const response = await fetch('/api/transactions/resolve-account', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -233,7 +253,7 @@ const SellCrypto = () => {
       console.log('Making API call to /api/require.ng/sell-crypto');
       const selectedBank = nigerianBanks.find(bank => bank.name === bankName);
       
-      const response = await fetch('/api/require.ng/sell-crypto', {
+      const response = await fetch('/api/transactions/sell-crypto', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',

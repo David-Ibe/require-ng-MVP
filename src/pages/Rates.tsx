@@ -8,11 +8,11 @@ import Header from "@/components/layout/Header";
 
 import Footer from "@/components/layout/Footer";
 import ExchangeRateWidget from "@/components/ExchangeRateWidget";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useScrollToTop } from "@/hooks";
 
 const Rates = () => {
-  const { getRate, loading, fetchRates } = useExchangeRate();
+  const { rates, loading, refreshRates } = useRealTimeRates();
   const [amount, setAmount] = useState("100");
   
   // Scroll to top when component mounts

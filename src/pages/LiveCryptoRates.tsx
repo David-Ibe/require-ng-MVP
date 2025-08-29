@@ -4,7 +4,7 @@ import Footer from '@/components/layout/Footer';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
-import { useExchangeRate } from '@/contexts/ExchangeRateContext';
+import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 import { useScrollToTop } from '@/hooks';
 import { 
   RefreshCw, 
@@ -29,8 +29,8 @@ const LiveCryptoRates: React.FC = () => {
     getCryptoPriceChange,
     getCryptoMarketCap,
     getCryptoVolume,
-    formatCryptoPrice
-  } = useExchangeRate();
+    getFormattedCryptoPrice
+  } = useRealTimeRates();
   
   const [currency, setCurrency] = useState<'USD' | 'NGN'>('USD');
   const [sortBy, setSortBy] = useState<'price' | 'change' | 'market_cap'>('market_cap');
@@ -269,7 +269,7 @@ const LiveCryptoRates: React.FC = () => {
                   {/* Price */}
                   <div className="text-center">
                     <div className="text-2xl font-bold text-brand-blue">
-                      {formatCryptoPrice(crypto.symbol, currency)}
+                      {getFormattedCryptoPrice(crypto.symbol, currency)}
                     </div>
                     <div className={`text-sm ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
                       {isPositive ? '+' : ''}{priceChange.toFixed(2)}% (24h)

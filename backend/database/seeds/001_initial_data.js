@@ -26,7 +26,7 @@ exports.seed = async function(knex) {
   const testUser = {
     email: 'test@requireng.com',
     phone_number: '+2348012345678',
-    password_hash: '$2b$12$LQv3c1yqBWVHxkd0LHAkCOYz6TtxMQJqhN8/LewdBPj/RK.s5uOeG', // test123
+    password_hash: '$2a$12$MbUjY70Igq2QWi12hF.N9OETogaW5.MG6wPrXLXD7Qe81FkOQ.Xu.', // test123
     first_name: 'Test',
     last_name: 'User',
     date_of_birth: '1990-01-01',

@@ -60,7 +60,7 @@ const SignIn = () => {
           }
         }, 1000);
       } else {
-        setError("Invalid email or password. Try demo@require.ng with password: demo123");
+        setError("Invalid email or password. Please check your credentials and try again.");
       }
     } catch (err) {
       setError("An error occurred. Please try again.");
@@ -83,13 +83,6 @@ const SignIn = () => {
               <CardDescription className="text-brand-charcoal-light text-sm">
                 Access your Require.ng account
               </CardDescription>
-              
-              {/* Demo credentials info */}
-              <div className="bg-brand-green/10 border border-brand-green/30 rounded-lg p-3 mt-3">
-                <p className="text-xs text-center text-brand-blue font-medium">
-                  <strong>Demo:</strong> demo@require.ng / demo123
-                </p>
-              </div>
             </CardHeader>
             <CardContent className="space-y-4 p-5">
               {/* Error and Success Messages */}

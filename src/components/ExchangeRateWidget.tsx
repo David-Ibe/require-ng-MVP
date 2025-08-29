@@ -3,7 +3,7 @@ import { RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Badge } from '@/components/ui/badge';
-import { useExchangeRate } from '@/contexts/ExchangeRateContext';
+import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 
 interface ExchangeRateWidgetProps {
   className?: string;
@@ -14,7 +14,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   className = '',
   showRefreshButton = true,
 }) => {
-  const { getRate, loading, error, lastUpdated, fetchRates, cryptoPrices, formatCryptoPrice } = useExchangeRate();
+  const { rates, loading, error, refreshRates, lastUpdated, refreshCooldown } = useRealTimeRates();
 
   const formatRate = (rate: number): string => {
     return rate.toFixed(2);
@@ -23,6 +23,22 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   const formatTime = (date: Date | null): string => {
     if (!date) return 'Never';
     return date.toLocaleTimeString();
+  };
+
+  const formatCryptoPrice = (symbol: string, currency: string = 'USD'): string => {
+    const price = rates[symbol]?.[currency.toLowerCase()] || 0;
+    if (price < 0.01) {
+      return `$${price.toFixed(8)}`;
+    } else if (price < 1) {
+      return `$${price.toFixed(6)}`;
+    } else if (price < 100) {
+      return `$${price.toFixed(2)}`;
+    } else {
+      return `$${price.toLocaleString('en-US', {
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0
+      })}`;
+    }
   };
 
   return (
@@ -39,11 +55,17 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => fetchRates()}
-              disabled={loading}
+              onClick={() => refreshRates()}
+              disabled={loading || refreshCooldown > 0}
               className="h-10 w-10 p-0 hover:bg-brand-blue/10 rounded-xl"
+              title={refreshCooldown > 0 ? `Refresh available in ${refreshCooldown}s` : 'Refresh rates'}
             >
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''} text-brand-blue`} />
+              {refreshCooldown > 0 && (
+                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
+                  {refreshCooldown}
+                </span>
+              )}
             </Button>
           )}
         </div>
@@ -73,7 +95,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
                 { from: 'USD', to: 'EUR', label: 'USD/EUR' },
                 { from: 'USD', to: 'GBP', label: 'USD/GBP' },
               ].map(({ from, to, label }) => {
-                const rate = getRate(from, to);
+                const rate = rates[from]?.[to.toLowerCase()] || 1;
                 const previousRate = rate * 0.999; // Simulate previous rate for demo
                 const isUp = rate > previousRate;
                 
@@ -119,7 +141,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
                 { symbol: 'BNB', name: 'Binance Coin' },
                 { symbol: 'SOL', name: 'Solana' },
               ].map(({ symbol, name }) => {
-                const price = cryptoPrices[symbol] || 0;
+                const price = rates[symbol]?.usd || 0;
                 const previousPrice = price * 0.999; // Simulate previous price for demo
                 const isUp = price > previousPrice;
                 

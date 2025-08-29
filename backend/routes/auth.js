@@ -10,11 +10,11 @@ const db = knex(knexfile.development);
 
 // Validation middleware
 const validateRegistration = [
-  body('email').isEmail().normalizeEmail(),
-  body('password').isLength({ min: 6 }),
-  body('firstName').trim().isLength({ min: 2 }),
-  body('lastName').trim().isLength({ min: 2 }),
-  body('phone').optional().isMobilePhone()
+  body('email').isEmail().withMessage('Please provide a valid email address'),
+  body('password').isLength({ min: 6 }).withMessage('Password must be at least 6 characters long'),
+  body('firstName').trim().isLength({ min: 2 }).withMessage('First name must be at least 2 characters long'),
+  body('lastName').trim().isLength({ min: 2 }).withMessage('Last name must be at least 2 characters long'),
+  body('phone').optional().isString().withMessage('Phone number must be a string')
 ];
 
 const validateLogin = [
@@ -23,19 +23,24 @@ const validateLogin = [
 ];
 
 // Register new user
-router.post('/register', validateRegistration, async (req, res) => {
+router.post('/register', async (req, res) => {
   try {
-    // Check for validation errors
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
+    const { email, password, firstName, lastName, phone } = req.body;
+
+    // Basic validation
+    if (!email || !password || !firstName || !lastName) {
       return res.status(400).json({ 
         success: false, 
-        message: 'Validation failed', 
-        errors: errors.array() 
+        message: 'Email, password, first name, and last name are required' 
       });
     }
 
-    const { email, password, firstName, lastName, phone } = req.body;
+    if (password.length < 6) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Password must be at least 6 characters long' 
+      });
+    }
 
     // Check if user already exists
     const existingUser = await db('users').where('email', email).first();
@@ -101,19 +106,17 @@ router.post('/register', validateRegistration, async (req, res) => {
 });
 
 // Login user
-router.post('/login', validateLogin, async (req, res) => {
+router.post('/login', async (req, res) => {
   try {
-    // Check for validation errors
-    const errors = validationResult(req);
-    if (!errors.isEmpty()) {
+    const { email, password } = req.body;
+
+    // Basic validation
+    if (!email || !password) {
       return res.status(400).json({ 
         success: false, 
-        message: 'Validation failed', 
-        errors: errors.array() 
+        message: 'Email and password are required' 
       });
     }
-
-    const { email, password } = req.body;
 
     // Find user by email
     const user = await db('users').where('email', email).first();

@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock, ArrowUpDown, RefreshCw, Wallet, Building2, Smartphone, Copy, Check, DollarSign, Send, Zap, Globe, Lock, Search, ChevronDown } from "lucide-react";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useScrollToTop } from "@/hooks";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
@@ -70,7 +70,7 @@ const SendMoney = () => {
   const [processing, setProcessing] = useState(false);
   const [transactionId, setTransactionId] = useState("");
   
-  const { getRate, convertAmount, loading, fetchRates } = useExchangeRate();
+  const { rates, loading, refreshRates } = useRealTimeRates();
   const navigate = useNavigate();
 
   useScrollToTop();
@@ -355,8 +355,8 @@ const SendMoney = () => {
   };
 
   const transferFee = amount ? calculateFee(parseFloat(amount), sendCurrency) : 0;
-  const exchangeRate = getRate(sendCurrency, receiveCurrency);
-  const recipientAmount = amount ? convertAmount(parseFloat(amount), sendCurrency, receiveCurrency) : 0;
+          const exchangeRate = rates[sendCurrency]?.[receiveCurrency.toLowerCase()] || 1;
+        const recipientAmount = amount ? parseFloat(amount) * exchangeRate : 0;
 
   // Swap currencies function
   const swapCurrencies = () => {
@@ -376,7 +376,7 @@ const SendMoney = () => {
   };
 
   const handleRefreshRates = () => {
-    fetchRates();
+            refreshRates();
   };
 
   // Generate transaction ID

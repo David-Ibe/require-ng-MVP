@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
-import { useExchangeRate } from "@/contexts/ExchangeRateContext";
+import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useScrollToTop } from "@/hooks";
@@ -31,7 +31,7 @@ import WalletService from "@/services/walletService";
 
 const Dashboard = () => {
   const { user: authUser, logout } = useAuth();
-  const { getRate } = useExchangeRate();
+  const { formatCurrency, usdToNgnRate, rates, convertToUSD, convertToNGN } = useRealTimeRates();
   const navigate = useNavigate();
   const [showBalance, setShowBalance] = useState(true);
   const [loading, setLoading] = useState(false);
@@ -52,6 +52,8 @@ const Dashboard = () => {
     try {
       setLoading(true);
       let wallet = await walletService.getWallet(authUser.id);
+      
+
       
       if (!wallet) {
         wallet = await walletService.createWallet(authUser.id);
@@ -83,7 +85,7 @@ const Dashboard = () => {
     }
   };
 
-  const formatCurrency = (amount: number, currency: string) => {
+  const formatCryptoCurrency = (amount: number, currency: string) => {
     if (currency === 'NGN') return `₦${amount.toLocaleString()}`;
     if (currency === 'USD') return `$${amount.toLocaleString()}`;
     if (currency === 'USDT') return `${amount.toLocaleString()} USDT`;
@@ -117,10 +119,32 @@ const Dashboard = () => {
     }
   };
 
-  const totalBalanceUSD = walletData ? 
-    walletData.balances.USD + 
-    (walletData.balances.NGN / getRate('USD', 'NGN')) + 
-    walletData.balances.USDT : 0;
+  // Calculate total portfolio value using real-time rates
+  const calculateTotalPortfolioValue = () => {
+    if (!walletData?.wallets || !rates) return { totalUSD: 0, totalNGN: 0 };
+    
+    let totalUSD = 0;
+    let totalNGN = 0;
+    
+    walletData.wallets.forEach((wallet: any) => {
+      const balance = parseFloat(wallet.balance) || 0;
+      const cryptoType = wallet.cryptoType;
+      
+      // Use real-time rates to convert to USD and NGN
+      const usdValue = convertToUSD(cryptoType, balance);
+      const ngnValue = convertToNGN(cryptoType, balance);
+      
+      totalUSD += usdValue;
+      totalNGN += ngnValue;
+    });
+    
+    return { totalUSD, totalNGN };
+  };
+  
+  const portfolioValue = calculateTotalPortfolioValue();
+  const totalBalanceUSD = portfolioValue.totalUSD;
+  
+
 
   const handleLogout = () => {
     logout();
@@ -144,7 +168,7 @@ const Dashboard = () => {
           <div className="flex items-center justify-between">
             <div>
               <h1 className="text-2xl font-bold text-gray-900 mb-1">
-                Your Financial Command Center
+                {`Hi, ${[authUser?.firstName, authUser?.lastName].filter(Boolean).join(' ')}!`}
               </h1>
               <p className="text-gray-600 text-sm">
                 Secure • Transparent • User-Controlled
@@ -187,7 +211,16 @@ const Dashboard = () => {
               </Badge>
             </div>
             <div className="text-4xl font-bold mb-2">
-              {showBalance ? `$${totalBalanceUSD.toLocaleString()}` : '****'}
+              {showBalance ? (
+                <div>
+                  <div>{formatCurrency(portfolioValue.totalUSD, 'USD')}</div>
+                  <div className="text-2xl text-white/80 mt-1">
+                    {formatCurrency(portfolioValue.totalNGN, 'NGN')}
+                  </div>
+                </div>
+              ) : (
+                '****'
+              )}
             </div>
             <div className="flex items-center gap-2 text-sm">
               {balanceChange.isPositive ? (
@@ -221,7 +254,7 @@ const Dashboard = () => {
           </Button>
           
           <Button 
-            onClick={() => navigate('/wallet')}
+            onClick={() => navigate('/transactions')}
             className="h-16 flex flex-col items-center justify-center gap-2 bg-white hover:bg-gray-50 text-gray-900 border-2 border-gray-200 hover:border-brand-orange shadow-sm"
           >
             <Activity className="h-5 w-5 text-brand-orange" />
@@ -267,12 +300,12 @@ const Dashboard = () => {
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-bold text-gray-900">
-                      {showBalance ? formatCurrency(amount as number, currency) : '****'}
-                    </div>
+                                         <div className="font-bold text-gray-900">
+                       {showBalance ? formatCryptoCurrency(amount as number, currency) : '****'}
+                     </div>
                     {currency !== 'USD' && (
                       <div className="text-xs text-gray-500">
-                        ≈ ${((amount as number) / getRate('USD', currency)).toFixed(2)}
+                        ≈ ${((amount as number) / (rates[currency]?.usd || 1)).toFixed(2)}
                       </div>
                     )}
                   </div>
