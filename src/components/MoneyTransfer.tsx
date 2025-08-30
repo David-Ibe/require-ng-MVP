@@ -56,7 +56,7 @@ const MoneyTransfer: React.FC = () => {
             <Calculator className="h-5 w-5 text-green-600" />
             <CardTitle className="text-xl">Enter Amount</CardTitle>
           </div>
-          <p className="text-sm text-gray-600">How much do you want to send?</p>
+
         </CardHeader>
         
         <CardContent className="space-y-6">

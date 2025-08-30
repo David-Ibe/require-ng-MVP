@@ -1,12 +1,10 @@
 import { useState, useEffect } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/Button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { TrendingUp, RefreshCw, ArrowRightLeft, Calculator, Info, Copy, Check } from "lucide-react";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
+import { TrendingUp, RefreshCw, ArrowRightLeft, Calculator, Info, Copy, Check, ArrowLeft, X } from "lucide-react";
 import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useScrollToTop } from "@/hooks";
 
@@ -18,6 +16,7 @@ const CurrencyConverter = () => {
   const [convertedAmount, setConvertedAmount] = useState("");
   const [lastUpdated, setLastUpdated] = useState(new Date());
   const [copied, setCopied] = useState(false);
+  const [showModal, setShowModal] = useState(true);
 
   useScrollToTop();
 
@@ -74,50 +73,72 @@ const CurrencyConverter = () => {
     return currencies.find(c => c.code === code)?.symbol || code;
   };
 
-      const currentRate = rates[fromCurrency]?.[toCurrency.toLowerCase()] || 1;
+  const handleBack = () => {
+    setShowModal(false);
+  };
+
+  const handleCancel = () => {
+    setShowModal(false);
+  };
+
+  if (!showModal) {
+    return null;
+  }
+
+  const currentRate = rates[fromCurrency]?.[toCurrency.toLowerCase()] || 1;
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <Header />
-      <main className="container mx-auto px-4 py-8">
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold text-foreground mb-2">
-            Currency Converter
-          </h1>
-          <p className="text-muted-foreground">
-            Your reliable currency converter. Fast, free, and always up-to-date.
-          </p>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={handleCancel}>
+      <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
+        <div className="bg-gradient-to-r from-brand-blue to-brand-blue-dark text-white p-6 rounded-t-lg">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleBack}
+                className="p-2 text-white/80 hover:text-white transition-colors mr-2 hover:bg-white/10 rounded-lg"
+                title="Go back"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+              <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                <Calculator className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold">Currency Converter</h2>
+              </div>
+            </div>
+            <button
+              onClick={handleCancel}
+              className="p-2 text-white/80 hover:text-white transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
-        <div className="grid lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2">
-            <Card className="rounded-3xl shadow-2xl border border-gray-100 backdrop-blur-sm">
-              <CardHeader className="bg-gradient-to-r from-brand-blue/5 via-brand-green/5 to-brand-blue/5 rounded-t-3xl border-b border-gray-100 p-8">
+        {/* Content */}
+        <div className="p-6">
+
+          <div className="space-y-6">
+            <Card className="bg-white shadow-sm border border-gray-200">
+              <CardHeader className="pb-4">
                 <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="flex items-center gap-3 text-2xl font-bold text-brand-charcoal-dark mb-3">
-                      <div className="w-10 h-10 bg-gradient-to-r from-brand-blue to-brand-green rounded-xl flex items-center justify-center">
-                        <Calculator className="h-5 w-5 text-white" />
-                      </div>
-                      Currency Converter
-                    </CardTitle>
-                    <CardDescription className="text-lg text-brand-charcoal-light">
-                      Your reliable currency converter. Fast, free, and always up-to-date.
-                    </CardDescription>
-                  </div>
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Calculator className="h-5 w-5 text-brand-blue" />
+                    Convert Currency
+                  </CardTitle>
                   <Button 
                     onClick={handleRefresh}
                     disabled={loading}
-                    variant="ghost"
-                    size="sm"
-                    className="flex items-center gap-2"
+                    className="bg-brand-blue hover:bg-brand-blue/90 text-white px-4 py-2 rounded-lg shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300"
                   >
-                    <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                    <RefreshCw className={`h-4 w-4 mr-2 ${loading ? 'animate-spin' : ''}`} />
                     Refresh
                   </Button>
                 </div>
               </CardHeader>
-              <CardContent className="space-y-8 p-8">
+              <CardContent className="space-y-6">
                 <div className="space-y-2">
                   <Label htmlFor="amount">Amount</Label>
                   <Input
@@ -133,42 +154,42 @@ const CurrencyConverter = () => {
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="space-y-2">
                     <Label>From</Label>
-                    <Select value={fromCurrency} onValueChange={setFromCurrency}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {currencies.map((currency) => (
-                          <SelectItem key={currency.code} value={currency.code}>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{currency.symbol}</span>
-                              <span>{currency.code}</span>
-                              <span className="text-muted-foreground">({currency.name})</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                                         <Select value={fromCurrency} onValueChange={setFromCurrency}>
+                       <SelectTrigger>
+                         <SelectValue />
+                       </SelectTrigger>
+                       <SelectContent>
+                         {currencies.map((currency) => (
+                           <SelectItem key={currency.code} value={currency.code}>
+                             <div className="flex items-center gap-2">
+                               <span className="font-medium">{currency.symbol}</span>
+                               <span>{currency.code}</span>
+                               <span className="text-gray-500">({currency.name})</span>
+                             </div>
+                           </SelectItem>
+                         ))}
+                       </SelectContent>
+                     </Select>
                   </div>
 
                   <div className="space-y-2">
                     <Label>To</Label>
-                    <Select value={toCurrency} onValueChange={setToCurrency}>
-                      <SelectTrigger>
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {currencies.map((currency) => (
-                          <SelectItem key={currency.code} value={currency.code}>
-                            <div className="flex items-center gap-2">
-                              <span className="font-medium">{currency.symbol}</span>
-                              <span>{currency.code}</span>
-                              <span className="text-muted-foreground">({currency.name})</span>
-                            </div>
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                                         <Select value={toCurrency} onValueChange={setToCurrency}>
+                       <SelectTrigger>
+                         <SelectValue />
+                       </SelectTrigger>
+                       <SelectContent>
+                         {currencies.map((currency) => (
+                           <SelectItem key={currency.code} value={currency.code}>
+                             <div className="flex items-center gap-2">
+                               <span className="font-medium">{currency.symbol}</span>
+                               <span>{currency.code}</span>
+                               <span className="text-gray-500">({currency.name})</span>
+                             </div>
+                           </SelectItem>
+                         ))}
+                       </SelectContent>
+                     </Select>
                   </div>
                 </div>
 
@@ -184,61 +205,59 @@ const CurrencyConverter = () => {
                   </Button>
                 </div>
 
-                {convertedAmount && (
-                  <div className="bg-muted/50 rounded-lg p-6">
-                    <div className="text-center space-y-2">
-                      <p className="text-sm text-muted-foreground">Conversion Result</p>
-                      <div className="text-3xl font-bold text-foreground">
-                        {getCurrencySymbol(fromCurrency)}{amount} = {getCurrencySymbol(toCurrency)}{convertedAmount}
-                      </div>
-                      <p className="text-sm text-muted-foreground">
-                        1 {fromCurrency} = {getCurrencySymbol(toCurrency)}{currentRate.toFixed(4)} {toCurrency}
-                      </p>
-                      <Button
-                        onClick={handleCopyResult}
-                        variant="ghost"
-                        size="sm"
-                        className="flex items-center gap-2 mx-auto"
-                      >
-                        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                        {copied ? "Copied!" : "Copy"}
-                      </Button>
-                    </div>
-                  </div>
-                )}
+                                 {convertedAmount && (
+                   <div className="bg-gray-50 rounded-lg p-6 border border-gray-200">
+                     <div className="text-center space-y-2">
+                       <p className="text-sm text-gray-600">Conversion Result</p>
+                       <div className="text-3xl font-bold text-gray-900">
+                         {getCurrencySymbol(fromCurrency)}{amount} = {getCurrencySymbol(toCurrency)}{convertedAmount}
+                       </div>
+                       <p className="text-sm text-gray-600">
+                         1 {fromCurrency} = {getCurrencySymbol(toCurrency)}{currentRate.toFixed(4)} {toCurrency}
+                       </p>
+                       <Button
+                         onClick={handleCopyResult}
+                         variant="ghost"
+                         size="sm"
+                         className="flex items-center gap-2 mx-auto text-brand-blue hover:text-brand-blue/80"
+                       >
+                         {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                         {copied ? "Copied!" : "Copy"}
+                       </Button>
+                     </div>
+                   </div>
+                 )}
               </CardContent>
             </Card>
-          </div>
 
-          <div className="space-y-6">
-            <Card className="shadow-lg border-0">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <TrendingUp className="h-5 w-5" />
+            {/* Current Rate Card */}
+            <Card className="bg-white shadow-sm border border-gray-200">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <TrendingUp className="h-5 w-5 text-brand-blue" />
                   Current Rate
                 </CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="text-center space-y-2">
-                  <div className="text-2xl font-bold text-primary">
+                  <div className="text-2xl font-bold text-brand-green">
                     {getCurrencySymbol(fromCurrency)}1 = {getCurrencySymbol(toCurrency)}{currentRate.toFixed(4)}
                   </div>
-                  <p className="text-sm text-muted-foreground">
+                  <p className="text-sm text-gray-600">
                     {fromCurrency} to {toCurrency}
                   </p>
-                  <p className="text-xs text-muted-foreground">
+                  <p className="text-xs text-gray-500">
                     Last updated: {lastUpdated.toLocaleTimeString()}
                   </p>
                 </div>
               </CardContent>
             </Card>
 
-            <Card className="rounded-3xl shadow-2xl border border-gray-100 backdrop-blur-sm">
-              <CardHeader className="bg-gradient-to-r from-brand-green/5 to-brand-blue/5 rounded-t-3xl border-b border-gray-100 p-6">
-                <CardTitle className="flex items-center gap-3 text-xl font-bold text-brand-charcoal-dark">
-                  <div className="w-8 h-8 bg-gradient-to-r from-brand-green to-brand-blue rounded-lg flex items-center justify-center">
-                    <TrendingUp className="h-4 w-4 text-white" />
-                  </div>
+            {/* Popular Conversions */}
+            <Card className="bg-white shadow-sm border border-gray-200">
+              <CardHeader className="pb-4">
+                <CardTitle className="flex items-center gap-2 text-lg">
+                  <TrendingUp className="h-5 w-5 text-brand-blue" />
                   Popular Conversions
                 </CardTitle>
               </CardHeader>
@@ -254,7 +273,7 @@ const CurrencyConverter = () => {
                   return (
                     <div
                       key={index}
-                      className="flex items-center justify-between p-3 bg-muted/30 rounded-lg cursor-pointer hover:bg-muted/50 transition-colors"
+                      className="flex items-center justify-between p-3 bg-gray-50 rounded-lg cursor-pointer hover:bg-gray-100 transition-colors"
                       onClick={() => {
                         setFromCurrency(conversion.from);
                         setToCurrency(conversion.to);
@@ -265,40 +284,19 @@ const CurrencyConverter = () => {
                         <p className="font-medium">
                           {getCurrencySymbol(conversion.from)}{conversion.amount} {conversion.from}
                         </p>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-sm text-gray-600">
                           {getCurrencySymbol(conversion.to)}{result} {conversion.to}
                         </p>
                       </div>
-                      <ArrowRightLeft className="h-4 w-4 text-muted-foreground" />
+                      <ArrowRightLeft className="h-4 w-4 text-gray-500" />
                     </div>
                   );
                 })}
               </CardContent>
             </Card>
-
-            <Card className="shadow-lg border-0">
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Info className="h-5 w-5" />
-                  About Our Rates
-                </CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm text-muted-foreground">
-                <p>
-                  Our exchange rates are updated every minute to ensure you get the most accurate and current rates.
-                </p>
-                <p>
-                  We offer competitive exchange rates with transparent pricing. No hidden fees or markups.
-                </p>
-                <p>
-                  Rates are sourced from reliable financial data providers and updated in real-time.
-                </p>
-              </CardContent>
-            </Card>
           </div>
         </div>
-      </main>
-      <Footer />
+      </div>
     </div>
   );
 };

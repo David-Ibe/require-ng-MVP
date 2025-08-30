@@ -34,6 +34,7 @@ import Compliance from "./pages/Compliance";
 import About from "./pages/About";
 import Wallet from "./pages/Wallet";
 import Transactions from "./pages/Transactions";
+import Profile from "./pages/Profile";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -84,6 +85,11 @@ const App = () => (
                 <Route path="/transactions" element={
                   <ProtectedRoute>
                     <Transactions />
+                  </ProtectedRoute>
+                } />
+                <Route path="/profile" element={
+                  <ProtectedRoute>
+                    <Profile />
                   </ProtectedRoute>
                 } />
                 {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}

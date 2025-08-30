@@ -28,12 +28,26 @@ app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
 
 // Health check endpoint
-app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
-    timestamp: new Date().toISOString(),
-    service: 'Require.ng API'
-  });
+app.get('/health', async (req, res) => {
+  try {
+    const { testConnection } = require('./config/database');
+    const dbConnected = await testConnection();
+    
+    res.json({ 
+      status: 'OK', 
+      timestamp: new Date().toISOString(),
+      service: 'Require.ng API',
+      database: dbConnected ? 'connected' : 'disconnected'
+    });
+  } catch (error) {
+    res.status(503).json({ 
+      status: 'ERROR', 
+      timestamp: new Date().toISOString(),
+      service: 'Require.ng API',
+      database: 'error',
+      error: error.message
+    });
+  }
 });
 
 // Basic routes
@@ -92,6 +106,13 @@ try {
   console.log('✅ Swap routes loaded');
 } catch (error) {
   console.error('❌ Swap routes failed:', error.message);
+}
+
+try {
+  app.use('/api/payments', require('./routes/payments'));
+  console.log('✅ Payment routes loaded');
+} catch (error) {
+  console.error('❌ Payment routes failed:', error.message);
 }
 
 // Error handling middleware

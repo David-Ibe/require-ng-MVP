@@ -92,9 +92,7 @@ const TransactionDashboard = () => {
           <h2 className="text-3xl lg:text-4xl font-bold text-foreground mb-4">
             Transaction History
           </h2>
-          <p className="text-xl text-muted-foreground">
-            Track all your money transfers and crypto sales
-          </p>
+
         </div>
 
         <Card className="shadow-xl border-0">

@@ -34,7 +34,7 @@ NODE_ENV=production
 # External APIs
 COINGECKO_API_URL=https://api.coingecko.com/api/v3
 EXCHANGE_RATE_API_URL=https://api.exchangerate-api.com/v4/latest
-POLYGON_API_KEY=your_production_polygon_api_key
+
 
 # Blockchain RPC URLs
 ETHEREUM_RPC_URL=https://eth-mainnet.g.alchemy.com/v2/your_production_alchemy_key

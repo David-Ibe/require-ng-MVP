@@ -463,9 +463,7 @@ const SendMoney = () => {
               Send Money <span className="text-brand-green-light">Globally</span>
             </h1>
             
-            <p className="text-xl md:text-2xl text-white/90 mb-12 max-w-2xl mx-auto font-light leading-relaxed">
-              Lightning-fast international transfers with live exchange rates and bank-level security
-            </p>
+
             
 
           </div>
@@ -538,12 +536,7 @@ const SendMoney = () => {
                 {step === 4 && "Confirm & Send"}
               </h2>
               
-              <p className="text-lg text-brand-charcoal-light">
-                {step === 1 && "Enter the amount you want to send with live exchange rates"}
-                {step === 2 && "Provide your recipient's banking details"}
-                {step === 3 && "Choose your preferred payment method"}
-                {step === 4 && "Review and confirm your transfer details"}
-              </p>
+
             </div>
             
             <div className="p-4 space-y-4">
@@ -558,7 +551,7 @@ const SendMoney = () => {
                       </div>
                       <div>
                         <h3 className="text-xl font-bold text-brand-charcoal-dark">You Send</h3>
-                        <p className="text-sm text-brand-charcoal-light">Enter the amount to transfer</p>
+    
                       </div>
                     </div>
                     
@@ -611,7 +604,7 @@ const SendMoney = () => {
                       </div>
                       <div>
                         <h3 className="text-xl font-bold text-brand-charcoal-dark">Recipient Receives</h3>
-                        <p className="text-sm text-brand-charcoal-light">Amount after conversion</p>
+    
                       </div>
                     </div>
                     

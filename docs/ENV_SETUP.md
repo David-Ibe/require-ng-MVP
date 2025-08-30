@@ -45,7 +45,7 @@ NODE_ENV=development
 # External APIs
 COINGECKO_API_URL=https://api.coingecko.com/api/v3
 EXCHANGE_RATE_API_URL=https://api.exchangerate-api.com/v4/latest
-POLYGON_API_KEY=your_polygon_api_key_here
+
 
 # Blockchain RPC URLs
 ETHEREUM_RPC_URL=https://eth-mainnet.g.alchemy.com/v2/your_alchemy_key
@@ -84,11 +84,7 @@ VITE_FIREBASE_APP_ID=your_app_id
 - Sign up for a free account
 - No API key required for basic usage (rate limited)
 
-### 2. Polygon.io API (Optional)
-- Visit [polygon.io](https://polygon.io/)
-- Sign up for a free account
-- Get your API key from the dashboard
-- Add to `POLYGON_API_KEY` in backend .env
+
 
 ### 3. Alchemy API (Optional)
 - Visit [alchemy.com](https://www.alchemy.com/)

@@ -77,10 +77,7 @@ const ContactUs = () => {
           <h1 className="text-4xl font-bold text-foreground mb-4">
             Contact Us
           </h1>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-            Have questions or need assistance? We're here to help! Reach out to our support team 
-            and we'll get back to you as soon as possible.
-          </p>
+
         </div>
 
         <div className="grid lg:grid-cols-3 gap-8">
@@ -89,9 +86,7 @@ const ContactUs = () => {
             <Card className="shadow-lg border-0">
               <CardHeader>
                 <CardTitle>Send us a Message</CardTitle>
-                <CardDescription>
-                  Fill out the form below and our team will get back to you within 24 hours.
-                </CardDescription>
+
               </CardHeader>
               <CardContent>
                 <form onSubmit={handleSubmit} className="space-y-6">

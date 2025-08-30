@@ -1,16 +1,23 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock } from "lucide-react";
+import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock, ArrowLeft, X, TrendingUp } from "lucide-react";
 import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
+import { cryptoPriceService } from "@/services/cryptoPriceService";
 
 const SendMoneyFlow = () => {
   const [step, setStep] = useState(1);
   const [amount, setAmount] = useState("");
   const [recipientCurrency, setRecipientCurrency] = useState("USD");
+  const [recipientName, setRecipientName] = useState("");
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [recipientPhone, setRecipientPhone] = useState("");
+  const [recipientAddress, setRecipientAddress] = useState("");
+  const [showModal, setShowModal] = useState(true);
+  const [minAmountNGN, setMinAmountNGN] = useState(1600); // $1 equivalent
   const { rates } = useRealTimeRates();
 
   const nextStep = () => setStep(step + 1);
@@ -20,276 +27,309 @@ const SendMoneyFlow = () => {
   const exchangeRate = rates['NGN']?.[recipientCurrency.toLowerCase()] || 1;
   const recipientAmount = amount ? parseFloat(amount) * exchangeRate : 0;
 
+  // Load minimum amount on component mount
+  React.useEffect(() => {
+    const loadMinAmount = async () => {
+      try {
+        const usdRate = await cryptoPriceService.getUSDToNGNRate();
+        if (usdRate.success && usdRate.rate) {
+          setMinAmountNGN(usdRate.rate);
+        }
+      } catch (error) {
+        console.error('Error loading minimum amount:', error);
+      }
+    };
+    loadMinAmount();
+  }, []);
+
+  const handleBack = () => {
+    if (step > 1) {
+      setStep(step - 1);
+    } else {
+      setShowModal(false);
+    }
+  };
+
+  const handleCancel = () => {
+    setShowModal(false);
+  };
+
+  if (!showModal) {
+    return null;
+  }
+
   return (
-    <section className="py-16 lg:py-24 bg-gray-50" id="pay">
-      <div className="container mx-auto px-4 max-w-4xl">
-        <div className="text-center mb-12">
-          <h2 className="text-3xl lg:text-4xl font-bold text-brand-charcoal-dark mb-4 font-heading">
-            Send Money Worldwide
-          </h2>
-          <p className="text-xl text-brand-charcoal-light">
-            Fast, secure, and affordable money transfers to 50+ countries
-          </p>
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" onClick={handleCancel}>
+      <div className="bg-white rounded-lg shadow-lg max-w-2xl w-full max-h-[90vh] overflow-y-auto" onClick={(e) => e.stopPropagation()}>
+        {/* Header */}
+        <div className="bg-gradient-to-r from-brand-blue to-brand-blue-dark text-white p-6 rounded-t-lg">
+          <div className="flex items-center justify-between mb-4">
+            <div className="flex items-center gap-3">
+              <button
+                onClick={handleBack}
+                className="p-2 text-white/80 hover:text-white transition-colors mr-2 hover:bg-white/10 rounded-lg"
+                title="Go back"
+              >
+                <ArrowLeft className="h-5 w-5" />
+              </button>
+              <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center">
+                <TrendingUp className="h-5 w-5 text-white" />
+              </div>
+              <div>
+                <h2 className="text-xl font-bold">Send Money Worldwide</h2>
+              </div>
+            </div>
+            <button
+              onClick={handleCancel}
+              className="p-2 text-white/80 hover:text-white transition-colors"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
-        {/* Modern Progress Indicator */}
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 p-8 mb-12 backdrop-blur-sm">
-          <div className="flex justify-center items-center">
-            <div className="flex items-center max-w-2xl w-full">
-              {[
-                { num: 1, label: "Amount", icon: Calculator },
-                { num: 2, label: "Recipient", icon: User },
-                { num: 3, label: "Confirm", icon: CheckCircle }
-              ].map((item, index) => (
-                <div key={item.num} className="flex items-center flex-1">
-                  <div className="flex flex-col items-center">
-                    <div className={`w-16 h-16 rounded-2xl flex items-center justify-center border-2 transition-all duration-500 transform ${
-                      step >= item.num 
-                        ? 'bg-gradient-to-r from-brand-blue to-brand-green text-white border-transparent shadow-lg scale-110' 
-                        : 'bg-gray-50 text-gray-400 border-gray-200 hover:border-gray-300'
-                    }`}>
-                      {step > item.num ? (
-                        <CheckCircle className="h-8 w-8" />
-                      ) : (
-                        <item.icon className="h-8 w-8" />
-                      )}
+        {/* Content */}
+        <div className="p-6">
+          {/* Step 1: Amount */}
+          {step === 1 && (
+            <div className="space-y-6">
+              <Card className="bg-white shadow-sm border border-gray-200">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <Calculator className="h-5 w-5 text-brand-blue" />
+                    Amount
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Amount in NGN</Label>
+                    <div className="relative">
+                      <Input
+                        type="text"
+                        value={amount ? new Intl.NumberFormat('en-NG').format(parseFloat(amount)) : ''}
+                        onChange={(e) => {
+                          const numericValue = e.target.value.replace(/[^\d.]/g, '');
+                          setAmount(numericValue);
+                        }}
+                        placeholder="0"
+                        className="h-12 border-gray-200 focus:border-brand-blue pr-12"
+                      />
+                      <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-500 font-medium">
+                        ₦
+                      </div>
                     </div>
-                    <p className={`text-sm mt-3 font-medium transition-colors duration-300 ${
-                      step >= item.num ? 'text-brand-blue' : 'text-gray-500'
-                    }`}>
-                      {item.label}
-                    </p>
                   </div>
-                  {index < 2 && (
-                    <div className="flex-1 mx-4">
-                      <div className={`h-2 rounded-full transition-all duration-500 ${
-                        step > item.num 
-                          ? 'bg-gradient-to-r from-brand-blue to-brand-green' 
-                          : 'bg-gray-200'
-                      }`}></div>
+
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Recipient Currency</Label>
+                    <Select value={recipientCurrency} onValueChange={setRecipientCurrency}>
+                      <SelectTrigger className="h-12 border-gray-200 focus:border-brand-blue">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="USD">US Dollar (USD)</SelectItem>
+                        <SelectItem value="EUR">Euro (EUR)</SelectItem>
+                        <SelectItem value="GBP">British Pound (GBP)</SelectItem>
+                        <SelectItem value="CAD">Canadian Dollar (CAD)</SelectItem>
+                        <SelectItem value="AUD">Australian Dollar (AUD)</SelectItem>
+                        <SelectItem value="JPY">Japanese Yen (JPY)</SelectItem>
+                        <SelectItem value="CHF">Swiss Franc (CHF)</SelectItem>
+                        <SelectItem value="CNY">Chinese Yuan (CNY)</SelectItem>
+                        <SelectItem value="INR">Indian Rupee (INR)</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Conversion Display */}
+                  {amount && parseFloat(amount) > 0 && (
+                    <div className="bg-gray-50 rounded-lg p-4 border border-gray-200">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm text-gray-600">Recipient will receive:</span>
+                        <div className="text-right">
+                          <div className="text-xl font-bold text-brand-blue">
+                            {getCurrencySymbol(recipientCurrency)}{recipientAmount.toLocaleString()}
+                          </div>
+                          <div className="text-xs text-gray-500">
+                            Rate: {getCurrencySymbol(recipientCurrency)}{exchangeRate.toFixed(4)} per ₦1
+                          </div>
+                        </div>
+                      </div>
                     </div>
                   )}
-                </div>
-              ))}
+
+                                     <Button
+                     onClick={nextStep}
+                     disabled={!amount || parseFloat(amount) <= 0 || parseFloat(amount) < minAmountNGN}
+                     className="w-full h-12 text-lg bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300"
+                   >
+                     Continue to Recipient <ArrowRight className="ml-2 h-5 w-5" />
+                   </Button>
+                   {amount && parseFloat(amount) > 0 && parseFloat(amount) < minAmountNGN && (
+                     <p className="text-sm text-red-600 text-center">
+                       Minimum transfer amount is ₦{minAmountNGN.toLocaleString()} (approximately $1)
+                     </p>
+                   )}
+                </CardContent>
+              </Card>
             </div>
-          </div>
-        </div>
+          )}
 
-        {/* Modern Step Content */}
-        <div className="bg-white rounded-3xl shadow-2xl border border-gray-100 overflow-hidden backdrop-blur-sm">
-          {/* Step Header */}
-          <div className="bg-gray-50 px-8 py-10 text-center border-b border-gray-100">
-            <div className="flex items-center justify-center mb-4">
-              <div className="w-16 h-16 bg-brand-blue rounded-2xl flex items-center justify-center shadow-lg">
-                {step === 1 && <Calculator className="h-8 w-8 text-white" />}
-                {step === 2 && <User className="h-8 w-8 text-white" />}
-                {step === 3 && <CheckCircle className="h-8 w-8 text-white" />}
-              </div>
+          {/* Step 2: Recipient */}
+          {step === 2 && (
+            <div className="space-y-6">
+              <Card className="bg-white shadow-sm border border-gray-200">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <User className="h-5 w-5 text-brand-blue" />
+                    Recipient
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Full Name</Label>
+                    <Input
+                      value={recipientName}
+                      onChange={(e) => setRecipientName(e.target.value)}
+                      placeholder="John Doe"
+                      className="h-12 border-gray-200 focus:border-brand-blue"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Email Address</Label>
+                    <Input
+                      type="email"
+                      value={recipientEmail}
+                      onChange={(e) => setRecipientEmail(e.target.value)}
+                      placeholder="john@example.com"
+                      className="h-12 border-gray-200 focus:border-brand-blue"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Phone Number</Label>
+                    <Input
+                      value={recipientPhone}
+                      onChange={(e) => setRecipientPhone(e.target.value)}
+                      placeholder="+1234567890"
+                      className="h-12 border-gray-200 focus:border-brand-blue"
+                    />
+                  </div>
+
+                  <div>
+                    <Label className="text-sm font-medium text-gray-700 mb-2 block">Address</Label>
+                    <Input
+                      value={recipientAddress}
+                      onChange={(e) => setRecipientAddress(e.target.value)}
+                      placeholder="123 Main St, City, Country"
+                      className="h-12 border-gray-200 focus:border-brand-blue"
+                    />
+                  </div>
+
+                  <div className="flex space-x-4">
+                    <Button
+                      variant="outline"
+                      onClick={prevStep}
+                      className="flex-1 h-12 text-lg border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white transition-all duration-300"
+                    >
+                      Back
+                    </Button>
+                    <Button
+                      onClick={nextStep}
+                      disabled={!recipientName || !recipientEmail}
+                      className="flex-1 h-12 text-lg bg-brand-blue hover:bg-brand-blue/90 text-white font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      Continue to Review <ArrowRight className="ml-2 h-5 w-5" />
+                    </Button>
+                  </div>
+                </CardContent>
+              </Card>
             </div>
-            
-            <h2 className="text-3xl font-bold text-brand-charcoal-dark mb-3 font-heading">
-              {step === 1 && "Enter Amount"}
-              {step === 2 && "Recipient Details"} 
-              {step === 3 && "Confirm & Send"}
-            </h2>
-            
-            <p className="text-lg text-brand-charcoal-light">
-              {step === 1 && "How much do you want to send?"}
-              {step === 2 && "Who are you sending money to?"}
-              {step === 3 && "Review your transfer details"}
-            </p>
-          </div>
-          
-          <div className="p-10 space-y-10">
-            
-            {/* Step 1: Amount */}
-            {step === 1 && (
-              <div className="space-y-8">
-                <div className="grid md:grid-cols-2 gap-8">
-                  <div className="space-y-3">
-                    <Label htmlFor="send-amount" className="text-base font-medium">You send</Label>
-                    <div className="relative">
-                      <Input
-                        id="send-amount"
-                        type="number"
-                        placeholder="0.00"
-                        value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
-                        className="text-3xl font-bold pr-20 h-16 text-center"
-                      />
-                      <div className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground font-bold text-lg">
-                        NGN
-                      </div>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    <Label htmlFor="receive-amount" className="text-base font-medium">Recipient receives</Label>
-                    <div className="relative">
-                      <Input
-                        id="receive-amount"
-                        value={recipientAmount.toFixed(2)}
-                        readOnly
-                        className="text-3xl font-bold pr-20 h-16 text-center bg-muted"
-                      />
-                      <Select value={recipientCurrency} onValueChange={setRecipientCurrency}>
-                        <SelectTrigger className="absolute right-2 top-1/2 -translate-y-1/2 w-16 border-0 bg-transparent">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="USD">USD</SelectItem>
-                          <SelectItem value="EUR">EUR</SelectItem>
-                          <SelectItem value="GBP">GBP</SelectItem>
-                          <SelectItem value="CAD">CAD</SelectItem>
-                          <SelectItem value="AUD">AUD</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                </div>
-                
-                <Card className="bg-gray-50 border-gray-200">
-                  <CardContent className="p-6">
-                    <div className="grid md:grid-cols-2 gap-4">
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground">Transfer fee:</span>
-                        <span className="font-bold text-lg">₦{transferFee.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground">Exchange rate:</span>
-                        <span className="font-bold text-lg">1 {recipientCurrency} = ₦{exchangeRate.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-                
-                <Button 
-                  onClick={nextStep} 
-                  className="w-full h-10 sm:h-14 text-sm sm:text-lg px-3 py-2 sm:px-4 sm:py-3" 
-                  disabled={!amount || parseFloat(amount) <= 0}
-                >
-                  Continue <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5" />
-                </Button>
-              </div>
-            )}
+          )}
 
-            {/* Step 2: Recipient Details */}
-            {step === 2 && (
-              <div className="space-y-8">
-                <div className="grid md:grid-cols-2 gap-6">
-                  <div className="space-y-3">
-                    <Label htmlFor="first-name" className="text-base font-medium">First Name</Label>
-                    <Input id="first-name" placeholder="John" className="h-12" />
+          {/* Step 3: Confirmation */}
+          {step === 3 && (
+            <div className="space-y-6">
+              <Card className="bg-white shadow-sm border border-gray-200">
+                <CardHeader className="pb-4">
+                  <CardTitle className="flex items-center gap-2 text-lg">
+                    <CheckCircle className="h-5 w-5 text-brand-blue" />
+                    Confirm
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="bg-gray-50 rounded-lg p-4 space-y-3">
+                    <h3 className="text-lg font-semibold text-gray-900">Summary</h3>
+                    
+                    <div className="space-y-2">
+                                             <div className="flex justify-between">
+                         <span className="text-gray-600">Amount:</span>
+                         <span className="font-medium">₦{parseFloat(amount).toLocaleString()}</span>
+                       </div>
+                       <div className="flex justify-between">
+                         <span className="text-gray-600">Recipient will receive:</span>
+                         <span className="font-medium text-brand-blue">
+                           {getCurrencySymbol(recipientCurrency)}{recipientAmount.toLocaleString()}
+                         </span>
+                       </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Transfer fee:</span>
+                        <span className="font-medium">₦{transferFee.toLocaleString()}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Recipient:</span>
+                        <span className="font-medium">{recipientName}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-gray-600">Email:</span>
+                        <span className="font-medium">{recipientEmail}</span>
+                      </div>
+                    </div>
                   </div>
-                  <div className="space-y-3">
-                    <Label htmlFor="last-name" className="text-base font-medium">Last Name</Label>
-                    <Input id="last-name" placeholder="Doe" className="h-12" />
-                  </div>
-                </div>
-                
-                <div className="space-y-3">
-                  <Label htmlFor="bank-name" className="text-base font-medium">Bank Name</Label>
-                  <Select>
-                    <SelectTrigger className="h-12">
-                      <SelectValue placeholder="Select bank" />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="chase">Chase Bank</SelectItem>
-                      <SelectItem value="wells">Wells Fargo</SelectItem>
-                      <SelectItem value="boa">Bank of America</SelectItem>
-                      <SelectItem value="citibank">Citibank</SelectItem>
-                      <SelectItem value="td">TD Bank</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                
-                <div className="space-y-3">
-                  <Label htmlFor="account-number" className="text-base font-medium">Account Number</Label>
-                  <Input id="account-number" placeholder="1234567890" className="h-12" />
-                </div>
 
-                <div className="space-y-3">
-                  <Label htmlFor="routing-number" className="text-base font-medium">Routing Number (Optional)</Label>
-                  <Input id="routing-number" placeholder="021000021" className="h-12" />
-                </div>
-                
-                <div className="flex space-x-4">
-                  <Button variant="outline" onClick={prevStep} className="flex-1 h-10 sm:h-12 text-sm sm:text-lg px-3 py-2 sm:px-4 sm:py-3">
-                    Back
-                  </Button>
-                  <Button onClick={nextStep} className="flex-1 h-10 sm:h-12 text-sm sm:text-lg px-3 py-2 sm:px-4 sm:py-3">
-                    Continue <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5" />
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {/* Step 3: Confirmation */}
-            {step === 3 && (
-              <div className="space-y-8">
-                <Card className="bg-gray-50 border-gray-200">
-                  <CardContent className="p-8">
-                    <div className="space-y-6">
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground text-lg">You send:</span>
-                        <span className="font-bold text-2xl">₦{parseFloat(amount).toLocaleString()}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground text-lg">Transfer fee:</span>
-                        <span className="font-bold text-xl">₦{transferFee.toFixed(2)}</span>
-                      </div>
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground text-lg">Total:</span>
-                        <span className="font-bold text-xl">₦{(parseFloat(amount) + transferFee).toFixed(2)}</span>
-                      </div>
-                      <hr className="border-gray-300" />
-                      <div className="flex justify-between items-center">
-                        <span className="text-muted-foreground text-lg">Recipient gets:</span>
-                        <span className="font-bold text-3xl text-primary">{recipientCurrency} {recipientAmount.toFixed(2)}</span>
-                      </div>
-                    </div>
-                  </CardContent>
-                </Card>
-
-                {/* Security Features */}
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="flex items-center gap-3 p-4 bg-muted/50 rounded-lg">
-                    <Shield className="h-6 w-6 text-green-600" />
-                    <div>
-                      <p className="font-medium">Secure Transfer</p>
-                      <p className="text-sm text-muted-foreground">256-bit encryption</p>
-                    </div>
+                  <div className="flex space-x-4">
+                    <Button
+                      variant="outline"
+                      onClick={prevStep}
+                      className="flex-1 h-12 text-lg border-2 border-brand-blue text-brand-blue hover:bg-brand-blue hover:text-white transition-all duration-300"
+                    >
+                      Back
+                    </Button>
+                    <Button
+                      onClick={() => {
+                        // Handle send money logic here
+                        console.log('Sending money...');
+                      }}
+                      className="flex-1 h-12 text-lg bg-gradient-to-r from-brand-blue to-brand-blue/90 hover:from-brand-blue/90 hover:to-brand-blue text-white font-bold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300"
+                    >
+                      Send Money <ArrowRight className="ml-2 h-5 w-5" />
+                    </Button>
                   </div>
-                  <div className="flex items-center gap-3 p-4 bg-muted/50 rounded-lg">
-                    <Clock className="h-6 w-6 text-blue-600" />
-                    <div>
-                      <p className="font-medium">Fast Delivery</p>
-                      <p className="text-sm text-muted-foreground">Same day or next day</p>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 p-4 bg-muted/50 rounded-lg">
-                    <CreditCard className="h-6 w-6 text-purple-600" />
-                    <div>
-                      <p className="font-medium">Low Fees</p>
-                      <p className="text-sm text-muted-foreground">Only 1.5%</p>
-                    </div>
-                  </div>
-                </div>
-                
-                <div className="flex space-x-4">
-                  <Button variant="outline" onClick={prevStep} className="flex-1 h-10 sm:h-12 text-sm sm:text-lg px-3 py-2 sm:px-4 sm:py-3">
-                    Back
-                  </Button>
-                  <Button className="flex-1 h-10 sm:h-12 text-sm sm:text-lg px-3 py-2 sm:px-4 sm:py-3 bg-success hover:bg-success/90">
-                    Send Money <ArrowRight className="ml-2 h-4 w-4 sm:h-5 sm:w-5" />
-                  </Button>
-                </div>
-              </div>
-            )}
-          </div>
+                </CardContent>
+              </Card>
+            </div>
+          )}
         </div>
       </div>
-    </section>
+    </div>
   );
+};
+
+// Helper function to get currency symbols
+const getCurrencySymbol = (code: string) => {
+  const symbols: { [key: string]: string } = {
+    'USD': '$',
+    'EUR': '€',
+    'GBP': '£',
+    'CAD': 'C$',
+    'AUD': 'A$',
+    'JPY': '¥',
+    'CHF': 'CHF',
+    'CNY': '¥',
+    'INR': '₹',
+    'NGN': '₦'
+  };
+  return symbols[code] || code;
 };
 
 export default SendMoneyFlow;

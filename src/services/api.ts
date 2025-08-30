@@ -9,11 +9,15 @@ const api = axios.create({
 // Add auth interceptor
 api.interceptors.request.use(
   async (config) => {
+    console.log('📤 API Request:', config.method?.toUpperCase(), config.url);
     try {
       // Get JWT token from localStorage (from backend login)
       const token = localStorage.getItem('token');
       if (token) {
         config.headers.Authorization = `Bearer ${token}`;
+        console.log('🔑 Using auth token');
+      } else {
+        console.log('⚠️ No auth token found');
       }
     } catch (_) {
       // ignore, fallback to unauthenticated request
@@ -27,9 +31,12 @@ api.interceptors.request.use(
 
 // Add response interceptor for error handling
 api.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    console.log('✅ API Response:', response.config.url, response.status);
+    return response;
+  },
   (error) => {
-    console.error('API Error:', error.response?.data || error.message);
+    console.error('❌ API Error:', error.config?.url, error.response?.status, error.response?.data || error.message);
     return Promise.reject(error);
   }
 );
@@ -67,9 +74,15 @@ export const exchangeRatesAPI = {
   updateRates: (rates: any) => api.post('/exchange-rates/update', rates),
 };
 
+
+
 // Wallet API
 export const walletAPI = {
-  getMe: () => api.get('/wallets/me'),
+  getMe: async () => {
+    console.log('🔄 Fetching wallet data from API...');
+    const response = await api.get('/wallets/me');
+    return response;
+  },
   createWallet: (cryptoType: string) => api.post('/wallets/create', { cryptoType }),
   getBalance: (cryptoType: string) => api.get(`/wallets/balance/${cryptoType}`),
   send: (data: { amount: number; currency: string; recipientAddress: string }) =>
@@ -79,8 +92,20 @@ export const walletAPI = {
   getSupportedCryptos: () => api.get('/wallets/supported-cryptos'),
   validateAddress: (address: string, cryptoType: string) =>
     api.post('/wallets/validate-address', { address, cryptoType }),
-  getTransactions: (userId: string, limit = 50) =>
-    api.get(`/transactions/user/${userId}?limit=${limit}`),
+  getTransactions: async (userId: string, limit = 50, filters?: any) => {
+    console.log('🔄 Fetching transactions from API...');
+    const params = new URLSearchParams({ limit: limit.toString() });
+    if (filters) {
+      Object.entries(filters).forEach(([key, value]) => {
+        if (value && value !== 'all') params.append(key, value.toString());
+      });
+    }
+    const response = await api.get(`/transactions/user/${userId}?${params.toString()}`);
+    return response;
+  },
+  getTransaction: (transactionId: string) => api.get(`/transactions/${transactionId}`),
+  getTransactionStats: (userId: string, period = '30d') => 
+    api.get(`/transactions/user/${userId}/stats?period=${period}`),
   // CRITICAL: Wallet address permanence endpoints for Require.ng consistency
   getPermanentAddress: (cryptoType: string) => api.get(`/wallets/permanent-address/${cryptoType}`),
   validatePermanence: () => api.get('/wallets/validate-permanence'),

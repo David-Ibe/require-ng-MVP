@@ -62,10 +62,7 @@ const Blog = () => {
           <h1 className="text-4xl font-bold text-foreground mb-4">
             Require.ng Blog
           </h1>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-            Stay informed with the latest insights on cryptocurrency, international money transfers, 
-            and financial technology trends.
-          </p>
+
         </div>
 
         <div className="mb-8">

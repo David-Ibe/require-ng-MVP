@@ -128,12 +128,10 @@ class WalletService {
         }
       }
 
-      // Fallback to mock data
-      return wallets.get(userIdStr) || null;
+      throw new Error('Failed to get wallet data from API');
     } catch (error) {
       console.error('Error getting wallet:', error);
-      // Fallback to mock data
-      return wallets.get(userIdStr) || null;
+      throw new Error('Failed to get wallet data from API');
     }
   }
 
@@ -380,37 +378,6 @@ class WalletService {
     }
   }
 
-  // Subscribe to wallet updates (demo implementation)
-  subscribeToWalletUpdates(walletId: string | number, callback: (wallet: WalletData) => void): () => void {
-    // In a real app, this would set up WebSocket or polling
-    const interval = setInterval(async () => {
-      try {
-        const wallet = await this.getWallet(walletId);
-        if (wallet) {
-          callback(wallet);
-        }
-      } catch (error) {
-        console.error('Error in wallet update subscription:', error);
-      }
-    }, 30000); // Update every 30 seconds
-
-    return () => clearInterval(interval);
-  }
-
-  // Subscribe to transaction updates (demo implementation)
-  subscribeToTransactionUpdates(walletId: string | number, callback: (transactions: Transaction[]) => void): () => void {
-    // In a real app, this would set up WebSocket or polling
-    const interval = setInterval(async () => {
-      try {
-        const transactions = await this.getTransactionHistory(walletId, 10);
-        callback(transactions);
-      } catch (error) {
-        console.error('Error in transaction update subscription:', error);
-      }
-    }, 30000); // Update every 30 seconds
-
-    return () => clearInterval(interval);
-  }
 }
 
 export default WalletService;

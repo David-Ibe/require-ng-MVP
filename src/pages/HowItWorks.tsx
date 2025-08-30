@@ -28,7 +28,7 @@ const HowItWorks = () => {
     {
       icon: <Send className="h-8 w-8" />,
       title: "Send Money (Require Pay)",
-      description: "Transfer money globally with speed and transparency",
+
       steps: [
         "Create your account: Sign up and complete our secure identity verification",
         "Enter details: Select the destination country and enter recipient details",
@@ -41,7 +41,7 @@ const HowItWorks = () => {
     {
       icon: <Coins className="h-8 w-8" />,
       title: "Sell Crypto (Require Trade)",
-      description: "Instantly convert your digital assets to Nigerian Naira",
+
       steps: [
         "Connect your wallet: Securely link your cryptocurrency wallet",
         "Select & Sell: Choose the crypto you want to sell (BTC, USDT, USDC)",

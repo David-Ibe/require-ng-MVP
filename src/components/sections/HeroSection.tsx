@@ -34,7 +34,7 @@ const Hero: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Modern Hero Section - Aligned with Business Model */}
-      <div className="bg-brand-blue py-20 relative overflow-hidden">
+      <div className="bg-brand-blue min-h-screen relative overflow-hidden flex items-center justify-center">
         <div 
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"
           style={{ backgroundImage: 'url(/hero-background.jpg.jpg)' }}
@@ -43,32 +43,22 @@ const Hero: React.FC = () => {
         <div className="absolute inset-0 bg-black/20"></div>
         
         <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-4xl mx-auto text-center">
+          <div className="w-full text-center">
             
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-heading leading-tight">
+            <h1 className="text-6xl md:text-7xl lg:text-8xl font-black text-white mb-12 font-heading leading-tight">
               The <span className="text-brand-green-light">Fastest</span> & <span className="text-brand-orange">Cheapest</span> Way to Send Money
             </h1>
             
-            <p className="text-xl md:text-2xl text-white/90 mb-12 max-w-3xl mx-auto font-light leading-relaxed">
-              Send money worldwide instantly with near-zero fees. Convert crypto for instant Naira. 
-              Built for Nigeria, powered by blockchain technology.
+            <p className="text-2xl md:text-3xl lg:text-4xl text-white font-bold mb-16 max-w-5xl mx-auto leading-relaxed">
+              Your Nigerian gateway to instant global transfers, crypto conversions, and international payments with near-zero fees.
             </p>
 
-
-          </div>
-        </div>
-      </div>
-
-      <main className="container mx-auto px-4 py-16 -mt-12 relative z-20">
-        <div className="max-w-5xl mx-auto text-center">
-          <div className="space-y-6">
-          
             {/* Modern CTA Buttons - Aligned with Business Model */}
-            <div className="flex flex-col sm:flex-row gap-6 justify-center items-center">
+            <div className="flex flex-col sm:flex-row gap-8 justify-center items-center mb-8">
               <Button 
                 size="lg" 
                 onClick={handleGetStarted}
-                className="bg-brand-orange hover:bg-brand-orange-dark text-white font-bold px-12 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 border-0 text-lg"
+                className="bg-brand-orange hover:bg-brand-orange-dark text-white font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl"
               >
                 Get Started
               </Button>
@@ -76,25 +66,25 @@ const Hero: React.FC = () => {
               <Button 
                 size="lg" 
                 onClick={handleLearnMore}
-                className="bg-white text-brand-blue hover:bg-gray-100 font-bold px-12 py-5 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 border-0 text-lg"
+                className="bg-white text-brand-blue hover:bg-gray-100 font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl"
               >
                 How it Works
               </Button>
             </div>
             
             {/* Download App */}
-            <div className="pt-6">
+            <div className="pt-8">
               <button 
                 onClick={handleDownloadApp}
-                className="text-white/80 hover:text-white text-sm font-medium transition-colors flex items-center space-x-2 mx-auto"
+                className="text-white/90 hover:text-white text-lg font-bold transition-colors flex items-center space-x-3 mx-auto"
               >
-                <Smartphone className="h-4 w-4" />
+                <Smartphone className="h-6 w-6" />
                 <span>Download Mobile App</span>
               </button>
             </div>
           </div>
         </div>
-      </main>
+      </div>
     </div>
   );
 };

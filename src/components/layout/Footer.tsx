@@ -64,9 +64,7 @@ const Footer = () => {
               </div>
               <span className="text-2xl font-bold text-white font-heading">Require.ng</span>
             </div>
-            <p className="text-gray-300 text-lg">
-              Empowering Nigerians with affordable and secure financial services using cryptocurrency.
-            </p>
+
             <div className="flex space-x-2">
               <Button 
                 variant="ghost" 

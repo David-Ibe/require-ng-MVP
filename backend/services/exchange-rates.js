@@ -7,14 +7,10 @@ const db = knex(knexfile.development);
 class ExchangeRateService {
   constructor() {
     this.apis = {
-      polygon: 'https://api.polygon.io',
       coingecko: 'https://api.coingecko.com/api/v3',
       exchangerate: 'https://api.exchangerate-api.com/v4/latest',
       fixer: 'https://api.fixer.io/latest'
     };
-
-    // Polygon.io API key
-    this.polygonApiKey = 'I1lASC5DWjVksxuJLB7rrGgRtsHRwo3s';
 
     // Enhanced cache with separate caches for different data types
     this.cache = {
@@ -25,87 +21,42 @@ class ExchangeRateService {
     };
   }
 
-  // Enhanced fiat rates fetching with Polygon.io as primary source
+  // Enhanced fiat rates fetching with ExchangeRate API as primary source
   async fetchFiatRates(baseCurrency = 'USD') {
     try {
-      console.log(`🔄 Fetching live fiat rates for ${baseCurrency} using Polygon.io...`);
+      console.log(`🔄 Fetching live fiat rates for ${baseCurrency} using ExchangeRate API...`);
       
-      // Primary: Polygon.io for comprehensive fiat rates
-      const fiatPairs = [
-        'USD/NGN', 'USD/EUR', 'USD/GBP', 'USD/JPY', 'USD/CAD', 
-        'USD/AUD', 'USD/CHF', 'USD/CNY', 'USD/INR', 'USD/BRL'
-      ];
+      // Primary: ExchangeRate API for comprehensive fiat rates
+      const response = await axios.get(`${this.apis.exchangerate}/USD`, { timeout: 8000 });
       
-      const rates = { USD: 1 }; // Base currency
-      
-      // Fetch rates from Polygon.io
-      for (const pair of fiatPairs) {
-        try {
-          const response = await axios.get(
-            `${this.apis.polygon}/v1/conversion/${pair}`,
-            {
-              params: { apikey: this.polygonApiKey },
-              timeout: 10000
-            }
-          );
-          
-          if (response.data && response.data.converted) {
-            const currency = pair.split('/')[1];
-            rates[currency] = response.data.converted;
-          }
-        } catch (pairError) {
-          console.warn(`Failed to fetch ${pair} from Polygon.io:`, pairError.message);
-        }
+      if (response.data && response.data.rates) {
+        const rates = {
+          USD: 1,
+          NGN: response.data.rates.NGN || 1600,
+          EUR: response.data.rates.EUR || 0.85,
+          GBP: response.data.rates.GBP || 0.75,
+          JPY: response.data.rates.JPY || 150,
+          CAD: response.data.rates.CAD || 1.35,
+          AUD: response.data.rates.AUD || 1.50,
+          CHF: response.data.rates.CHF || 0.90,
+          CNY: response.data.rates.CNY || 7.20,
+          INR: response.data.rates.INR || 83,
+          BRL: response.data.rates.BRL || 5.00
+        };
+        
+        const timestamp = new Date();
+        await this.updateRatesInDatabase(rates, baseCurrency, 'exchangerate', timestamp);
+        
+        console.log(`✅ Live fiat rates updated via ExchangeRate API: ${Object.keys(rates).length} currencies`);
+        return rates;
       }
       
-      // Fallback rates if Polygon.io fails for some pairs
-      const fallbackRates = {
-        NGN: 1600, EUR: 0.85, GBP: 0.75, JPY: 150, CAD: 1.35,
-        AUD: 1.50, CHF: 0.90, CNY: 7.20, INR: 83, BRL: 5.00
-      };
-      
-      // Use fallback for any missing rates
-      Object.keys(fallbackRates).forEach(currency => {
-        if (!rates[currency]) {
-          rates[currency] = fallbackRates[currency];
-        }
-      });
-      
-      const timestamp = new Date();
-      await this.updateRatesInDatabase(rates, baseCurrency, 'polygon', timestamp);
-      
-      console.log(`✅ Live fiat rates updated via Polygon.io: ${Object.keys(rates).length} currencies`);
-      return rates;
+      throw new Error('No data received from ExchangeRate API');
       
     } catch (error) {
-      console.error('❌ Error fetching fiat rates from Polygon.io:', error.message);
+      console.error('❌ Error fetching fiat rates from ExchangeRate API:', error.message);
       
-      // Fallback 1: ExchangeRate API
-      try {
-        const fallbackResponse = await axios.get(`${this.apis.exchangerate}/USD`, { timeout: 8000 });
-        if (fallbackResponse.data && fallbackResponse.data.rates) {
-          const rates = {
-            USD: 1,
-            NGN: fallbackResponse.data.rates.NGN || 1600,
-            EUR: fallbackResponse.data.rates.EUR || 0.85,
-            GBP: fallbackResponse.data.rates.GBP || 0.75,
-            JPY: fallbackResponse.data.rates.JPY || 150,
-            CAD: fallbackResponse.data.rates.CAD || 1.35,
-            AUD: fallbackResponse.data.rates.AUD || 1.50,
-            CHF: fallbackResponse.data.rates.CHF || 0.90,
-            CNY: fallbackResponse.data.rates.CNY || 7.20,
-            INR: fallbackResponse.data.rates.INR || 83,
-            BRL: fallbackResponse.data.rates.BRL || 5.00
-          };
-          
-          console.log(`✅ Fallback fiat rates from ExchangeRate API: ${Object.keys(rates).length} currencies`);
-          return rates;
-        }
-      } catch (fallbackError) {
-        console.error('❌ Fallback ExchangeRate API failed:', fallbackError.message);
-      }
-      
-      // Fallback 2: Static rates
+      // Fallback: Static rates
       const staticRates = {
         USD: 1,
         NGN: 1600,
@@ -119,6 +70,10 @@ class ExchangeRateService {
         INR: 83,
         BRL: 5.00
       };
+      
+      const timestamp = new Date();
+      await this.updateRatesInDatabase(staticRates, baseCurrency, 'static', timestamp);
+      
       console.warn('⚠️ Using static fallback fiat rates:', staticRates);
       return staticRates;
     }
@@ -241,27 +196,24 @@ class ExchangeRateService {
     return mapping[coinGeckoId];
   }
 
-  // Convert crypto amount to USD using Polygon.io
+  // Convert crypto amount to USD using CoinGecko
   async convertToUSD(cryptoId, amount) {
     try {
-      const polygonSymbol = this.getPolygonSymbol(cryptoId);
-      if (!polygonSymbol) return 0;
+      const response = await axios.get(`${this.apis.coingecko}/simple/price`, {
+        params: {
+          ids: cryptoId,
+          vs_currencies: 'usd'
+        },
+        timeout: 10000
+      });
 
-      const response = await axios.get(
-        `${this.apis.polygon}/v2/snapshot/locale/global/markets/crypto/tickers/${polygonSymbol}`,
-        {
-          params: { apikey: this.polygonApiKey },
-          timeout: 10000
-        }
-      );
-
-      if (response.data && response.data.results && response.data.results.last) {
-        const price = response.data.results.last.p;
+      if (response.data && response.data[cryptoId] && response.data[cryptoId].usd) {
+        const price = response.data[cryptoId].usd;
         return amount * price;
       }
       return 0;
     } catch (error) {
-      console.error(`Error converting ${cryptoId} to USD via Polygon.io:`, error.message);
+      console.error(`Error converting ${cryptoId} to USD via CoinGecko:`, error.message);
       return 0;
     }
   }
@@ -278,48 +230,29 @@ class ExchangeRateService {
     }
   }
 
-  // Get USD to NGN rate using Polygon.io
+  // Get USD to NGN rate using CoinGecko
   async getUSDToNGNRate() {
     try {
-      const response = await axios.get(
-        `${this.apis.polygon}/v1/conversion/USD/NGN`,
-        {
-          params: { apikey: this.polygonApiKey },
-          timeout: 10000
-        }
-      );
+      const response = await axios.get(`${this.apis.coingecko}/simple/price`, {
+        params: {
+          ids: 'bitcoin',
+          vs_currencies: 'usd,ngn'
+        },
+        timeout: 10000
+      });
 
-      if (response.data && response.data.converted) {
-        return response.data.converted;
+      if (response.data && response.data.bitcoin) {
+        const btcData = response.data.bitcoin;
+        return btcData.ngn / btcData.usd;
       }
       return 1600; // Fallback rate
     } catch (error) {
-      console.error('Error getting USD to NGN rate from Polygon.io:', error.message);
+      console.error('Error getting USD to NGN rate from CoinGecko:', error.message);
       return 1600; // Fallback rate
     }
   }
 
-  // Get Polygon.io symbol from crypto ID
-  getPolygonSymbol(cryptoId) {
-    const mapping = {
-      'bitcoin': 'X:BTCUSD',
-      'ethereum': 'X:ETHUSD',
-      'tether': 'X:USDTUSD',
-      'usd-coin': 'X:USDCUSD',
-      'binancecoin': 'X:BNBUSD',
-      'cardano': 'X:ADAUSD',
-      'solana': 'X:SOLUSD',
-      'polkadot': 'X:DOTUSD',
-      'chainlink': 'X:LINKUSD',
-      'litecoin': 'X:LTCUSD',
-      'tron': 'X:TRXUSD',
-      'stellar': 'X:XLMUSD',
-      'ripple': 'X:XRPUSD',
-      'dogecoin': 'X:DOGEUSD',
-      'matic-network': 'X:MATICUSD'
-    };
-    return mapping[cryptoId];
-  }
+
 
   // Update rates in database
   async updateRatesInDatabase(rates, baseCurrency, source, timestamp) {
@@ -396,13 +329,21 @@ class ExchangeRateService {
       'BTC': 'bitcoin',
       'ETH': 'ethereum',
       'USDT': 'tether',
+      'USDT-ETH': 'tether',
+      'USDT-BSC': 'tether',
+      'USDT-TRON': 'tether',
       'USDC': 'usd-coin',
+      'USDC-ETH': 'usd-coin',
+      'USDC-BSC': 'usd-coin',
+      'USDC-TRON': 'usd-coin',
+      'USDC-BTC': 'usd-coin',
       'BNB': 'binancecoin',
       'ADA': 'cardano',
       'SOL': 'solana',
       'DOT': 'polkadot',
       'LINK': 'chainlink',
-      'LTC': 'litecoin'
+      'LTC': 'litecoin',
+      'TRX': 'tron'
     };
   }
 

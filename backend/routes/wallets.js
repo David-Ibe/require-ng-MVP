@@ -9,6 +9,30 @@ const { db: knex } = require('../config/database');
 const walletService = new WalletService();
 const exchangeRateService = ExchangeRateService;
 
+// Test endpoint for debugging (remove in production)
+router.get('/test', async (req, res) => {
+  try {
+    // Use a test user ID for debugging
+    const testUserId = 'test-user-123';
+    logger.info(`Test wallet request for user: ${testUserId}`);
+    
+    // Use the new enhanced method that includes USD/NGN conversion
+    const walletData = await walletService.getUserWalletsWithValues(testUserId);
+    
+    res.json({
+      success: true,
+      data: walletData
+    });
+    
+  } catch (error) {
+    logger.error('Error in test wallet route:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get wallet information'
+    });
+  }
+});
+
 // Get user's wallet information with USD and NGN values
 router.get('/me', authenticateToken, async (req, res) => {
   try {
@@ -159,19 +183,25 @@ router.post('/send', authenticateToken, requireVerification, async (req, res) =>
       });
     }
     
-    // Check balance
+    // Check balance including fees
     const currentBalance = parseFloat(wallet.balance);
     const sendAmount = parseFloat(amount);
     
-    if (currentBalance < sendAmount) {
+    // Calculate fees (these should match frontend fees)
+    const networkFee = 0.005; // This should be dynamic based on currency
+    const withdrawalFee = 0.005; // This should be dynamic based on currency
+    const totalFees = networkFee + withdrawalFee;
+    const totalRequired = sendAmount + totalFees;
+    
+    if (currentBalance < totalRequired) {
       return res.status(400).json({
         success: false,
-        message: 'Insufficient balance'
+        message: `Insufficient balance. Required: ${totalRequired.toFixed(6)} (including ${totalFees.toFixed(6)} fees). Available: ${currentBalance.toFixed(6)}`
       });
     }
     
-    // Update balance (in production, this would be a real blockchain transaction)
-    const newBalance = currentBalance - sendAmount;
+    // Update balance including fees (in production, this would be a real blockchain transaction)
+    const newBalance = currentBalance - totalRequired;
     await walletService.updateWalletBalance(userId, currency, newBalance);
     
     // Create transaction record
@@ -182,6 +212,9 @@ router.post('/send', authenticateToken, requireVerification, async (req, res) =>
       amount: sendAmount.toString(),
       currency: currency,
       recipient_address: recipientAddress,
+      network_fee: networkFee.toString(),
+      withdrawal_fee: withdrawalFee.toString(),
+      total_fees: totalFees.toString(),
       status: 'completed',
       created_at: new Date(),
       updated_at: new Date()
@@ -194,6 +227,9 @@ router.post('/send', authenticateToken, requireVerification, async (req, res) =>
         amount: sendAmount,
         currency: currency,
         recipientAddress: recipientAddress,
+        networkFee: networkFee,
+        withdrawalFee: withdrawalFee,
+        totalFees: totalFees,
         newBalance: newBalance,
         status: 'completed'
       }

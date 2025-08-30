@@ -89,10 +89,7 @@ const HelpCenter = () => {
           <h1 className="text-4xl font-bold text-foreground mb-4">
             Help Center
           </h1>
-          <p className="text-xl text-muted-foreground max-w-3xl mx-auto">
-            Find answers to common questions or get in touch with our support team.
-            We're here to help you with all your financial service needs.
-          </p>
+
         </div>
 
         <div className="max-w-2xl mx-auto mb-12">

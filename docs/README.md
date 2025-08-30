@@ -5,7 +5,7 @@ A modern, secure, and user-friendly cryptocurrency wallet and remittance platfor
 ## 🚀 Features
 
 - **Multi-Cryptocurrency Support**: Bitcoin, Ethereum, USDT, BNB, TRX, and more
-- **Real-Time Exchange Rates**: Live rates from CoinGecko and Polygon.io APIs
+- **Real-Time Exchange Rates**: Live rates from CoinGecko and ExchangeRate APIs
 - **Secure Wallet Management**: Encrypted private keys and multi-signature support
 - **Instant Money Transfers**: Send money to Nigeria and other African countries
 - **Currency Swapping**: Seamless conversion between different cryptocurrencies
@@ -35,7 +35,7 @@ A modern, secure, and user-friendly cryptocurrency wallet and remittance platfor
 
 ### APIs & Services
 - **CoinGecko API** for cryptocurrency data
-- **Polygon.io API** for market data
+- **ExchangeRate API** for market data
 - **Exchange Rate API** for fiat conversions
 - **Alchemy** for Ethereum RPC
 
@@ -94,7 +94,7 @@ NODE_ENV=development
 # External APIs
 COINGECKO_API_URL=https://api.coingecko.com/api/v3
 EXCHANGE_RATE_API_URL=https://api.exchangerate-api.com/v4/latest
-POLYGON_API_KEY=your_polygon_api_key_here
+
 
 # Blockchain RPC URLs
 ETHEREUM_RPC_URL=https://eth-mainnet.g.alchemy.com/v2/your_alchemy_key

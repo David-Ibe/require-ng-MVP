@@ -122,6 +122,42 @@ class WalletService {
         displayName: 'USDC (BTC)',
         icon: '₵',
         color: 'bg-green-100 text-green-800'
+      },
+      
+      // USDT on Ethereum
+      'USDT-ETH': {
+        name: 'Tether (Ethereum)',
+        symbol: 'USDT',
+        decimals: 6,
+        network: 'ethereum',
+        contractAddress: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
+        displayName: 'USDT (ETH)',
+        icon: '₿',
+        color: 'bg-gray-100 text-gray-800'
+      },
+      
+      // USDT on BSC
+      'USDT-BSC': {
+        name: 'Tether (BSC)',
+        symbol: 'USDT',
+        decimals: 18,
+        network: 'bsc',
+        contractAddress: '0x55d398326f99059fF775485246999027B3197955',
+        displayName: 'USDT (BSC)',
+        icon: '₿',
+        color: 'bg-gray-100 text-gray-800'
+      },
+      
+      // USDT on TRON
+      'USDT-TRON': {
+        name: 'Tether (TRON)',
+        symbol: 'USDT',
+        decimals: 6,
+        network: 'tron',
+        contractAddress: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
+        displayName: 'USDT (TRON)',
+        icon: '₿',
+        color: 'bg-gray-100 text-gray-800'
       }
     };
   }
@@ -389,6 +425,8 @@ class WalletService {
    */
   async getWalletBalanceWithConversion(userId, cryptoType) {
     try {
+      console.log(`🔍 Getting balance for ${cryptoType} for user ${userId}`);
+      
       const wallet = await knex('wallets')
         .where({ user_id: userId, crypto_type: cryptoType })
         .first();
@@ -397,8 +435,11 @@ class WalletService {
         throw new Error(`Wallet not found for ${cryptoType}`);
       }
 
+      console.log(`🔍 Found wallet for ${cryptoType}:`, JSON.stringify(wallet, null, 2));
+
       // Get real balance from blockchain
       const realBalance = await this.fetchBlockchainBalance(wallet.address, cryptoType);
+      console.log(`🔍 Real balance for ${cryptoType}: ${realBalance}`);
       
       // Update stored balance if different
       if (realBalance !== wallet.balance) {
@@ -409,6 +450,8 @@ class WalletService {
       const ExchangeRateService = require('./exchange-rates');
       const cryptoIdMapping = ExchangeRateService.getCryptoIdMapping();
       const cryptoId = cryptoIdMapping[cryptoType];
+      
+      console.log(`🔍 Crypto ID mapping for ${cryptoType}: ${cryptoId}`);
 
       let usdValue = 0;
       let ngnValue = 0;
@@ -417,29 +460,43 @@ class WalletService {
         try {
           usdValue = await ExchangeRateService.convertToUSD(cryptoId, realBalance);
           ngnValue = await ExchangeRateService.convertToNGN(cryptoId, realBalance);
+          console.log(`🔍 Conversion for ${cryptoType}: USD=${usdValue}, NGN=${ngnValue}`);
         } catch (rateError) {
           logger.warn(`Rate conversion failed for ${cryptoType}, using fallback:`, rateError.message);
-          // Fallback calculation using static rates
-          const fallbackRates = {
-            'BTC': { usd: 85000, ngn: 85000 * 1600 },
-            'ETH': { usd: 2800, ngn: 2800 * 1600 },
-            'USDC': { usd: 1, ngn: 1600 },
-            'BNB': { usd: 300, ngn: 300 * 1600 },
-            'TRX': { usd: 0.08, ngn: 0.08 * 1600 }
-          };
+                     // Fallback calculation using static rates
+           const fallbackRates = {
+             'BTC': { usd: 85000, ngn: 85000 * 1600 },
+             'ETH': { usd: 2800, ngn: 2800 * 1600 },
+             'USDC': { usd: 1, ngn: 1600 },
+             'USDC-ETH': { usd: 1, ngn: 1600 },
+             'USDC-BSC': { usd: 1, ngn: 1600 },
+             'USDC-TRON': { usd: 1, ngn: 1600 },
+             'USDC-BTC': { usd: 1, ngn: 1600 },
+             'USDT': { usd: 1, ngn: 1600 },
+             'USDT-ETH': { usd: 1, ngn: 1600 },
+             'USDT-BSC': { usd: 1, ngn: 1600 },
+             'USDT-TRON': { usd: 1, ngn: 1600 },
+             'BNB': { usd: 300, ngn: 300 * 1600 },
+             'TRX': { usd: 0.08, ngn: 0.08 * 1600 }
+           };
           
           const fallbackRate = fallbackRates[cryptoType] || { usd: 0, ngn: 0 };
+          console.log(`🔍 Using fallback rate for ${cryptoType}:`, fallbackRate);
           usdValue = parseFloat(realBalance) * fallbackRate.usd;
           ngnValue = parseFloat(realBalance) * fallbackRate.ngn;
+          console.log(`🔍 Fallback conversion for ${cryptoType}: USD=${usdValue}, NGN=${ngnValue}`);
         }
       }
 
-      return {
+      const result = {
         cryptoBalance: realBalance,
         usdValue: usdValue,
         ngnValue: ngnValue,
         lastUpdated: new Date()
       };
+      
+      console.log(`🔍 Final balance result for ${cryptoType}:`, JSON.stringify(result, null, 2));
+      return result;
 
     } catch (error) {
       logger.error(`Error getting balance with conversion for ${cryptoType}:`, error);
@@ -464,15 +521,25 @@ class WalletService {
   async getUserWalletsWithValues(userId) {
     try {
       const wallets = await this.getUserWallets(userId);
+      console.log('🔍 getUserWallets result:', JSON.stringify(wallets, null, 2));
       
       // Get balances and conversions for all wallets
       const walletsWithValues = await Promise.all(
         wallets.wallets.map(async (wallet) => {
+          console.log(`🔍 Processing wallet: ${wallet.cryptoType}`);
           const balanceData = await this.getWalletBalanceWithConversion(userId, wallet.cryptoType);
-          return {
+          console.log(`🔍 Balance data for ${wallet.cryptoType}:`, JSON.stringify(balanceData, null, 2));
+          
+          const result = {
             ...wallet,
-            ...balanceData
+            balance: balanceData.cryptoBalance, // Use cryptoBalance as the main balance
+            cryptoBalance: balanceData.cryptoBalance,
+            usdValue: balanceData.usdValue,
+            ngnValue: balanceData.ngnValue,
+            lastUpdated: balanceData.lastUpdated
           };
+          console.log(`🔍 Final wallet result for ${wallet.cryptoType}:`, JSON.stringify(result, null, 2));
+          return result;
         })
       );
 
@@ -480,13 +547,16 @@ class WalletService {
       const totalUSD = walletsWithValues.reduce((sum, wallet) => sum + (wallet.usdValue || 0), 0);
       const totalNGN = walletsWithValues.reduce((sum, wallet) => sum + (wallet.ngnValue || 0), 0);
 
-      return {
+      const finalResult = {
         userId,
         wallets: walletsWithValues,
         totalUSD: totalUSD,
         totalNGN: totalNGN,
         lastUpdated: new Date()
       };
+      
+      console.log('🔍 Final getUserWalletsWithValues result:', JSON.stringify(finalResult, null, 2));
+      return finalResult;
 
     } catch (error) {
       logger.error('Error getting wallets with values:', error);
@@ -790,6 +860,13 @@ class WalletService {
         const contract = new ethers.Contract(contractAddress, abi, this.ethereumProvider);
         const balance = await contract.balanceOf(address);
         return ethers.formatUnits(balance, 6); // USDC has 6 decimals
+      } else if (cryptoType === 'USDT-ETH') {
+        // USDT contract on Ethereum
+        const contractAddress = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
+        const abi = ['function balanceOf(address) view returns (uint256)'];
+        const contract = new ethers.Contract(contractAddress, abi, this.ethereumProvider);
+        const balance = await contract.balanceOf(address);
+        return ethers.formatUnits(balance, 6); // USDT has 6 decimals
       }
       
       return '0';
@@ -823,6 +900,15 @@ class WalletService {
         const balance = await contract.balanceOf(address);
         const formattedBalance = ethers.formatUnits(balance, 18); // USDC on BSC has 18 decimals
         logger.info(`USDC-BSC balance for ${address}: ${formattedBalance}`);
+        return formattedBalance;
+      } else if (cryptoType === 'USDT-BSC') {
+        // USDT contract on BSC
+        const contractAddress = '0x55d398326f99059fF775485246999027B3197955';
+        const abi = ['function balanceOf(address) view returns (uint256)'];
+        const contract = new ethers.Contract(contractAddress, abi, this.bscProvider);
+        const balance = await contract.balanceOf(address);
+        const formattedBalance = ethers.formatUnits(balance, 18); // USDT on BSC has 18 decimals
+        logger.info(`USDT-BSC balance for ${address}: ${formattedBalance}`);
         return formattedBalance;
       }
       
