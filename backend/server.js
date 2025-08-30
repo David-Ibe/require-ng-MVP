@@ -5,6 +5,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const rateLimit = require('express-rate-limit');
+const TransactionMonitor = require('./services/transactionMonitor');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -134,6 +135,15 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log(`Require.ng API server running on port ${PORT}`);
   console.log(`Health check: http://localhost:${PORT}/health`);
   console.log(`Server accessible from: http://0.0.0.0:${PORT}`);
+  
+  // Start transaction monitor
+  try {
+    const transactionMonitor = new TransactionMonitor();
+    transactionMonitor.start();
+    console.log('✅ Transaction monitor started');
+  } catch (error) {
+    console.error('❌ Failed to start transaction monitor:', error.message);
+  }
 });
 
 module.exports = app;

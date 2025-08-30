@@ -2,11 +2,13 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken, requireVerification } = require('../middleware/auth');
 const WalletService = require('../services/walletService');
+const TransactionService = require('../services/transactionService');
 const ExchangeRateService = require('../services/exchange-rates');
 const logger = require('../utils/logger');
 const { db: knex } = require('../config/database');
 
 const walletService = new WalletService();
+const transactionService = new TransactionService();
 const exchangeRateService = ExchangeRateService;
 
 // Test endpoint for debugging (remove in production)
@@ -55,6 +57,78 @@ router.get('/me', authenticateToken, async (req, res) => {
     res.status(500).json({
       success: false,
       message: error.message || 'Failed to get wallet information'
+    });
+  }
+});
+
+// Verify transaction delivery
+router.post('/verify-transaction', authenticateToken, async (req, res) => {
+  try {
+    const { txHash, currency, expectedAmount, recipientAddress } = req.body;
+    const userId = req.user.id;
+    
+    logger.info(`🔍 Verifying transaction: ${txHash} for user ${userId}`);
+    
+    if (!txHash || !currency || !expectedAmount || !recipientAddress) {
+      return res.status(400).json({
+        success: false,
+        message: 'Transaction hash, currency, expected amount, and recipient address are required'
+      });
+    }
+    
+    // Verify transaction delivery on blockchain
+    const verificationResult = await transactionService.verifyTransactionDelivery(
+      txHash,
+      currency,
+      parseFloat(expectedAmount),
+      recipientAddress
+    );
+    
+    logger.info(`✅ Transaction verified: ${txHash}`);
+    
+    res.json({
+      success: true,
+      data: verificationResult
+    });
+    
+  } catch (error) {
+    logger.error('❌ Transaction verification failed:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to verify transaction'
+    });
+  }
+});
+
+// Get transaction status
+router.get('/transaction/:transactionId', authenticateToken, async (req, res) => {
+  try {
+    const { transactionId } = req.params;
+    const userId = req.user.id;
+    
+    logger.info(`📊 Getting transaction status: ${transactionId} for user ${userId}`);
+    
+    const transaction = await knex('crypto_transactions')
+      .where({ transaction_id: transactionId, user_id: userId })
+      .first();
+    
+    if (!transaction) {
+      return res.status(404).json({
+        success: false,
+        message: 'Transaction not found'
+      });
+    }
+    
+    res.json({
+      success: true,
+      data: transaction
+    });
+    
+  } catch (error) {
+    logger.error('❌ Error getting transaction status:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get transaction status'
     });
   }
 });
@@ -147,11 +221,13 @@ router.get('/balance/:cryptoType', authenticateToken, async (req, res) => {
   }
 });
 
-// Send cryptocurrency
+// Send cryptocurrency with robust delivery guarantee
 router.post('/send', authenticateToken, requireVerification, async (req, res) => {
   try {
     const { amount, currency, recipientAddress } = req.body;
     const userId = req.user.id;
+    
+    logger.info(`🚀 Send request: ${amount} ${currency} to ${recipientAddress} by user ${userId}`);
     
     if (!amount || !currency || !recipientAddress) {
       return res.status(400).json({
@@ -183,63 +259,48 @@ router.post('/send', authenticateToken, requireVerification, async (req, res) =>
       });
     }
     
-    // Check balance including fees
+    // Decrypt private key
+    const privateKey = walletService.decryptPrivateKey(wallet.encrypted_private_key);
+    
+    // Execute robust transaction with delivery guarantee
+    const transactionResult = await transactionService.sendCrypto(
+      userId,
+      currency,
+      recipientAddress,
+      parseFloat(amount),
+      privateKey
+    );
+    
+    // Update wallet balance after successful transaction
     const currentBalance = parseFloat(wallet.balance);
-    const sendAmount = parseFloat(amount);
+    const totalDeducted = parseFloat(amount) + transactionResult.fees.total;
+    const newBalance = currentBalance - totalDeducted;
     
-    // Calculate fees (these should match frontend fees)
-    const networkFee = 0.005; // This should be dynamic based on currency
-    const withdrawalFee = 0.005; // This should be dynamic based on currency
-    const totalFees = networkFee + withdrawalFee;
-    const totalRequired = sendAmount + totalFees;
-    
-    if (currentBalance < totalRequired) {
-      return res.status(400).json({
-        success: false,
-        message: `Insufficient balance. Required: ${totalRequired.toFixed(6)} (including ${totalFees.toFixed(6)} fees). Available: ${currentBalance.toFixed(6)}`
-      });
-    }
-    
-    // Update balance including fees (in production, this would be a real blockchain transaction)
-    const newBalance = currentBalance - totalRequired;
     await walletService.updateWalletBalance(userId, currency, newBalance);
     
-    // Create transaction record
-    const [transaction] = await knex('crypto_transactions').insert({
-      user_id: userId,
-      wallet_id: wallet.id,
-      type: 'send',
-      amount: sendAmount.toString(),
-      currency: currency,
-      recipient_address: recipientAddress,
-      network_fee: networkFee.toString(),
-      withdrawal_fee: withdrawalFee.toString(),
-      total_fees: totalFees.toString(),
-      status: 'completed',
-      created_at: new Date(),
-      updated_at: new Date()
-    }).returning('*');
+    logger.info(`✅ Transaction completed: ${transactionResult.transactionId}`);
     
     res.json({
       success: true,
       data: {
-        transactionId: transaction.id,
-        amount: sendAmount,
+        transactionId: transactionResult.transactionId,
+        blockchainTxHash: transactionResult.blockchainTxHash,
+        amount: parseFloat(amount),
         currency: currency,
         recipientAddress: recipientAddress,
-        networkFee: networkFee,
-        withdrawalFee: withdrawalFee,
-        totalFees: totalFees,
+        fees: transactionResult.fees,
         newBalance: newBalance,
-        status: 'completed'
+        status: transactionResult.status,
+        confirmationTime: transactionResult.confirmationTime
       }
     });
     
   } catch (error) {
-    logger.error('Error sending cryptocurrency:', error);
+    logger.error('❌ Error sending cryptocurrency:', error);
     res.status(500).json({
       success: false,
-      message: error.message || 'Failed to send cryptocurrency'
+      message: error.message || 'Failed to send cryptocurrency',
+      error: process.env.NODE_ENV === 'development' ? error.stack : undefined
     });
   }
 });
@@ -296,42 +357,145 @@ router.get('/supported-cryptos', async (req, res) => {
   }
 });
 
-// Get real-time exchange rates
-router.get('/exchange-rates', async (req, res) => {
+// Get all supported assets (crypto + fiat)
+router.get('/supported-assets', async (req, res) => {
   try {
-    const cryptoIdMapping = exchangeRateService.getCryptoIdMapping();
-    const cryptoIds = Object.values(cryptoIdMapping);
-    
-    const prices = await exchangeRateService.getMultiplePrices(cryptoIds);
-    const usdToNgnRate = await exchangeRateService.getUSDToNGNRate();
-    
-    // Format response with crypto symbols
-    const rates = {};
-    Object.keys(cryptoIdMapping).forEach(symbol => {
-      const cryptoId = cryptoIdMapping[symbol];
-      if (prices.usd[cryptoId] && prices.ngn[cryptoId]) {
-        rates[symbol] = {
-          usd: prices.usd[cryptoId],
-          ngn: prices.ngn[cryptoId],
-          symbol: symbol
-        };
-      }
-    });
+    const assets = walletService.getAllSupportedAssets();
     
     res.json({
       success: true,
-      data: {
-        rates: rates,
-        usdToNgnRate: usdToNgnRate,
-        timestamp: new Date().toISOString()
-      }
+      data: assets
     });
     
   } catch (error) {
-    logger.error('Error fetching exchange rates:', error);
+    logger.error('Error getting supported assets:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch exchange rates'
+      message: error.message || 'Failed to get supported assets'
+    });
+  }
+});
+
+// Process fiat deposit via payment gateway
+router.post('/fiat/deposit', authenticateToken, requireVerification, async (req, res) => {
+  try {
+    const { currency, amount, paymentMethod, paymentReference } = req.body;
+    const userId = req.user.id;
+    
+    logger.info(`Fiat deposit request: ${amount} ${currency} for user ${userId}`);
+    
+    if (!currency || !amount || !paymentMethod || !paymentReference) {
+      return res.status(400).json({
+        success: false,
+        message: 'Currency, amount, payment method, and payment reference are required'
+      });
+    }
+    
+    const result = await walletService.processFiatDeposit(
+      userId,
+      currency,
+      parseFloat(amount),
+      paymentMethod,
+      paymentReference
+    );
+    
+    res.json({
+      success: true,
+      data: result
+    });
+    
+  } catch (error) {
+    logger.error('❌ Fiat deposit failed:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to process fiat deposit'
+    });
+  }
+});
+
+// Buy crypto with fiat
+router.post('/buy-crypto', authenticateToken, requireVerification, async (req, res) => {
+  try {
+    const { fromCurrency, toCurrency, amount } = req.body;
+    const userId = req.user.id;
+    
+    logger.info(`Buy crypto request: ${amount} ${fromCurrency} to ${toCurrency} for user ${userId}`);
+    
+    if (!fromCurrency || !toCurrency || !amount) {
+      return res.status(400).json({
+        success: false,
+        message: 'From currency, to currency, and amount are required'
+      });
+    }
+    
+    const result = await walletService.buyCryptoWithFiat(
+      userId,
+      fromCurrency,
+      toCurrency,
+      parseFloat(amount)
+    );
+    
+    res.json({
+      success: true,
+      data: result
+    });
+    
+  } catch (error) {
+    logger.error('❌ Buy crypto failed:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to buy crypto'
+    });
+  }
+});
+
+// Convert currency
+router.post('/convert', authenticateToken, async (req, res) => {
+  try {
+    const { fromCurrency, toCurrency, amount } = req.body;
+    
+    if (!fromCurrency || !toCurrency || !amount) {
+      return res.status(400).json({
+        success: false,
+        message: 'From currency, to currency, and amount are required'
+      });
+    }
+    
+    const result = await walletService.convertCurrency(
+      fromCurrency,
+      toCurrency,
+      parseFloat(amount)
+    );
+    
+    res.json({
+      success: true,
+      data: result
+    });
+    
+  } catch (error) {
+    logger.error('❌ Currency conversion failed:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to convert currency'
+    });
+  }
+});
+
+// Get exchange rates
+router.get('/exchange-rates', async (req, res) => {
+  try {
+    const rates = await walletService.getLiveExchangeRates();
+    
+    res.json({
+      success: true,
+      data: rates
+    });
+    
+  } catch (error) {
+    logger.error('❌ Failed to get exchange rates:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get exchange rates'
     });
   }
 });

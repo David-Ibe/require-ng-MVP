@@ -22,7 +22,7 @@ import FAQ from "./pages/FAQ";
 import CurrencyConverter from "./pages/CurrencyConverter";
 import HowItWorks from "./pages/HowItWorks";
 import Blog from "./pages/Blog";
-import SellCrypto from "./pages/SellCrypto";
+
 import ContinueTransaction from "./pages/ContinueTransaction";
 import HelpCenter from "./pages/HelpCenter";
 import ContactUs from "./pages/ContactUs";
@@ -66,8 +66,7 @@ const App = () => (
                 <Route path="/currency-converter" element={<CurrencyConverter />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
                 <Route path="/blog" element={<Blog />} />
-                <Route path="/crypto" element={<SellCrypto />} />
-                <Route path="/sell-crypto" element={<SellCrypto />} />
+
                 <Route path="/continue-transaction" element={<ContinueTransaction />} />
                 <Route path="/help-center" element={<HelpCenter />} />
                 <Route path="/contact" element={<ContactUs />} />

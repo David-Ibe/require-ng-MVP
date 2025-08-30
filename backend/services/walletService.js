@@ -37,7 +37,8 @@ class WalletService {
         contractAddress: null,
         displayName: 'Bitcoin (BTC)',
         icon: '₿',
-        color: 'bg-orange-100 text-orange-800'
+        color: 'bg-orange-100 text-orange-800',
+        type: 'crypto'
       },
       
       // Ethereum
@@ -49,7 +50,8 @@ class WalletService {
         contractAddress: null,
         displayName: 'Ethereum (ETH)',
         icon: 'Ξ',
-        color: 'bg-blue-100 text-blue-800'
+        color: 'bg-blue-100 text-blue-800',
+        type: 'crypto'
       },
       
       // TRON
@@ -61,7 +63,8 @@ class WalletService {
         contractAddress: null,
         displayName: 'TRON (TRX)',
         icon: '⚡',
-        color: 'bg-red-100 text-red-800'
+        color: 'bg-red-100 text-red-800',
+        type: 'crypto'
       },
       
       // Binance Coin
@@ -73,7 +76,8 @@ class WalletService {
         contractAddress: null,
         displayName: 'Binance Coin (BNB)',
         icon: 'B',
-        color: 'bg-yellow-100 text-yellow-800'
+        color: 'bg-yellow-100 text-yellow-800',
+        type: 'crypto'
       },
       
       // USDC on Ethereum
@@ -85,7 +89,8 @@ class WalletService {
         contractAddress: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
         displayName: 'USDC (ETH)',
         icon: '₵',
-        color: 'bg-green-100 text-green-800'
+        color: 'bg-green-100 text-green-800',
+        type: 'stablecoin'
       },
       
       // USDC on BSC
@@ -97,7 +102,8 @@ class WalletService {
         contractAddress: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',
         displayName: 'USDC (BSC)',
         icon: '₵',
-        color: 'bg-green-100 text-green-800'
+        color: 'bg-green-100 text-green-800',
+        type: 'stablecoin'
       },
       
       // USDC on TRON
@@ -109,7 +115,8 @@ class WalletService {
         contractAddress: 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8',
         displayName: 'USDC (TRON)',
         icon: '₵',
-        color: 'bg-green-100 text-green-800'
+        color: 'bg-green-100 text-green-800',
+        type: 'stablecoin'
       },
       
       // USDC on Bitcoin (wrapped)
@@ -121,7 +128,8 @@ class WalletService {
         contractAddress: null, // Wrapped USDC on Bitcoin
         displayName: 'USDC (BTC)',
         icon: '₵',
-        color: 'bg-green-100 text-green-800'
+        color: 'bg-green-100 text-green-800',
+        type: 'stablecoin'
       },
       
       // USDT on Ethereum
@@ -133,7 +141,8 @@ class WalletService {
         contractAddress: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
         displayName: 'USDT (ETH)',
         icon: '₿',
-        color: 'bg-gray-100 text-gray-800'
+        color: 'bg-gray-100 text-gray-800',
+        type: 'stablecoin'
       },
       
       // USDT on BSC
@@ -145,7 +154,8 @@ class WalletService {
         contractAddress: '0x55d398326f99059fF775485246999027B3197955',
         displayName: 'USDT (BSC)',
         icon: '₿',
-        color: 'bg-gray-100 text-gray-800'
+        color: 'bg-gray-100 text-gray-800',
+        type: 'stablecoin'
       },
       
       // USDT on TRON
@@ -157,8 +167,96 @@ class WalletService {
         contractAddress: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
         displayName: 'USDT (TRON)',
         icon: '₿',
-        color: 'bg-gray-100 text-gray-800'
+        color: 'bg-gray-100 text-gray-800',
+        type: 'stablecoin'
       }
+    };
+
+    // Fiat currencies support
+    this.supportedFiat = {
+      // Nigerian Naira
+      NGN: {
+        name: 'Nigerian Naira',
+        symbol: 'NGN',
+        decimals: 2,
+        displayName: 'Nigerian Naira (NGN)',
+        icon: '₦',
+        color: 'bg-green-100 text-green-800',
+        type: 'fiat',
+        country: 'Nigeria',
+        currencyCode: 'NGN'
+      },
+      
+      // US Dollar
+      USD: {
+        name: 'US Dollar',
+        symbol: 'USD',
+        decimals: 2,
+        displayName: 'US Dollar (USD)',
+        icon: '$',
+        color: 'bg-blue-100 text-blue-800',
+        type: 'fiat',
+        country: 'United States',
+        currencyCode: 'USD'
+      },
+      
+      // British Pound
+      GBP: {
+        name: 'British Pound',
+        symbol: 'GBP',
+        decimals: 2,
+        displayName: 'British Pound (GBP)',
+        icon: '£',
+        color: 'bg-purple-100 text-purple-800',
+        type: 'fiat',
+        country: 'United Kingdom',
+        currencyCode: 'GBP'
+      },
+      
+      // Euro
+      EUR: {
+        name: 'Euro',
+        symbol: 'EUR',
+        decimals: 2,
+        displayName: 'Euro (EUR)',
+        icon: '€',
+        color: 'bg-yellow-100 text-yellow-800',
+        type: 'fiat',
+        country: 'European Union',
+        currencyCode: 'EUR'
+      },
+      
+      // Canadian Dollar
+      CAD: {
+        name: 'Canadian Dollar',
+        symbol: 'CAD',
+        decimals: 2,
+        displayName: 'Canadian Dollar (CAD)',
+        icon: 'C$',
+        color: 'bg-red-100 text-red-800',
+        type: 'fiat',
+        country: 'Canada',
+        currencyCode: 'CAD'
+      },
+      
+      // Australian Dollar
+      AUD: {
+        name: 'Australian Dollar',
+        symbol: 'AUD',
+        decimals: 2,
+        displayName: 'Australian Dollar (AUD)',
+        icon: 'A$',
+        color: 'bg-orange-100 text-orange-800',
+        type: 'fiat',
+        country: 'Australia',
+        currencyCode: 'AUD'
+      }
+    };
+
+    // Combined assets (crypto + fiat)
+    this.supportedAssets = {
+      ...this.supportedCryptos,
+      ...this.supportedFiat
     };
   }
 
@@ -190,13 +288,15 @@ class WalletService {
 
   /**
    * Create default wallets for a new user
-   * Creates wallets for BTC, ETH, TRX, BNB, and USDC across 4 networks
+   * Creates wallets for crypto and fiat currencies
    */
   async createDefaultWallets(userId) {
     const defaultCryptos = ['BTC', 'ETH', 'TRX', 'BNB', 'USDC-ETH', 'USDC-BSC', 'USDC-TRON', 'USDC-BTC'];
+    const defaultFiat = ['NGN', 'USD', 'GBP', 'EUR'];
     const createdWallets = [];
 
     try {
+      // Create crypto wallets
       for (const cryptoType of defaultCryptos) {
         logger.info(`Creating ${cryptoType} wallet for user ${userId}`);
         
@@ -220,6 +320,29 @@ class WalletService {
         
         createdWallets.push(wallet);
         logger.info(`Successfully created permanent ${cryptoType} wallet for user ${userId}: ${walletData.address}`);
+      }
+
+      // Create fiat wallets
+      for (const fiatType of defaultFiat) {
+        logger.info(`Creating ${fiatType} fiat wallet for user ${userId}`);
+        
+        const [fiatWallet] = await knex('wallets').insert({
+          user_id: userId,
+          crypto_type: fiatType,
+          address: null, // Fiat wallets don't have blockchain addresses
+          encrypted_private_key: null, // Fiat wallets don't have private keys
+          network: 'fiat',
+          balance: '0',
+          wallet_type: 'fiat',
+          currency: fiatType,
+          status: 'active',
+          is_permanent: true,
+          created_at: new Date(),
+          updated_at: new Date()
+        }).returning('*');
+        
+        createdWallets.push(fiatWallet);
+        logger.info(`Successfully created ${fiatType} fiat wallet for user ${userId}`);
       }
 
       return this.formatWalletsResponse(userId, createdWallets);
@@ -1001,6 +1124,283 @@ class WalletService {
    */
   getCryptoConfig(cryptoType) {
     return this.supportedCryptos[cryptoType];
+  }
+
+  /**
+   * Get provider for currency
+   */
+  getProviderForCurrency(currency) {
+    const providerMap = {
+      ETH: this.providers.ethereum,
+      USDC: this.providers.ethereum,
+      USDT: this.providers.ethereum,
+      BNB: this.providers.bsc
+    };
+    
+    return providerMap[currency] || this.providers.ethereum;
+  }
+
+  /**
+   * Convert between currencies using live exchange rates
+   */
+  async convertCurrency(fromCurrency, toCurrency, amount) {
+    try {
+      logger.info(`Converting ${amount} ${fromCurrency} to ${toCurrency}`);
+      
+      // Get live exchange rates
+      const rates = await this.getLiveExchangeRates();
+      
+      if (!rates[fromCurrency] || !rates[toCurrency]) {
+        throw new Error(`Exchange rate not available for ${fromCurrency} or ${toCurrency}`);
+      }
+      
+      // Convert using USD as base
+      const usdAmount = amount * rates[fromCurrency];
+      const convertedAmount = usdAmount / rates[toCurrency];
+      
+      logger.info(`Converted ${amount} ${fromCurrency} = ${convertedAmount} ${toCurrency}`);
+      
+      return {
+        fromCurrency,
+        toCurrency,
+        fromAmount: amount,
+        toAmount: convertedAmount,
+        rate: rates[fromCurrency] / rates[toCurrency],
+        timestamp: new Date()
+      };
+      
+    } catch (error) {
+      logger.error(`Currency conversion failed: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Get live exchange rates
+   */
+  async getLiveExchangeRates() {
+    try {
+      // This would integrate with your exchange rate service
+      // For now, return sample rates
+      return {
+        USD: 1,
+        NGN: 1531.69,
+        GBP: 0.741,
+        EUR: 0.856,
+        CAD: 1.35,
+        AUD: 1.52,
+        BTC: 0.000024,
+        ETH: 0.00041,
+        BNB: 0.0032,
+        TRX: 12.5,
+        'USDC-ETH': 1,
+        'USDT-ETH': 1
+      };
+    } catch (error) {
+      logger.error('Failed to get exchange rates:', error);
+      throw error;
+    }
+  }
+
+  /**
+   * Process fiat deposit via payment gateway
+   */
+  async processFiatDeposit(userId, currency, amount, paymentMethod, paymentReference) {
+    try {
+      logger.info(`Processing fiat deposit: ${amount} ${currency} for user ${userId}`);
+      
+      // Validate currency
+      if (!this.supportedFiat[currency]) {
+        throw new Error(`Unsupported fiat currency: ${currency}`);
+      }
+      
+      // Verify payment with payment gateway (Paystack)
+      const paymentVerified = await this.verifyPaymentWithGateway(paymentReference);
+      
+      if (!paymentVerified) {
+        throw new Error('Payment verification failed');
+      }
+      
+      // Update fiat wallet balance
+      const wallet = await knex('wallets')
+        .where({ user_id: userId, crypto_type: currency, wallet_type: 'fiat' })
+        .first();
+      
+      if (!wallet) {
+        throw new Error(`Fiat wallet not found for ${currency}`);
+      }
+      
+      const currentBalance = parseFloat(wallet.balance);
+      const newBalance = currentBalance + parseFloat(amount);
+      
+      await knex('wallets')
+        .where({ id: wallet.id })
+        .update({
+          balance: newBalance.toString(),
+          updated_at: new Date()
+        });
+      
+      // Create transaction record
+      await knex('crypto_transactions').insert({
+        user_id: userId,
+        wallet_id: wallet.id,
+        type: 'deposit',
+        amount: amount.toString(),
+        currency: currency,
+        recipient_address: null,
+        network_fee: '0',
+        service_fee: '0',
+        total_fees: '0',
+        status: 'completed',
+        payment_method: paymentMethod,
+        payment_reference: paymentReference,
+        created_at: new Date(),
+        updated_at: new Date()
+      });
+      
+      logger.info(`Successfully processed fiat deposit: ${amount} ${currency}`);
+      
+      return {
+        success: true,
+        newBalance: newBalance,
+        currency: currency,
+        amount: amount
+      };
+      
+    } catch (error) {
+      logger.error(`Fiat deposit failed: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Buy crypto with fiat
+   */
+  async buyCryptoWithFiat(userId, fromCurrency, toCurrency, amount) {
+    try {
+      logger.info(`Buying ${toCurrency} with ${amount} ${fromCurrency}`);
+      
+      // Convert fiat to crypto
+      const conversion = await this.convertCurrency(fromCurrency, toCurrency, amount);
+      
+      // Check fiat balance
+      const fiatWallet = await knex('wallets')
+        .where({ user_id: userId, crypto_type: fromCurrency, wallet_type: 'fiat' })
+        .first();
+      
+      if (!fiatWallet || parseFloat(fiatWallet.balance) < amount) {
+        throw new Error(`Insufficient ${fromCurrency} balance`);
+      }
+      
+      // Deduct from fiat wallet
+      const fiatBalance = parseFloat(fiatWallet.balance);
+      const newFiatBalance = fiatBalance - amount;
+      
+      await knex('wallets')
+        .where({ id: fiatWallet.id })
+        .update({
+          balance: newFiatBalance.toString(),
+          updated_at: new Date()
+        });
+      
+      // Add to crypto wallet
+      const cryptoWallet = await knex('wallets')
+        .where({ user_id: userId, crypto_type: toCurrency, wallet_type: 'crypto' })
+        .first();
+      
+      if (!cryptoWallet) {
+        throw new Error(`Crypto wallet not found for ${toCurrency}`);
+      }
+      
+      const cryptoBalance = parseFloat(cryptoWallet.balance);
+      const newCryptoBalance = cryptoBalance + conversion.toAmount;
+      
+      await knex('wallets')
+        .where({ id: cryptoWallet.id })
+        .update({
+          balance: newCryptoBalance.toString(),
+          updated_at: new Date()
+        });
+      
+      // Create transaction record
+      await knex('crypto_transactions').insert({
+        user_id: userId,
+        wallet_id: cryptoWallet.id,
+        type: 'buy',
+        amount: conversion.toAmount.toString(),
+        currency: toCurrency,
+        recipient_address: null,
+        network_fee: '0',
+        service_fee: '0',
+        total_fees: '0',
+        status: 'completed',
+        conversion_rate: conversion.rate.toString(),
+        created_at: new Date(),
+        updated_at: new Date()
+      });
+      
+      logger.info(`Successfully bought ${conversion.toAmount} ${toCurrency}`);
+      
+      return {
+        success: true,
+        fromCurrency,
+        toCurrency,
+        fromAmount: amount,
+        toAmount: conversion.toAmount,
+        rate: conversion.rate
+      };
+      
+    } catch (error) {
+      logger.error(`Buy crypto failed: ${error.message}`);
+      throw error;
+    }
+  }
+
+  /**
+   * Verify payment with payment gateway
+   */
+  async verifyPaymentWithGateway(paymentReference) {
+    try {
+      // This would integrate with Paystack or other payment gateway
+      // For now, return true (payment verified)
+      logger.info(`Verifying payment: ${paymentReference}`);
+      
+      // TODO: Implement actual payment gateway verification
+      // const response = await paystack.verifyPayment(paymentReference);
+      // return response.status === 'success';
+      
+      return true; // Placeholder
+      
+    } catch (error) {
+      logger.error(`Payment verification failed: ${error.message}`);
+      return false;
+    }
+  }
+
+  /**
+   * Get supported fiat currencies
+   */
+  getSupportedFiat() {
+    return Object.keys(this.supportedFiat).map(symbol => ({
+      symbol,
+      name: this.supportedFiat[symbol].name,
+      decimals: this.supportedFiat[symbol].decimals,
+      displayName: this.supportedFiat[symbol].displayName,
+      icon: this.supportedFiat[symbol].icon,
+      color: this.supportedFiat[symbol].color,
+      country: this.supportedFiat[symbol].country
+    }));
+  }
+
+  /**
+   * Get all supported assets (crypto + fiat)
+   */
+  getAllSupportedAssets() {
+    return {
+      crypto: this.getSupportedCryptos(),
+      fiat: this.getSupportedFiat(),
+      total: Object.keys(this.supportedAssets).length
+    };
   }
 }
 

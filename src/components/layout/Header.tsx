@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/Button";
-import { ChevronDown, Globe, HelpCircle, Calculator, FileText, TrendingUp, Send, Coins, ArrowRight, User, LogOut, Download, Smartphone } from "lucide-react";
+import { ChevronDown, Globe, HelpCircle, Calculator, FileText, TrendingUp, Send, Coins, ArrowRight, User, LogOut, Download, Smartphone, Wallet } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -89,7 +89,7 @@ const Header = () => {
           <div className="w-10 h-10 bg-brand-blue rounded-xl flex items-center justify-center shadow-lg">
             <span className="text-white font-bold text-lg font-heading">R</span>
           </div>
-          <Link to="/" className="text-2xl font-bold font-heading text-brand-charcoal-dark hover:text-brand-blue transition-all duration-300">
+          <Link to="/" className="text-xl font-bold font-heading text-brand-charcoal-dark hover:text-brand-blue transition-all duration-300">
             Require.ng
           </Link>
         </div>
@@ -107,36 +107,28 @@ const Header = () => {
                 setShowAuthModal(true);
               }
             }}
-            className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
+            className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
           >
             <Send className="h-4 w-4" />
             <span>Send Money</span>
           </button>
-          <button 
-            onClick={() => {
-              if (isAuthenticated) {
-                navigate('/sell-crypto');
-              } else {
-                setAuthModalService('sell-crypto');
-                setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
-                setShowAuthModal(true);
-              }
-            }}
-            className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-green font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
-          >
-            <Coins className="h-4 w-4" />
-            <span>Sell Crypto</span>
-          </button>
+                     <Link 
+             to="/wallet"
+             className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-green font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
+           >
+             <Wallet className="h-4 w-4" />
+             <span>Wallet</span>
+           </Link>
           <Link 
             to="/live-crypto-rates"
-            className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
+            className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
           >
             <TrendingUp className="h-4 w-4" />
             <span>Rates</span>
           </Link>
           <Link 
             to="/how-it-works" 
-            className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
+            className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
           >
             How it works
           </Link>
@@ -150,7 +142,7 @@ const Header = () => {
             className="hidden md:flex items-center space-x-1 cursor-pointer text-brand-charcoal-light hover:text-brand-blue transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
           >
             <HelpCircle className="h-4 w-4" />
-            <span className="text-sm font-medium">Help</span>
+            <span className="text-base font-medium">Help</span>
           </Link>
 
           {/* Auth Buttons */}
@@ -159,13 +151,13 @@ const Header = () => {
               <>
                 <Link 
                   to="/dashboard"
-                  className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
+                  className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
                 >
                   Dashboard
                 </Link>
                 <Link 
                   to="/wallet"
-                  className="text-brand-charcoal-light hover:text-brand-green font-semibold text-sm transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
+                  className="text-brand-charcoal-light hover:text-brand-green font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
                 >
                   Wallet
                 </Link>
@@ -176,7 +168,7 @@ const Header = () => {
                       {getUserInitials()}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="text-sm font-semibold text-brand-charcoal-dark">
+                  <span className="text-base font-semibold text-brand-charcoal-dark">
                     {user?.firstName}
                   </span>
                 </div>
@@ -194,7 +186,7 @@ const Header = () => {
               <>
                 <Link 
                   to="/signin"
-                  className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-sm transition-colors px-4 py-2 rounded-lg hover:bg-brand-blue/5"
+                  className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-4 py-2 rounded-lg hover:bg-brand-blue/5"
                 >
                   Sign In
                 </Link>
@@ -246,25 +238,17 @@ const Header = () => {
                 className="flex items-center space-x-2 py-2 w-full text-left"
               >
                 <Send className="h-4 w-4" />
-                <span className="text-sm text-gray-600">Send Money</span>
+                <span className="text-base text-gray-600">Send Money</span>
               </button>
               
-              <button 
-                onClick={() => {
-                  setIsMobileMenuOpen(false);
-                  if (isAuthenticated) {
-                    navigate('/sell-crypto');
-                  } else {
-                    setAuthModalService('sell-crypto');
-                    setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
-                    setShowAuthModal(true);
-                  }
-                }}
-                className="flex items-center space-x-2 py-2 w-full text-left"
-              >
-                <Coins className="h-4 w-4" />
-                <span className="text-sm text-gray-600">Sell Crypto</span>
-              </button>
+                             <Link 
+                 to="/wallet"
+                 className="flex items-center space-x-2 py-2"
+                 onClick={() => setIsMobileMenuOpen(false)}
+               >
+                 <Wallet className="h-4 w-4" />
+                 <span className="text-base text-gray-600">Wallet</span>
+               </Link>
               
               <Link 
                 to="/live-crypto-rates"
@@ -272,7 +256,7 @@ const Header = () => {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 <TrendingUp className="h-4 w-4" />
-                <span className="text-sm text-gray-600">Rates</span>
+                <span className="text-base text-gray-600">Rates</span>
               </Link>
               
               <Link 
@@ -280,7 +264,7 @@ const Header = () => {
                 className="flex items-center space-x-2 py-2"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <span className="text-sm text-gray-600">How it works</span>
+                <span className="text-base text-gray-600">How it works</span>
               </Link>
               
                             <Link 
@@ -289,7 +273,7 @@ const Header = () => {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 <HelpCircle className="h-4 w-4" />
-                <span className="text-sm text-gray-600">Help</span>
+                <span className="text-base text-gray-600">Help</span>
               </Link>
             </div>
 
@@ -305,7 +289,7 @@ const Header = () => {
                       </AvatarFallback>
                     </Avatar>
                     <div>
-                      <p className="text-sm font-medium text-gray-700">{user?.firstName} {user?.lastName}</p>
+                      <p className="text-base font-medium text-gray-700">{user?.firstName} {user?.lastName}</p>
                       <p className="text-xs text-gray-500">{user?.email}</p>
                     </div>
                   </div>
@@ -315,14 +299,14 @@ const Header = () => {
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
                     <User className="h-4 w-4" />
-                    <span className="text-sm">Dashboard</span>
+                    <span className="text-base">Dashboard</span>
                   </Link>
                   <Link 
                     to="/wallet"
                     className="flex items-center space-x-2 py-2 text-gray-600 hover:text-gray-900"
                     onClick={() => setIsMobileMenuOpen(false)}
                   >
-                    <span className="text-sm">Wallet</span>
+                    <span className="text-base">Wallet</span>
                   </Link>
                   <Button 
                     onClick={() => { logout(); navigate('/'); setIsMobileMenuOpen(false); }}

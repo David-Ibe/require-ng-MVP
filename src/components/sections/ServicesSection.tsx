@@ -347,7 +347,7 @@ const ServicesSection = () => {
                 onClick={() => {
                   console.log('Require Trade button clicked');
                   if (isAuthenticated) {
-                    navigate('/sell-crypto');
+                    navigate('/wallet');
                   } else {
                     setAuthModalService('sell-crypto');
                     setAuthModalData(null); // No dummy data - only show summary if there's real transaction data

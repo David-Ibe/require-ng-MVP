@@ -138,6 +138,27 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     toast.info('Logged out successfully!');
   };
 
+  // Global logout function that can be called from anywhere
+  const globalLogout = () => {
+    // Clear storage
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    setUser(null);
+    
+    // Show notification
+    toast.info('Your session has expired. Please log in again.');
+    
+    // Redirect to login page
+    if (typeof window !== 'undefined') {
+      window.location.href = '/signin';
+    }
+  };
+
+  // Make globalLogout available globally
+  if (typeof window !== 'undefined') {
+    (window as any).globalLogout = globalLogout;
+  }
+
   const updateUser = (userData: Partial<User>) => {
     if (user) {
       const updatedUser = { ...user, ...userData };

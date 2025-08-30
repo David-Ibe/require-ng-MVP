@@ -6,6 +6,28 @@ const api = axios.create({
   timeout: 30000,
 });
 
+// Function to handle automatic logout on 401 errors
+const handleUnauthorized = () => {
+  // Use the global logout function if available
+  if (typeof window !== 'undefined' && (window as any).globalLogout) {
+    (window as any).globalLogout();
+  } else {
+    // Fallback: Clear localStorage and redirect
+    localStorage.removeItem('user');
+    localStorage.removeItem('token');
+    
+    // Show notification
+    if (typeof window !== 'undefined') {
+      alert('Your session has expired. Please log in again.');
+    }
+    
+    // Redirect to login page
+    if (typeof window !== 'undefined') {
+      window.location.href = '/signin';
+    }
+  }
+};
+
 // Add auth interceptor
 api.interceptors.request.use(
   async (config) => {
@@ -37,6 +59,21 @@ api.interceptors.response.use(
   },
   (error) => {
     console.error('❌ API Error:', error.config?.url, error.response?.status, error.response?.data || error.message);
+    
+    // Handle 401 Unauthorized errors automatically
+    if (error.response?.status === 401) {
+      // Don't auto-logout for public endpoints that don't require authentication
+      const publicEndpoints = ['/health', '/auth/login', '/auth/register', '/exchange-rates/live'];
+      const isPublicEndpoint = publicEndpoints.some(endpoint => 
+        error.config?.url?.includes(endpoint)
+      );
+      
+      if (!isPublicEndpoint) {
+        console.log('🔒 Unauthorized access detected, logging out automatically...');
+        handleUnauthorized();
+      }
+    }
+    
     return Promise.reject(error);
   }
 );
