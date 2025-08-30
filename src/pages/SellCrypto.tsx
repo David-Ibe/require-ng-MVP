@@ -32,10 +32,16 @@ const SellCrypto = () => {
     rates,
     loading,
     refreshRates,
-    fetchCryptoPrices,
-    lastUpdated,
-    getCryptoPriceChange
+    getRate,
+    getCryptoPrice,
+    formatCurrency,
+    lastUpdated
   } = useRealTimeRates();
+  
+  // Ensure rates are loaded on component mount
+  useEffect(() => {
+    refreshRates().catch(() => {});
+  }, [refreshRates]);
   
   const navigate = useNavigate();
   
@@ -84,40 +90,27 @@ const SellCrypto = () => {
     { code: "057", name: "Zenith Bank" }
   ];
 
-  // Get live rates - using the new rates structure
-  const usdToNgn = rates['USD']?.ngn || 1600;
+  // Get live rates using the consistent wallet technology
+  const usdToNgn = getRate('USD', 'NGN');
   
   const formatCryptoPrice = (symbol: string) => {
-    const cryptoRate = rates[symbol];
-    const price = cryptoRate?.usd || 0;
-    if (price < 0.01) {
-      return `$${price.toFixed(8)}`;
-    } else if (price < 1) {
-      return `$${price.toFixed(6)}`;
-    } else if (price < 100) {
-      return `$${price.toFixed(2)}`;
-    } else {
-      return `$${price.toLocaleString('en-US', { 
-        minimumFractionDigits: 0, 
-        maximumFractionDigits: 0 
-      })}`;
-    }
+    const price = getCryptoPrice(symbol);
+    return formatCurrency(price, 'USD');
   };
 
   const getCryptoNairaRate = (symbol: string) => {
-    // Get crypto rate from the new structure
-    const cryptoRate = rates[symbol];
-    if (cryptoRate) {
-      // First try to get direct NGN price
-      if (cryptoRate.ngn && cryptoRate.ngn > 0) {
-        return cryptoRate.ngn;
-      }
-      // Fallback to USD price * NGN rate
-      if (cryptoRate.usd && cryptoRate.usd > 0) {
-        return cryptoRate.usd * usdToNgn;
-      }
+    // Use the consistent getRate function for crypto to NGN conversion
+    const rate = getRate(symbol, 'NGN');
+    
+    // Fallback if rate is not available
+    if (rate === 0 || isNaN(rate)) {
+      console.log(`⚠️ Rate not available for ${symbol}, using fallback calculation`);
+      const cryptoPrice = getCryptoPrice(symbol);
+      const usdToNgnFallback = getRate('USD', 'NGN') || 1600; // Fallback USD/NGN rate
+      return cryptoPrice * usdToNgnFallback;
     }
-    return 0;
+    
+    return rate;
   };
 
   // Calculate Naira value when amount or crypto changes
@@ -128,6 +121,14 @@ const SellCrypto = () => {
         const ngnRate = getCryptoNairaRate(selectedCrypto);
         const totalNaira = cryptoAmount * ngnRate;
         setNairaValue(totalNaira);
+        
+        // Debug logging
+        console.log(`💰 ${selectedCrypto} calculation:`, {
+          amount: cryptoAmount,
+          ngnRate: ngnRate,
+          totalNaira: totalNaira,
+          usdToNgn: usdToNgn
+        });
       } else {
         setNairaValue(0);
       }
@@ -139,7 +140,7 @@ const SellCrypto = () => {
   const handleRefresh = async () => {
     setRefreshing(true);
     try {
-      await fetchCryptoPrices();
+      await refreshRates();
     } finally {
       setRefreshing(false);
     }
@@ -404,9 +405,7 @@ const SellCrypto = () => {
                     </div>
                     Sell Your Crypto
                   </CardTitle>
-                  <CardDescription className="text-lg text-brand-charcoal-light">
-                    Enter the details below to convert your cryptocurrency to Naira
-                  </CardDescription>
+
                 </CardHeader>
               <CardContent className="space-y-8 p-8">
                 {/* Crypto Selection */}
@@ -426,7 +425,7 @@ const SellCrypto = () => {
                               </div>
                               <span>{crypto.name}</span>
                               <span className="text-muted-foreground">
-                                {formatCryptoPrice(crypto.symbol)}
+                                {loading ? 'Loading...' : formatCryptoPrice(crypto.symbol)}
                               </span>
                             </div>
                           </SelectItem>
@@ -474,9 +473,9 @@ const SellCrypto = () => {
                   <div className="space-y-2">
                     <Label>You'll Receive (NGN)</Label>
                     <Input
-                      value={nairaValue > 0 ? `₦${nairaValue.toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : ""}
+                      value={loading ? 'Loading...' : (nairaValue > 0 ? `₦${nairaValue.toLocaleString('en-NG', { minimumFractionDigits: 0, maximumFractionDigits: 0 })}` : "")}
                       readOnly
-                      placeholder="₦0.00"
+                      placeholder={loading ? "Loading rates..." : "₦0.00"}
                       className="text-lg font-medium"
                     />
                   </div>
@@ -627,7 +626,8 @@ const SellCrypto = () => {
               </CardHeader>
               <CardContent className="space-y-3">
                 {cryptos.map((crypto) => {
-                  const priceChange = getCryptoPriceChange(crypto.symbol);
+                  // Get price change from rates if available, otherwise show static data
+                  const priceChange = rates[crypto.symbol]?.price_change_percentage_24h || 0;
                   const isPositive = priceChange >= 0;
                   return (
                     <div key={crypto.symbol} className="flex items-center justify-between p-3 rounded-lg hover:bg-muted/50 border border-gray-100">
@@ -642,7 +642,7 @@ const SellCrypto = () => {
                       </div>
                       <div className="text-right">
                         <div className="font-medium text-primary">
-                          {formatCryptoPrice(crypto.symbol)}
+                          {loading ? 'Loading...' : formatCryptoPrice(crypto.symbol)}
                         </div>
                         <div className={`text-xs flex items-center gap-1 ${isPositive ? 'text-green-600' : 'text-red-600'}`}>
                           {isPositive ? (

@@ -33,6 +33,7 @@ interface RealTimeRatesContextType {
   getCryptoVolume: (symbol: string) => number;
   formatCryptoPrice: (price: number, currency: 'USD' | 'NGN') => string;
   getFormattedCryptoPrice: (symbol: string, currency: 'USD' | 'NGN') => string;
+  getRate: (fromCurrency: string, toCurrency: string) => number;
 }
 
 const RealTimeRatesContext = createContext<RealTimeRatesContextType | undefined>(undefined);
@@ -64,8 +65,8 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
       setLoading(true);
       setError(null);
 
-      // Use our new Polygon.io API endpoint with force refresh to ensure real-time data
-      const response = await fetch('/api/exchange-rates/live/currency?refresh=true', {
+      // Use our new ExchangeRate API endpoint with force refresh to ensure real-time data
+      const response = await fetch('/api/exchange-rates/live?refresh=true', {
         headers: {
           'Content-Type': 'application/json'
         }
@@ -218,11 +219,58 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
     return formatCryptoPrice(price, currency);
   };
 
+  // Get exchange rate between two currencies
+  const getRate = (fromCurrency: string, toCurrency: string): number => {
+    if (fromCurrency === toCurrency) return 1;
+    
+    // Handle fiat to fiat conversions
+    if (fromCurrency === 'USD' && toCurrency === 'NGN') {
+      return usdToNgnRate;
+    }
+    if (fromCurrency === 'NGN' && toCurrency === 'USD') {
+      return 1 / usdToNgnRate;
+    }
+    if (fromCurrency === 'EUR' && toCurrency === 'NGN') {
+      const eurRate = rates['EUR']?.usd || 1;
+      return eurRate * usdToNgnRate;
+    }
+    if (fromCurrency === 'GBP' && toCurrency === 'NGN') {
+      const gbpRate = rates['GBP']?.usd || 1;
+      return gbpRate * usdToNgnRate;
+    }
+    
+    // Handle crypto conversions
+    const fromCrypto = cryptoPrices[fromCurrency];
+    const toCrypto = cryptoPrices[toCurrency];
+    
+    if (fromCrypto && toCrypto) {
+      // Convert through USD
+      return fromCrypto.usd / toCrypto.usd;
+    }
+    
+    // Handle crypto to fiat conversions
+    if (fromCrypto && toCurrency === 'USD') {
+      return fromCrypto.usd;
+    }
+    if (fromCrypto && toCurrency === 'NGN') {
+      return fromCrypto.ngn;
+    }
+    if (toCrypto && fromCurrency === 'USD') {
+      return 1 / toCrypto.usd;
+    }
+    if (toCrypto && fromCurrency === 'NGN') {
+      return 1 / toCrypto.ngn;
+    }
+    
+    // Default fallback
+    return 0;
+  };
+
   useEffect(() => {
     fetchRates();
 
-    // Refresh rates every 30 minutes to conserve API quota (increased from 10 minutes)
-    const interval = setInterval(fetchRates, 1800000);
+    // Refresh rates every 15 minutes to ensure fresh data for wallet balances
+    const interval = setInterval(fetchRates, 900000);
 
     return () => clearInterval(interval);
   }, []);
@@ -261,7 +309,8 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
     getCryptoMarketCap,
     getCryptoVolume,
     formatCryptoPrice,
-    getFormattedCryptoPrice
+    getFormattedCryptoPrice,
+    getRate
   };
 
   return (

@@ -14,7 +14,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   className = '',
   showRefreshButton = true,
 }) => {
-  const { rates, loading, error, refreshRates, lastUpdated, refreshCooldown } = useRealTimeRates();
+  const { rates, loading, error, refreshRates, lastUpdated, refreshCooldown, getRate, getCryptoPrice, formatCurrency } = useRealTimeRates();
 
   const formatRate = (rate: number): string => {
     return rate.toFixed(2);
@@ -26,7 +26,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   };
 
   const formatCryptoPrice = (symbol: string, currency: string = 'USD'): string => {
-    const price = rates[symbol]?.[currency.toLowerCase()] || 0;
+    const price = currency === 'USD' ? getCryptoPrice(symbol) : getRate(symbol, currency);
     if (price < 0.01) {
       return `$${price.toFixed(8)}`;
     } else if (price < 1) {
@@ -95,7 +95,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
                 { from: 'USD', to: 'EUR', label: 'USD/EUR' },
                 { from: 'USD', to: 'GBP', label: 'USD/GBP' },
               ].map(({ from, to, label }) => {
-                const rate = rates[from]?.[to.toLowerCase()] || 1;
+                const rate = getRate(from, to);
                 const previousRate = rate * 0.999; // Simulate previous rate for demo
                 const isUp = rate > previousRate;
                 
@@ -141,7 +141,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
                 { symbol: 'BNB', name: 'Binance Coin' },
                 { symbol: 'SOL', name: 'Solana' },
               ].map(({ symbol, name }) => {
-                const price = rates[symbol]?.usd || 0;
+                const price = getCryptoPrice(symbol);
                 const previousPrice = price * 0.999; // Simulate previous price for demo
                 const isUp = price > previousPrice;
                 
@@ -161,7 +161,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="font-bold text-lg">
-                        {formatCryptoPrice(symbol, 'USD')}
+                        {formatCurrency(getCryptoPrice(symbol), 'USD')}
                       </span>
                       <Badge 
                         variant={isUp ? "default" : "secondary"}

@@ -12,14 +12,14 @@ import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useScrollToTop } from "@/hooks";
 
 const Rates = () => {
-  const { rates, loading, refreshRates } = useRealTimeRates();
+  const { rates, loading, refreshRates, getRate, formatCurrency } = useRealTimeRates();
   const [amount, setAmount] = useState("100");
   
   // Scroll to top when component mounts
   useScrollToTop();
 
   const handleRefresh = () => {
-    fetchRates();
+    refreshRates();
   };
 
   const usdToNgn = getRate('USD', 'NGN');
@@ -35,9 +35,7 @@ const Rates = () => {
           <h1 className="text-3xl font-bold text-foreground mb-2">
             Live Exchange Rates
           </h1>
-          <p className="text-muted-foreground">
-            Get real-time exchange rates for international transfers and crypto conversions
-          </p>
+
         </div>
 
         {/* Quick Rates Display */}
@@ -51,9 +49,9 @@ const Rates = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-green-600">
-                ₦{loading ? '...' : usdToNgn.toFixed(2)}
+                {loading ? '...' : formatCurrency(usdToNgn, 'NGN')}
               </div>
-              <p className="text-sm text-muted-foreground">US Dollar to Nigerian Naira</p>
+
             </CardContent>
           </Card>
 
@@ -66,9 +64,9 @@ const Rates = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-blue-600">
-                ₦{loading ? '...' : eurToNgn.toFixed(2)}
+                {loading ? '...' : formatCurrency(eurToNgn, 'NGN')}
               </div>
-              <p className="text-sm text-muted-foreground">Euro to Nigerian Naira</p>
+
             </CardContent>
           </Card>
 
@@ -81,9 +79,9 @@ const Rates = () => {
             </CardHeader>
             <CardContent>
               <div className="text-2xl font-bold text-purple-600">
-                ₦{loading ? '...' : gbpToNgn.toFixed(2)}
+                {loading ? '...' : formatCurrency(gbpToNgn, 'NGN')}
               </div>
-              <p className="text-sm text-muted-foreground">British Pound to Nigerian Naira</p>
+
             </CardContent>
           </Card>
         </div>
@@ -130,7 +128,7 @@ const Rates = () => {
                 <Input
                   id="ngn-amount"
                   type="number"
-                  value={(parseFloat(amount) * usdToNgn).toFixed(2)}
+                  value={loading ? '...' : (parseFloat(amount) * usdToNgn).toFixed(2)}
                   readOnly
                   className="bg-muted"
                 />
@@ -140,7 +138,7 @@ const Rates = () => {
               <div className="text-center">
                 <p className="text-sm text-muted-foreground">Current Rate</p>
                 <p className="text-xl font-bold text-foreground">
-                  1 USD = ₦{loading ? '...' : usdToNgn.toFixed(2)} NGN
+                  1 USD = {loading ? '...' : formatCurrency(usdToNgn, 'NGN')} NGN
                 </p>
                 <p className="text-xs text-muted-foreground mt-1">
                   Last updated: {new Date().toLocaleTimeString()}

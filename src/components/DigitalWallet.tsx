@@ -2,6 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
+import FiatOnRamp from './FiatOnRamp';
+import FiatOffRamp from './FiatOffRamp';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +23,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { walletAPI, swapAPI } from '@/services/api';
 import ReceiveCrypto from './ReceiveCrypto';
+import WalletDebug from './WalletDebug';
 
 interface WalletData {
   userId: string;
@@ -87,7 +90,7 @@ interface FiatDepositMethod {
 
 const DigitalWallet: React.FC = () => {
   const { user } = useAuth();
-  const { rates, refreshRates } = useRealTimeRates();
+  const { rates, refreshRates, usdToNgnRate, getRate, getCryptoPrice, formatCurrency } = useRealTimeRates();
 
   const [currentView, setCurrentView] = useState<'wallet' | 'send' | 'receive' | 'swap'>('wallet');
   const [showBalances, setShowBalances] = useState(true);
@@ -98,27 +101,32 @@ const DigitalWallet: React.FC = () => {
   const [walletData, setWalletData] = useState<WalletData | null>(null);
   const [transactions, setTransactions] = useState<any[]>([]);
 
-  // Form states
-  const [sendAmount, setSendAmount] = useState('');
-  const [sendCurrency, setSendCurrency] = useState('ETH');
-  const [recipientAddress, setRecipientAddress] = useState('');
+     // Form states
+   const [sendAmount, setSendAmount] = useState('');
+   const [sendCurrency, setSendCurrency] = useState('ETH');
+   const [sendNetwork, setSendNetwork] = useState('');
+   const [recipientAddress, setRecipientAddress] = useState('');
+   
+   // Receive states
+   const [receiveCurrency, setReceiveCurrency] = useState('');
+   const [receiveNetwork, setReceiveNetwork] = useState('');
 
-  // Swap states
-  const [swapFromCurrency, setSwapFromCurrency] = useState('ETH');
-  const [swapToCurrency, setSwapToCurrency] = useState('USDC-ETH');
-  const [swapAmount, setSwapAmount] = useState('');
-  const [swapDetails, setSwapDetails] = useState<SwapDetails | null>(null);
-  const [swapLoading, setSwapLoading] = useState(false);
+     // Swap states
+   const [swapFromCurrency, setSwapFromCurrency] = useState('ETH');
+   const [swapToCurrency, setSwapToCurrency] = useState('USDC');
+   const [swapAmount, setSwapAmount] = useState('');
+   const [swapDetails, setSwapDetails] = useState<SwapDetails | null>(null);
+   const [swapLoading, setSwapLoading] = useState(false);
 
-  // Smart Wallet states
-  const [smartConfig, setSmartConfig] = useState<SmartWalletConfig>({
-    minWithdrawal: { 'BTC': 0.001, 'ETH': 0.01, 'TRX': 1, 'BNB': 0.01, 'USDC-ETH': 1, 'USDC-BSC': 1, 'USDC-TRON': 1, 'USDC-BTC': 1 },
-    withdrawalFees: { 'BTC': 0.0001, 'ETH': 0.005, 'TRX': 0.1, 'BNB': 0.005, 'USDC-ETH': 0.5, 'USDC-BSC': 0.5, 'USDC-TRON': 0.5, 'USDC-BTC': 0.5 },
-    dailyLimits: { 'BTC': 1, 'ETH': 10, 'TRX': 10000, 'BNB': 10, 'USDC-ETH': 10000, 'USDC-BSC': 10000, 'USDC-TRON': 10000, 'USDC-BTC': 10000 },
-    networkFees: { 'BTC': 0.0001, 'ETH': 0.005, 'TRX': 0.1, 'BNB': 0.005, 'USDC-ETH': 0.5, 'USDC-BSC': 0.5, 'USDC-TRON': 0.5, 'USDC-BTC': 0.5 },
-    supportedFiat: ['NGN', 'USD', 'EUR', 'GBP'],
-    supportedCards: ['Visa', 'Mastercard', 'Verve']
-  });
+     // Smart Wallet states
+   const [smartConfig, setSmartConfig] = useState<SmartWalletConfig>({
+     minWithdrawal: { 'BTC': 0.001, 'ETH': 0.01, 'TRX': 1, 'BNB': 0.001, 'USDC': 1 },
+     withdrawalFees: { 'BTC': 0.0001, 'ETH': 0.005, 'TRX': 0.1, 'BNB': 0.005, 'USDC': 0.5 },
+     dailyLimits: { 'BTC': 1, 'ETH': 10, 'TRX': 10000, 'BNB': 10, 'USDC': 10000 },
+     networkFees: { 'BTC': 0.0001, 'ETH': 0.005, 'TRX': 0.1, 'BNB': 0.005, 'USDC': 0.5 },
+     supportedFiat: ['NGN', 'USD', 'EUR', 'GBP'],
+     supportedCards: ['Visa', 'Mastercard', 'Verve']
+   });
   const [addressBook, setAddressBook] = useState<AddressBookEntry[]>([]);
   const [dailyUsage, setDailyUsage] = useState<{ [key: string]: number }>({});
   const [showAddressBook, setShowAddressBook] = useState(false);
@@ -126,13 +134,26 @@ const DigitalWallet: React.FC = () => {
   const [selectedDepositMethod, setSelectedDepositMethod] = useState<FiatDepositMethod | null>(null);
   const [depositAmount, setDepositAmount] = useState('');
   const [depositCurrency, setDepositCurrency] = useState('NGN');
+  
+  // Fiat transaction states
+  const [showFiatOnRamp, setShowFiatOnRamp] = useState(false);
+  const [showFiatOffRamp, setShowFiatOffRamp] = useState(false);
 
 
 
   // Initialize wallet
   useEffect(() => {
     if (user?.id) {
-      initializeWallet();
+      // Refresh rates first to ensure we have the latest exchange rates
+      const initializeWithRates = async () => {
+        try {
+          await refreshRates();
+          await initializeWallet();
+        } catch (error) {
+          console.error('❌ Error during initialization:', error);
+        }
+      };
+      initializeWithRates();
     }
   }, [user]);
 
@@ -141,32 +162,50 @@ const DigitalWallet: React.FC = () => {
     refreshRates().catch(() => {});
   }, [refreshRates]);
 
-  // Calculate swap details when currencies or amount change
-  useEffect(() => {
-    if (swapFromCurrency && swapToCurrency && swapAmount && parseFloat(swapAmount) > 0) {
-      calculateSwapDetails();
-    } else {
-      setSwapDetails(null);
-    }
-  }, [swapFromCurrency, swapToCurrency, swapAmount]);
+     // Calculate swap details when currencies or amount change
+   useEffect(() => {
+     if (swapFromCurrency && swapToCurrency && swapAmount && parseFloat(swapAmount) > 0) {
+       calculateSwapDetails();
+     } else {
+       setSwapDetails(null);
+     }
+   }, [swapFromCurrency, swapToCurrency, swapAmount]);
+
+   // Auto-select wallet when receive currency changes
+   useEffect(() => {
+     if (receiveCurrency && walletData?.wallets) {
+       const selectedAsset = getAggregatedAssets().find(asset => asset.cryptoType === receiveCurrency);
+       const availableNetworks = selectedAsset?.networks || [];
+       
+       if (availableNetworks.length === 1) {
+         const wallet = walletData.wallets.find(w => w.cryptoType.startsWith(receiveCurrency) && w.network === availableNetworks[0]);
+         setSelectedWallet(wallet);
+       }
+     }
+   }, [receiveCurrency, walletData]);
 
 
 
   const initializeWallet = async () => {
     try {
       setLoading(true);
+      console.log('🔄 Initializing wallet...');
       const response = await walletAPI.getMe();
+      console.log('📦 Wallet API response:', response.data);
       setWalletData(response.data?.data || null);
       
       if (response.data?.data?.wallets?.length > 0) {
+        console.log('✅ Found wallets:', response.data.data.wallets);
         // Set default currencies for send/swap
         const firstWallet = response.data.data.wallets[0];
         setSendCurrency(firstWallet.cryptoType);
         setSwapFromCurrency(firstWallet.cryptoType);
         setSelectedWallet(firstWallet);
+      } else {
+        console.log('⚠️ No wallets found in response');
       }
     } catch (error) {
-      console.error('Error initializing wallet:', error);
+      console.error('❌ Error initializing wallet:', error);
       toast.error('Failed to initialize wallet');
     } finally {
       setLoading(false);
@@ -200,11 +239,8 @@ const DigitalWallet: React.FC = () => {
       'BTC': '₿',
       'ETH': 'Ξ',
       'TRX': '⚡',
-      'BNB': 'B',
-      'USDC-ETH': '₵',
-      'USDC-BSC': '₵',
-      'USDC-TRON': '₵',
-      'USDC-BTC': '₵'
+      'BNB': '🟡',
+      'USDC': '💙'
     };
     return icons[cryptoType] || '₿';
   };
@@ -233,34 +269,125 @@ const DigitalWallet: React.FC = () => {
     const numBalance = parseFloat(balance);
     if (isNaN(numBalance)) return '0.00';
     
-    if (numBalance < 0.01) {
-      return numBalance.toFixed(8);
-    } else if (numBalance < 1) {
-      return numBalance.toFixed(6);
-    } else if (numBalance < 100) {
-      return numBalance.toFixed(2);
-    } else {
-      return numBalance.toFixed(2);
+    // Standard wallet formatting
+    if (numBalance === 0) return '0.00';
+    
+    // For very small amounts, show more precision
+    if (numBalance < 0.0001) {
+      return numBalance.toExponential(2);
     }
+    
+    // For small amounts, show up to 6 decimal places but trim trailing zeros
+    if (numBalance < 1) {
+      return parseFloat(numBalance.toFixed(6)).toString();
+    }
+    
+    // For larger amounts, show up to 2 decimal places but trim trailing zeros
+    if (numBalance < 1000) {
+      return parseFloat(numBalance.toFixed(2)).toString();
+    }
+    
+    // For very large amounts, use standard notation
+    return numBalance.toLocaleString('en-US', {
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2
+    });
   };
 
   const getUSDValue = (balance: string, cryptoType: string) => {
     const numBalance = parseFloat(balance);
-    const rate = rates[cryptoType]?.usd || 0;
+    // Use the consistent getCryptoPrice function for real-time rates
+    const rate = getCryptoPrice(cryptoType);
     return numBalance * rate;
   };
 
   const getTotalBalanceUSD = () => {
-    if (!walletData?.wallets) return 0;
-    return walletData.wallets.reduce((total, wallet) => {
-      return total + (wallet.usdValue || getUSDValue(wallet.balance, wallet.cryptoType));
-    }, 0);
+    // Calculate total USD from individual wallet balances using real-time rates
+    if (!walletData?.wallets) {
+      console.log('⚠️ No wallet data available for USD calculation');
+      return 0;
+    }
+    
+    // Check if rates are available
+    if (Object.keys(rates).length === 0) {
+      console.log('⚠️ No exchange rates available, using fallback calculation');
+      // Fallback: use backend USD values if available
+      let totalUSD = 0;
+      walletData.wallets.forEach(wallet => {
+        totalUSD += (wallet.usdValue || 0);
+      });
+      return totalUSD;
+    }
+    
+    let totalUSD = 0;
+    console.log('🔍 Calculating USD balance from wallets:', walletData.wallets.length);
+    
+    walletData.wallets.forEach(wallet => {
+      const balance = parseFloat(wallet.balance || '0');
+      const baseCrypto = wallet.cryptoType.split('-')[0]; // Get base crypto (USDC, USDT, etc.)
+      const cryptoPrice = getCryptoPrice(baseCrypto);
+      const usdValue = balance * cryptoPrice;
+      totalUSD += usdValue;
+      
+      console.log(`💰 ${baseCrypto}: ${balance} × $${cryptoPrice} = $${usdValue}`);
+    });
+    
+    console.log('💵 Total USD balance:', totalUSD);
+    return totalUSD;
   };
 
   const getTotalBalanceNGN = () => {
-    const usdTotal = getTotalBalanceUSD();
-    const usdToNgn = rates['USD']?.ngn || 1600;
-    return usdTotal * usdToNgn;
+    // Calculate total NGN from USD total using real-time rates
+    const totalUSD = getTotalBalanceUSD();
+    
+    // Check if rates are available
+    if (Object.keys(rates).length === 0) {
+      console.log('⚠️ No exchange rates available, using fallback NGN calculation');
+      // Fallback: use backend NGN values if available
+      let totalNGN = 0;
+      if (walletData?.wallets) {
+        walletData.wallets.forEach(wallet => {
+          totalNGN += (wallet.ngnValue || 0);
+        });
+      }
+      return totalNGN;
+    }
+    
+    const usdToNgnRate = getRate('USD', 'NGN');
+    const totalNGN = totalUSD * usdToNgnRate;
+    
+    console.log(`💱 USD to NGN conversion: $${totalUSD} × ${usdToNgnRate} = ₦${totalNGN}`);
+    return totalNGN;
+  };
+
+  // Aggregate balances by crypto type (ignoring networks)
+  const getAggregatedAssets = () => {
+    if (!walletData?.wallets) return [];
+    
+    const aggregated: { [key: string]: any } = {};
+    
+    walletData.wallets.forEach(wallet => {
+      const baseCrypto = wallet.cryptoType.split('-')[0]; // Get base crypto (USDC, USDT, etc.)
+      const balance = parseFloat(wallet.balance || '0');
+      
+      if (!aggregated[baseCrypto]) {
+        aggregated[baseCrypto] = {
+          cryptoType: baseCrypto,
+          balance: 0,
+          usdValue: 0,
+          networks: [],
+          displayName: baseCrypto
+        };
+      }
+      
+      aggregated[baseCrypto].balance += balance;
+      // Calculate USD value using real-time rates for consistency
+      const usdValue = balance * getCryptoPrice(baseCrypto);
+      aggregated[baseCrypto].usdValue += usdValue;
+      aggregated[baseCrypto].networks.push(wallet.network);
+    });
+    
+    return Object.values(aggregated);
   };
 
   const truncateAddress = (address: string) => {
@@ -307,6 +434,8 @@ const DigitalWallet: React.FC = () => {
     const minAmount = getMinWithdrawal(cryptoType);
     const maxAmount = getRemainingDailyLimit(cryptoType);
     const walletBalance = parseFloat(walletData?.wallets?.find(w => w.cryptoType === cryptoType)?.balance || '0');
+    const totalFees = getNetworkFee(cryptoType) + getWithdrawalFee(cryptoType);
+    const totalRequired = amount + totalFees;
     
     if (amount < minAmount) {
       return { valid: false, error: `Minimum withdrawal amount is ${minAmount} ${cryptoType.split('-')[0]}` };
@@ -314,8 +443,8 @@ const DigitalWallet: React.FC = () => {
     if (amount > maxAmount) {
       return { valid: false, error: `Daily limit exceeded. Maximum remaining: ${maxAmount} ${cryptoType.split('-')[0]}` };
     }
-    if (amount > walletBalance) {
-      return { valid: false, error: `Insufficient balance. Available: ${walletBalance} ${cryptoType.split('-')[0]}` };
+    if (totalRequired > walletBalance) {
+      return { valid: false, error: `Insufficient balance. Required: ${totalRequired.toFixed(6)} ${cryptoType.split('-')[0]} (including ${totalFees.toFixed(6)} fees). Available: ${walletBalance.toFixed(6)} ${cryptoType.split('-')[0]}` };
     }
     return { valid: true, error: null };
   };
@@ -367,20 +496,26 @@ const DigitalWallet: React.FC = () => {
         recipientAddress
       });
 
-      if (response.data.success) {
-        toast.success('Transaction sent successfully');
-        setSendAmount('');
-        setRecipientAddress('');
-        
-        // Update daily usage
-        const currentUsage = getDailyUsage(sendCurrency);
-        setDailyUsage({
-          ...dailyUsage,
-          [sendCurrency]: currentUsage + amount
-        });
-        
-        initializeWallet(); // Refresh wallet data
-      } else {
+             if (response.data.success) {
+         toast.success('Transaction sent successfully');
+         setSendAmount('');
+         setRecipientAddress('');
+         
+         // Update daily usage
+         const currentUsage = getDailyUsage(sendCurrency);
+         setDailyUsage({
+           ...dailyUsage,
+           [sendCurrency]: currentUsage + amount
+         });
+         
+         // Refresh wallet data and trigger dashboard update
+         initializeWallet();
+         
+         // Emit custom event for dashboard refresh
+         window.dispatchEvent(new CustomEvent('wallet-transaction-completed', {
+           detail: { type: 'send', amount, currency: sendCurrency }
+         }));
+       } else {
         toast.error(response.data.message || 'Failed to send transaction');
       }
     } catch (error) {
@@ -410,12 +545,19 @@ const DigitalWallet: React.FC = () => {
         amount: parseFloat(swapAmount)
       });
 
-      if (response.data.success) {
-        toast.success('Swap completed successfully');
-        setSwapAmount('');
-        setSwapDetails(null);
-        initializeWallet(); // Refresh wallet data
-      } else {
+             if (response.data.success) {
+         toast.success('Swap completed successfully');
+         setSwapAmount('');
+         setSwapDetails(null);
+         
+         // Refresh wallet data and trigger dashboard update
+         initializeWallet();
+         
+         // Emit custom event for dashboard refresh
+         window.dispatchEvent(new CustomEvent('wallet-transaction-completed', {
+           detail: { type: 'swap', amount: parseFloat(swapAmount), fromCurrency: swapFromCurrency, toCurrency: swapToCurrency }
+         }));
+       } else {
         toast.error(response.data.message || 'Failed to complete swap');
       }
     } catch (error) {
@@ -449,7 +591,6 @@ const DigitalWallet: React.FC = () => {
                </div>
                <div>
                  <h2 className="text-2xl font-bold text-gray-900">Send Transaction</h2>
-                 <p className="text-sm text-gray-500">Transfer cryptocurrency to another wallet</p>
                </div>
              </div>
            </div>
@@ -462,25 +603,58 @@ const DigitalWallet: React.FC = () => {
            </CardHeader>
            <CardContent className="space-y-6 p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-gray-700 mb-2 block">Currency</Label>
-                <Select value={sendCurrency} onValueChange={setSendCurrency}>
-                  <SelectTrigger className="h-12 border-gray-200 focus:border-blue-500">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {walletData?.wallets?.map((wallet) => (
-                      <SelectItem key={wallet.cryptoType} value={wallet.cryptoType}>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold">{wallet.icon || getCryptoIcon(wallet.cryptoType)}</span>
-                          <span>{wallet.displayName || wallet.cryptoType}</span>
-                          <span className="text-gray-500">({formatBalance(wallet.balance, wallet.cryptoType)})</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
+                             <div>
+                 <Label className="text-sm font-medium text-gray-700 mb-2 block">Currency</Label>
+                 <Select value={sendCurrency} onValueChange={setSendCurrency}>
+                   <SelectTrigger className="h-12 border-gray-200 focus:border-blue-500">
+                     <SelectValue />
+                   </SelectTrigger>
+                   <SelectContent>
+                     {getAggregatedAssets().map((asset) => (
+                       <SelectItem key={asset.cryptoType} value={asset.cryptoType}>
+                         <div className="flex items-center gap-2">
+                           <span className="text-sm font-bold">{getCryptoIcon(asset.cryptoType)}</span>
+                           <span>{asset.displayName}</span>
+                           <span className="text-gray-500">({formatBalance(asset.balance.toString(), asset.cryptoType)})</span>
+                         </div>
+                       </SelectItem>
+                     ))}
+                   </SelectContent>
+                 </Select>
+               </div>
+               
+               {/* Network Selection for Multi-Network Cryptos */}
+               {(() => {
+                 const selectedAsset = getAggregatedAssets().find(asset => asset.cryptoType === sendCurrency);
+                 const availableNetworks = selectedAsset?.networks || [];
+                 
+                 if (availableNetworks.length > 1) {
+                   return (
+                     <div>
+                       <Label className="text-sm font-medium text-gray-700 mb-2 block">Network</Label>
+                       <Select value={sendNetwork} onValueChange={setSendNetwork}>
+                         <SelectTrigger className="h-12 border-gray-200 focus:border-blue-500">
+                           <SelectValue placeholder="Select network" />
+                         </SelectTrigger>
+                         <SelectContent>
+                           {availableNetworks.map((network) => (
+                             <SelectItem key={network} value={network}>
+                               <div className="flex items-center gap-2">
+                                 <span className="text-sm font-bold">{network.toUpperCase()}</span>
+                                 <span className="text-gray-500">({formatBalance(
+                                   walletData?.wallets?.find(w => w.cryptoType.startsWith(sendCurrency) && w.network === network)?.balance || '0',
+                                   sendCurrency
+                                 )})</span>
+                               </div>
+                             </SelectItem>
+                           ))}
+                         </SelectContent>
+                       </Select>
+                     </div>
+                   );
+                 }
+                 return null;
+               })()}
               <div>
                 <Label className="text-sm font-medium text-gray-700 mb-2 block">Amount</Label>
                 <Input
@@ -627,28 +801,64 @@ const DigitalWallet: React.FC = () => {
             <CardTitle className="text-lg font-semibold text-gray-900">Select Wallet</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <Label className="text-sm font-medium text-gray-700 mb-2 block">Choose Wallet to Receive</Label>
-              <Select value={selectedWallet?.cryptoType || ''} onValueChange={(value) => {
-                const wallet = walletData?.wallets?.find(w => w.cryptoType === value);
-                setSelectedWallet(wallet);
-              }}>
-                <SelectTrigger className="h-12 border-gray-200 focus:border-green-500">
-                  <SelectValue placeholder="Select a wallet" />
-                </SelectTrigger>
-                <SelectContent>
-                  {walletData?.wallets?.map((wallet) => (
-                    <SelectItem key={wallet.cryptoType} value={wallet.cryptoType}>
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-bold">{wallet.icon || getCryptoIcon(wallet.cryptoType)}</span>
-                        <span>{wallet.displayName || wallet.cryptoType}</span>
-                        <span className="text-gray-500">({wallet.network})</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+                         <div>
+               <Label className="text-sm font-medium text-gray-700 mb-2 block">Choose Crypto to Receive</Label>
+               <Select value={receiveCurrency} onValueChange={setReceiveCurrency}>
+                 <SelectTrigger className="h-12 border-gray-200 focus:border-green-500">
+                   <SelectValue placeholder="Select crypto" />
+                 </SelectTrigger>
+                 <SelectContent>
+                   {getAggregatedAssets().map((asset) => (
+                     <SelectItem key={asset.cryptoType} value={asset.cryptoType}>
+                       <div className="flex items-center gap-2">
+                         <span className="text-sm font-bold">{getCryptoIcon(asset.cryptoType)}</span>
+                         <span>{asset.displayName}</span>
+                       </div>
+                     </SelectItem>
+                   ))}
+                 </SelectContent>
+               </Select>
+             </div>
+             
+             {/* Network Selection for Multi-Network Cryptos */}
+             {(() => {
+               const selectedAsset = getAggregatedAssets().find(asset => asset.cryptoType === receiveCurrency);
+               const availableNetworks = selectedAsset?.networks || [];
+               
+               if (availableNetworks.length > 1) {
+                 return (
+                   <div>
+                     <Label className="text-sm font-medium text-gray-700 mb-2 block">Choose Network</Label>
+                     <Select value={receiveNetwork} onValueChange={(value) => {
+                       const wallet = walletData?.wallets?.find(w => w.cryptoType.startsWith(receiveCurrency) && w.network === value);
+                       setSelectedWallet(wallet);
+                       setReceiveNetwork(value);
+                     }}>
+                       <SelectTrigger className="h-12 border-gray-200 focus:border-green-500">
+                         <SelectValue placeholder="Select network" />
+                       </SelectTrigger>
+                       <SelectContent>
+                         {availableNetworks.map((network) => (
+                           <SelectItem key={network} value={network}>
+                             <div className="flex items-center gap-2">
+                               <span className="text-sm font-bold">{network.toUpperCase()}</span>
+                               <span className="text-gray-500">({formatBalance(
+                                 walletData?.wallets?.find(w => w.cryptoType.startsWith(receiveCurrency) && w.network === network)?.balance || '0',
+                                 receiveCurrency
+                               )})</span>
+                             </div>
+                           </SelectItem>
+                         ))}
+                       </SelectContent>
+                     </Select>
+                   </div>
+                 );
+                               } else if (availableNetworks.length === 1) {
+                  // Auto-select the single network - handled in useEffect
+                  return null;
+                }
+               return null;
+             })()}
 
             {selectedWallet && (
               <div className="bg-green-50 rounded-lg p-4 border border-green-200">
@@ -754,51 +964,53 @@ const DigitalWallet: React.FC = () => {
             <CardTitle className="text-lg font-semibold text-gray-900">Swap Details</CardTitle>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div>
-                <Label className="text-sm font-medium text-gray-700 mb-2 block">From</Label>
-                <Select value={swapFromCurrency} onValueChange={setSwapFromCurrency}>
-                  <SelectTrigger className="h-12 border-gray-200 focus:border-purple-500">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {walletData?.wallets?.map((wallet) => (
-                      <SelectItem key={wallet.cryptoType} value={wallet.cryptoType}>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold">{wallet.icon || getCryptoIcon(wallet.cryptoType)}</span>
-                          <span>{wallet.displayName || wallet.cryptoType}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              
-              <div className="flex items-center justify-center">
-                <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
-                  <ArrowRight className="h-4 w-4 text-purple-600" />
-                </div>
-              </div>
-              
-              <div>
-                <Label className="text-sm font-medium text-gray-700 mb-2 block">To</Label>
-                <Select value={swapToCurrency} onValueChange={setSwapToCurrency}>
-                  <SelectTrigger className="h-12 border-gray-200 focus:border-purple-500">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {walletData?.wallets?.map((wallet) => (
-                      <SelectItem key={wallet.cryptoType} value={wallet.cryptoType}>
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm font-bold">{wallet.icon || getCryptoIcon(wallet.cryptoType)}</span>
-                          <span>{wallet.displayName || wallet.cryptoType}</span>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
+                         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+               <div>
+                 <Label className="text-sm font-medium text-gray-700 mb-2 block">From</Label>
+                 <Select value={swapFromCurrency} onValueChange={setSwapFromCurrency}>
+                   <SelectTrigger className="h-12 border-gray-200 focus:border-purple-500">
+                     <SelectValue />
+                   </SelectTrigger>
+                   <SelectContent>
+                     {getAggregatedAssets().map((asset) => (
+                       <SelectItem key={asset.cryptoType} value={asset.cryptoType}>
+                         <div className="flex items-center gap-2">
+                           <span className="text-sm font-bold">{getCryptoIcon(asset.cryptoType)}</span>
+                           <span>{asset.displayName}</span>
+                           <span className="text-gray-500">({formatBalance(asset.balance.toString(), asset.cryptoType)})</span>
+                         </div>
+                       </SelectItem>
+                     ))}
+                   </SelectContent>
+                 </Select>
+               </div>
+               
+               <div className="flex items-center justify-center">
+                 <div className="w-8 h-8 bg-purple-100 rounded-full flex items-center justify-center">
+                   <ArrowRight className="h-4 w-4 text-purple-600" />
+                 </div>
+               </div>
+               
+               <div>
+                 <Label className="text-sm font-medium text-gray-700 mb-2 block">To</Label>
+                 <Select value={swapToCurrency} onValueChange={setSwapToCurrency}>
+                   <SelectTrigger className="h-12 border-gray-200 focus:border-purple-500">
+                     <SelectValue />
+                   </SelectTrigger>
+                   <SelectContent>
+                     {getAggregatedAssets().map((asset) => (
+                       <SelectItem key={asset.cryptoType} value={asset.cryptoType}>
+                         <div className="flex items-center gap-2">
+                           <span className="text-sm font-bold">{getCryptoIcon(asset.cryptoType)}</span>
+                           <span>{asset.displayName}</span>
+                           <span className="text-gray-500">({formatBalance(asset.balance.toString(), asset.cryptoType)})</span>
+                         </div>
+                       </SelectItem>
+                     ))}
+                   </SelectContent>
+                 </Select>
+               </div>
+             </div>
             
             <div>
               <Label className="text-sm font-medium text-gray-700 mb-2 block">Amount to Swap</Label>
@@ -866,193 +1078,234 @@ const DigitalWallet: React.FC = () => {
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6 p-6 bg-gray-50 min-h-screen">
-      {/* Header */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 border-2 border-blue-600 rounded-xl flex items-center justify-center bg-blue-50">
-              <Wallet className="h-6 w-6 text-blue-600" />
+    <div className="min-h-screen bg-gray-50">
+      {/* Modern Hero Section */}
+      <div className="bg-brand-blue py-6 relative overflow-hidden">
+        <div className="absolute inset-0 bg-black/5"></div>
+        <div className="absolute inset-0 brand-pattern-blue opacity-10"></div>
+        
+        <div className="container mx-auto px-4 relative z-10">
+          <div className="max-w-4xl mx-auto text-center">
+            <div className="flex items-center justify-center mb-8">
+              <div className="w-20 h-20 bg-white/20 backdrop-blur-sm rounded-3xl flex items-center justify-center shadow-2xl">
+                <Wallet className="w-10 h-10 text-white" />
+              </div>
             </div>
-            <div>
-              <h2 className="text-2xl font-bold text-gray-900">Require Wallet</h2>
-              <p className="text-sm text-gray-500">Secure Multi-Currency Digital Wallet</p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={refreshRates}
-              className="h-10 w-10 p-0 text-gray-600 hover:bg-gray-100 rounded-lg border border-gray-200"
-            >
-              <RefreshCw className="h-5 w-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => setShowBalances(!showBalances)}
-              className="h-10 w-10 p-0 text-gray-600 hover:bg-gray-100 rounded-lg border border-gray-200"
-            >
-              {showBalances ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
-            </Button>
+            
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-heading leading-tight">
+              Require <span className="text-brand-green-light">Wallet</span>
+            </h1>
           </div>
         </div>
       </div>
 
-      {/* Total Balance Card */}
-      <div className="bg-gradient-to-br from-blue-600 via-blue-700 to-teal-600 rounded-xl border border-blue-500 shadow-lg p-6 text-white relative overflow-hidden">
-        <div className="absolute top-0 right-0 w-32 h-32 bg-white opacity-10 rounded-full -translate-y-16 translate-x-16"></div>
-        <div className="absolute bottom-0 left-0 w-24 h-24 bg-white opacity-5 rounded-full translate-y-12 -translate-x-12"></div>
-        <div className="relative text-center">
-          <p className="text-sm opacity-90 mb-2 font-medium">Total Balance</p>
-          <h1 className="text-4xl font-bold mb-3 tracking-tight">
-            ${showBalances ? getTotalBalanceUSD().toFixed(3) : '***'}
-          </h1>
-          <p className="text-xl font-semibold opacity-90">
-            ₦{showBalances ? getTotalBalanceNGN().toFixed(0) : '***'}
-          </p>
-        </div>
-      </div>
+      <main className="container mx-auto px-4 py-4 -mt-4 relative z-20">
+        <div className="max-w-2xl mx-auto">
+    
 
-      {/* Action Buttons */}
-      <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
-        <div className="grid grid-cols-4 gap-4">
-          <Button
-            variant="outline"
-            onClick={() => setCurrentView('send')}
-            className="h-20 flex flex-col items-center justify-center gap-2 bg-white hover:bg-blue-50 border-2 border-gray-200 hover:border-blue-300 rounded-xl transition-all duration-200"
-          >
-            <div className="w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center">
-              <Send className="h-4 w-4 text-blue-600" />
-            </div>
-            <span className="text-xs font-semibold text-gray-800">Send</span>
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => setCurrentView('receive')}
-            className="h-20 flex flex-col items-center justify-center gap-2 bg-white hover:bg-green-50 border-2 border-gray-200 hover:border-green-300 rounded-xl transition-all duration-200"
-          >
-            <div className="w-8 h-8 bg-green-100 rounded-lg flex items-center justify-center">
-              <ArrowDownCircle className="h-4 w-4 text-green-600" />
-            </div>
-            <span className="text-xs font-semibold text-gray-800">Receive</span>
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => setCurrentView('swap')}
-            className="h-20 flex flex-col items-center justify-center gap-2 bg-white hover:bg-purple-50 border-2 border-gray-200 hover:border-purple-300 rounded-xl transition-all duration-200"
-          >
-            <div className="w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center">
-              <Repeat className="h-4 w-4 text-purple-600" />
-            </div>
-            <span className="text-xs font-semibold text-gray-800">Swap</span>
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => setShowDeposit(true)}
-            className="h-20 flex flex-col items-center justify-center gap-2 bg-white hover:bg-orange-50 border-2 border-gray-200 hover:border-orange-300 rounded-xl transition-all duration-200"
-          >
-            <div className="w-8 h-8 bg-orange-100 rounded-lg flex items-center justify-center">
-              <CreditCard className="h-4 w-4 text-orange-600" />
-            </div>
-            <span className="text-xs font-semibold text-gray-800">Deposit</span>
-          </Button>
-        </div>
-      </div>
+          
 
+          {/* Modern Step Content */}
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 overflow-hidden">
+            {/* Step Header */}
+            <div className="bg-gray-50 px-4 py-3 text-center border-b border-gray-200">
+            </div>
+            
+            <div className="p-4 space-y-4">
+              {/* Total Balance Card */}
+              <div className="bg-gradient-to-r from-brand-blue/5 to-brand-green/5 rounded-lg p-4 border border-brand-blue/10">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 bg-brand-blue rounded-xl flex items-center justify-center">
+                    <DollarSign className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-brand-charcoal-dark">Total Balance</h3>
+                  </div>
+                </div>
+                
+                <div className="text-center">
+                  <h1 className="text-4xl md:text-5xl font-bold text-brand-charcoal-dark mb-2">
+                    ${showBalances ? getTotalBalanceUSD().toFixed(3) : '***'}
+                  </h1>
+                  <p className="text-lg text-gray-600">
+                    ₦{showBalances ? getTotalBalanceNGN().toFixed(0) : '***'}
+                  </p>
+                </div>
+              </div>
 
+              {/* Action Buttons */}
+              <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
+                <Button
+                  onClick={() => setCurrentView('send')}
+                  className="h-20 bg-brand-blue hover:bg-brand-blue/90 text-white font-bold text-base rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex flex-col items-center justify-center gap-2"
+                >
+                  <Send className="h-6 w-6" />
+                  <span>Send</span>
+                </Button>
+                <Button
+                  onClick={() => setCurrentView('receive')}
+                  className="h-20 bg-brand-green hover:bg-brand-green/90 text-white font-bold text-base rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex flex-col items-center justify-center gap-2"
+                >
+                  <ArrowDownCircle className="h-6 w-6" />
+                  <span>Receive</span>
+                </Button>
+                <Button
+                  onClick={() => setCurrentView('swap')}
+                  className="h-20 bg-brand-orange hover:bg-brand-orange/90 text-white font-bold text-base rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex flex-col items-center justify-center gap-2"
+                >
+                  <Repeat className="h-6 w-6" />
+                  <span>Convert</span>
+                </Button>
+                <Button
+                  onClick={() => setShowFiatOnRamp(true)}
+                  className="h-20 bg-green-600 hover:bg-green-700 text-white font-bold text-base rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex flex-col items-center justify-center gap-2"
+                >
+                  <DollarSign className="h-6 w-6" />
+                  <span>Buy</span>
+                </Button>
+                <Button
+                  onClick={() => setShowFiatOffRamp(true)}
+                  className="h-20 bg-blue-600 hover:bg-blue-700 text-white font-bold text-base rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 transform hover:scale-105 flex flex-col items-center justify-center gap-2"
+                >
+                  <Banknote className="h-6 w-6" />
+                  <span>Sell</span>
+                </Button>
+              </div>
 
-             {/* Balances Section */}
-       <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
-         <div className="flex items-center justify-between mb-6">
-           <h3 className="text-xl font-bold text-gray-900">Wallet Balances</h3>
-           <div className="flex items-center gap-2">
-             <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-             <span className="text-sm text-gray-500">Live</span>
-           </div>
-         </div>
-         
-         <div className="space-y-4">
-           {loading ? (
-             <div className="flex items-center justify-center py-12">
-               <div className="flex items-center gap-3">
-                 <RefreshCw className="h-6 w-6 animate-spin text-blue-600" />
-                 <span className="text-gray-600 font-medium">Loading wallet balances...</span>
-               </div>
-             </div>
-           ) : walletData?.wallets && walletData.wallets.length > 0 ? (
-             walletData.wallets.map((wallet) => {
-               const NetworkIcon = getNetworkIcon(wallet.network);
-               return (
-                 <div key={wallet.id} className="bg-gray-50 border-2 border-gray-100 rounded-xl p-4 hover:border-gray-200 hover:bg-white transition-all duration-200 group">
-                   <div className="flex items-center justify-between">
-                     <div className="flex items-center gap-4">
-                       <div className="w-12 h-12 bg-white border-2 border-gray-200 rounded-xl flex items-center justify-center group-hover:border-blue-200 transition-colors">
-                         <span className="text-lg font-bold text-gray-700">{wallet.icon || getCryptoIcon(wallet.cryptoType)}</span>
-                       </div>
-                       <div>
-                         <h4 className="font-bold text-gray-900 text-base">{wallet.displayName || wallet.cryptoType}</h4>
-                         <div className="flex items-center gap-2 mt-1">
-                           <NetworkIcon className="h-4 w-4 text-gray-400" />
-                           <p className="text-sm text-gray-500 font-medium">{wallet.network}</p>
-                         </div>
+                             {/* Debug Section */}
+               <WalletDebug />
+               
+               {/* Assets Section */}
+               <div className="bg-gradient-to-r from-brand-green/5 to-brand-blue/5 rounded-2xl p-8 border border-brand-green/10">
+                <div className="flex items-center gap-3 mb-6">
+                  <div className="w-10 h-10 bg-brand-green rounded-xl flex items-center justify-center">
+                    <Wallet className="w-5 h-5 text-white" />
+                  </div>
+                  <div>
+                    <h3 className="text-xl font-bold text-brand-charcoal-dark">Your Assets</h3>
+                    <p className="text-sm text-gray-600">Live portfolio overview</p>
+                  </div>
+                  <div className="ml-auto flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={refreshRates}
+                      className="h-8 w-8 p-0 text-gray-600 hover:bg-white/50"
+                    >
+                      <RefreshCw className="h-4 w-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setShowBalances(!showBalances)}
+                      className="h-8 w-8 p-0 text-gray-600 hover:bg-white/50"
+                    >
+                      {showBalances ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </Button>
+                  </div>
+                </div>
+                
+                                 <div className="space-y-3">
+                   {loading ? (
+                     <div className="flex items-center justify-center py-8">
+                       <div className="flex items-center gap-3">
+                         <RefreshCw className="h-5 w-5 animate-spin text-brand-blue" />
+                         <span className="text-gray-600">Loading assets...</span>
                        </div>
                      </div>
-                     
-                     <div className="text-right">
-                       <div className="font-bold text-gray-900 text-lg mb-1">
-                         {showBalances ? `${formatBalance(wallet.balance, wallet.cryptoType)} ${wallet.cryptoType.split('-')[0]}` : '***'}
-                       </div>
-                       <div className="flex flex-col items-end gap-2">
-                         <p className="text-xs text-gray-400 font-mono bg-gray-100 px-2 py-1 rounded-md">
-                           {truncateAddress(wallet.address)}
-                         </p>
-                         {showBalances && (
-                           <div className="flex items-center gap-3">
-                             <div className="w-20 bg-gray-200 rounded-full h-2">
-                               <div 
-                                 className="bg-gradient-to-r from-blue-500 to-blue-600 h-2 rounded-full transition-all duration-300" 
-                                 style={{ 
-                                   width: `${Math.min(100, (getDailyUsage(wallet.cryptoType) / getDailyLimit(wallet.cryptoType)) * 100)}%` 
-                                 }}
-                               ></div>
+                   ) : walletData?.wallets && walletData.wallets.length > 0 ? (
+                     getAggregatedAssets().map((asset) => {
+                       const balance = asset.balance;
+                       const usdValue = asset.usdValue;
+                       const networkCount = asset.networks.length;
+                       
+                       return (
+                         <div key={asset.cryptoType} className="group relative">
+                           <div className="flex items-center justify-between py-4 px-4 bg-white/80 rounded-xl hover:bg-white transition-all duration-200 border border-white/50">
+                             <div className="flex items-center gap-4">
+                               <div className="w-12 h-12 bg-white rounded-xl flex items-center justify-center border-2 border-gray-200 shadow-sm">
+                                 <span className="text-xl font-bold">{getCryptoIcon(asset.cryptoType)}</span>
+                               </div>
+                               <div>
+                                 <h4 className="font-bold text-brand-charcoal-dark text-lg">{asset.displayName}</h4>
+                                                                   <div className="flex items-center gap-2">
+                                    {rates[asset.cryptoType]?.price_change_percentage_24h && (
+                                      <div className="flex items-center gap-1">
+                                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${
+                                          rates[asset.cryptoType].price_change_percentage_24h >= 0 
+                                            ? 'text-green-600 bg-green-50' 
+                                            : 'text-red-600 bg-red-50'
+                                        }`}>
+                                          {rates[asset.cryptoType].price_change_percentage_24h >= 0 ? '+' : ''}{rates[asset.cryptoType].price_change_percentage_24h.toFixed(2)}%
+                                        </span>
+                                      </div>
+                                    )}
+                                  </div>
+                               </div>
                              </div>
-                             <span className="text-xs text-gray-500 font-medium">
-                               {getDailyUsage(wallet.cryptoType)}/{getDailyLimit(wallet.cryptoType)}
-                             </span>
+                             
+                             <div className="text-right">
+                               <div className="font-bold text-brand-charcoal-dark text-lg">
+                                 {showBalances ? `${formatBalance(balance.toString(), asset.cryptoType)} ${asset.cryptoType}` : '***'}
+                               </div>
+                               {showBalances && (
+                                 <div className="text-sm text-gray-600">
+                                   ${usdValue.toFixed(2)}
+                                 </div>
+                               )}
+                             </div>
                            </div>
-                         )}
+                         </div>
+                       );
+                     })
+                  ) : (
+                                         <div className="text-center py-8">
+                       <div className="w-16 h-16 bg-white/80 rounded-full flex items-center justify-center mx-auto mb-4 shadow-lg">
+                         <Wallet className="h-8 w-8 text-gray-400" />
                        </div>
+                       <h3 className="text-lg font-bold text-brand-charcoal-dark mb-2">No assets found</h3>
+                       <p className="text-gray-600 mb-6">Initialize your wallet to get started</p>
+                       <Button 
+                         onClick={initializeWallet}
+                         className="bg-brand-blue hover:bg-brand-blue/90 text-white px-6 py-3 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300"
+                       >
+                         <RefreshCw className="h-4 w-4 mr-2" />
+                         Initialize Wallet
+                       </Button>
                      </div>
-                   </div>
-                 </div>
-               );
-             })
-           ) : (
-             <div className="text-center py-12">
-               <div className="w-16 h-16 bg-gray-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                 <Wallet className="h-8 w-8 text-gray-400" />
-               </div>
-               <h3 className="text-lg font-semibold text-gray-900 mb-2">No wallets found</h3>
-               <p className="text-gray-500 mb-6">Create your first wallet to get started with cryptocurrency transactions</p>
-               <Button 
-                 size="lg" 
-                 onClick={initializeWallet}
-                 className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-3 rounded-xl"
-               >
-                 <RefreshCw className="h-4 w-4 mr-2" />
-                 Initialize Wallet
-               </Button>
-             </div>
-           )}
-         </div>
-       </div>
+                  )}
+                </div>
+                
+                
+              </div>
+            </div>
+          </div>
+        </div>
+      </main>
 
-      
+      {/* Fiat On-Ramp Modal */}
+      {showFiatOnRamp && (
+        <FiatOnRamp
+          onSuccess={() => {
+            setShowFiatOnRamp(false);
+            initializeWallet(); // Refresh wallet data
+            toast.success('USDT purchase initiated successfully!');
+          }}
+          onCancel={() => setShowFiatOnRamp(false)}
+        />
+      )}
 
-
+      {/* Fiat Off-Ramp Modal */}
+      {showFiatOffRamp && (
+        <FiatOffRamp
+          onSuccess={() => {
+            setShowFiatOffRamp(false);
+            initializeWallet(); // Refresh wallet data
+            toast.success('USDT sale initiated successfully!');
+          }}
+          onCancel={() => setShowFiatOffRamp(false)}
+        />
+      )}
     </div>
   );
 };
