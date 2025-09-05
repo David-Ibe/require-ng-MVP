@@ -2,14 +2,17 @@ const express = require('express');
 const router = express.Router();
 const { authenticateToken, requireVerification } = require('../middleware/auth');
 const WalletService = require('../services/walletService');
+const FiatService = require('../services/fiatService');
 const TransactionService = require('../services/transactionService');
 const ExchangeRateService = require('../services/exchange-rates');
 const logger = require('../utils/logger');
 const { db: knex } = require('../config/database');
 
 const walletService = new WalletService();
+const fiatService = new FiatService();
 const transactionService = new TransactionService();
 const exchangeRateService = ExchangeRateService;
+const Standards = require('../services/standards');
 
 // Test endpoint for debugging (remove in production)
 router.get('/test', async (req, res) => {
@@ -360,11 +363,18 @@ router.get('/supported-cryptos', async (req, res) => {
 // Get all supported assets (crypto + fiat)
 router.get('/supported-assets', async (req, res) => {
   try {
-    const assets = walletService.getAllSupportedAssets();
+    const cryptoAssets = walletService.getAllSupportedAssets();
+    const fiatAssets = fiatService.getAllSupportedAssets();
+    
+    const allAssets = {
+      crypto: cryptoAssets.crypto,
+      fiat: fiatAssets.fiat,
+      total: cryptoAssets.total + fiatAssets.total
+    };
     
     res.json({
       success: true,
-      data: assets
+      data: allAssets
     });
     
   } catch (error) {
@@ -391,7 +401,7 @@ router.post('/fiat/deposit', authenticateToken, requireVerification, async (req,
       });
     }
     
-    const result = await walletService.processFiatDeposit(
+    const result = await fiatService.processFiatDeposit(
       userId,
       currency,
       parseFloat(amount),
@@ -428,7 +438,7 @@ router.post('/buy-crypto', authenticateToken, requireVerification, async (req, r
       });
     }
     
-    const result = await walletService.buyCryptoWithFiat(
+    const result = await fiatService.buyCryptoWithFiat(
       userId,
       fromCurrency,
       toCurrency,
@@ -461,7 +471,7 @@ router.post('/convert', authenticateToken, async (req, res) => {
       });
     }
     
-    const result = await walletService.convertCurrency(
+    const result = await fiatService.convertCurrency(
       fromCurrency,
       toCurrency,
       parseFloat(amount)
@@ -481,15 +491,53 @@ router.post('/convert', authenticateToken, async (req, res) => {
   }
 });
 
-// Get exchange rates
-router.get('/exchange-rates', async (req, res) => {
+// Get user's fiat wallets
+router.get('/fiat', authenticateToken, async (req, res) => {
   try {
-    const rates = await walletService.getLiveExchangeRates();
+    const userId = req.user.id;
+    logger.info(`Getting fiat wallets for user: ${userId}`);
+    
+    const fiatWallets = await fiatService.getUserFiatWallets(userId);
     
     res.json({
       success: true,
-      data: rates
+      data: fiatWallets
     });
+    
+  } catch (error) {
+    logger.error('Error getting fiat wallets:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to get fiat wallets'
+    });
+  }
+});
+
+// Get exchange rates
+router.get('/exchange-rates', async (req, res) => {
+  try {
+    const { from, to } = req.query;
+    
+    if (from && to) {
+      // Get specific exchange rate
+      const rate = await fiatService.getExchangeRate(from, to);
+      res.json({
+        success: true,
+        data: {
+          from,
+          to,
+          rate,
+          timestamp: new Date()
+        }
+      });
+    } else {
+      // Get all exchange rates
+      const rates = await walletService.getLiveExchangeRates();
+      res.json({
+        success: true,
+        data: rates
+      });
+    }
     
   } catch (error) {
     logger.error('❌ Failed to get exchange rates:', error);
@@ -561,7 +609,26 @@ router.get('/permanent-address/:cryptoType', authenticateToken, async (req, res)
     const userId = req.user.id;
     
     logger.info(`Getting permanent wallet address for user ${userId}, ${cryptoType}`);
-    
+    // Ensure wallet exists; create if missing
+    const existing = await knex('wallets').where({ user_id: userId, crypto_type: cryptoType }).first();
+    if (!existing) {
+      const walletData = await walletService.generateWallet(cryptoType, userId);
+      await knex('wallets').insert({
+        user_id: userId,
+        crypto_type: cryptoType,
+        address: walletData.address,
+        encrypted_private_key: JSON.stringify(walletData.encryptedPrivateKey),
+        network: walletData.network,
+        balance: '0',
+        wallet_type: 'crypto',
+        currency: cryptoType,
+        status: 'active',
+        is_permanent: true,
+        created_at: new Date(),
+        updated_at: new Date()
+      });
+    }
+
     const permanentAddress = await walletService.getPermanentWalletAddress(userId, cryptoType);
     
     res.json({
@@ -575,6 +642,57 @@ router.get('/permanent-address/:cryptoType', authenticateToken, async (req, res)
       success: false,
       message: error.message || 'Failed to get permanent wallet address'
     });
+  }
+});
+
+// Global-standard deposit instructions
+router.get('/deposit-instructions/:cryptoType', authenticateToken, async (req, res) => {
+  try {
+    const { cryptoType } = req.params;
+    const userId = req.user.id;
+
+    // Determine symbol + network from cryptoType
+    const parts = (cryptoType || '').split('-');
+    const symbol = parts[0];
+    const network = parts[1] || cryptoType; // e.g., ETH or USDT-ETH
+
+    // Ensure address exists
+    const addrRes = await walletService.getPermanentWalletAddress(userId, cryptoType).catch(async () => {
+      const walletData = await walletService.generateWallet(cryptoType, userId);
+      await knex('wallets').insert({
+        user_id: userId,
+        crypto_type: cryptoType,
+        address: walletData.address,
+        encrypted_private_key: JSON.stringify(walletData.encryptedPrivateKey),
+        network: walletData.network,
+        balance: '0',
+        wallet_type: 'crypto',
+        currency: cryptoType,
+        status: 'active',
+        is_permanent: true,
+        created_at: new Date(),
+        updated_at: new Date()
+      });
+      return walletService.getPermanentWalletAddress(userId, cryptoType);
+    });
+
+    const address = addrRes.address;
+    const std = Standards.getDepositStandard(symbol, network);
+
+    res.json({
+      success: true,
+      data: {
+        address,
+        symbol,
+        network,
+        standard: std || null,
+        warnings: `Send only ${symbol} on ${network} to this address. Sending other assets or on other networks may result in permanent loss.`
+      }
+    });
+
+  } catch (error) {
+    logger.error('Error getting deposit instructions:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to get deposit instructions' });
   }
 });
 

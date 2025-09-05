@@ -243,7 +243,7 @@ const ServicesSection = () => {
     { 
       symbol: "USDT", 
       name: "Tether", 
-      networks: ["TRC20", "ERC20", "BEP20"], 
+      networks: ["TRC20", "ERC20", "BEP20", "Polygon", "Arbitrum"], 
       color: "#26A17B"
     },
     { 
@@ -255,7 +255,7 @@ const ServicesSection = () => {
     { 
       symbol: "ETH", 
       name: "Ethereum", 
-      networks: ["ERC20", "Arbitrum"], 
+      networks: ["ERC20", "Polygon", "Arbitrum"], 
       color: "#627EEA"
     },
     { 
@@ -288,12 +288,29 @@ const ServicesSection = () => {
       networks: ["DOT", "Polkadot"], 
       color: "#E6007A"
     },
-
     { 
       symbol: "LTC", 
       name: "Litecoin", 
       networks: ["LTC", "Lightning"], 
       color: "#BFBBBB"
+    },
+    { 
+      symbol: "XLM", 
+      name: "Stellar", 
+      networks: ["XLM", "Stellar"], 
+      color: "#7B68EE"
+    },
+    { 
+      symbol: "BCH", 
+      name: "Bitcoin Cash", 
+      networks: ["BCH", "Bitcoin Cash"], 
+      color: "#0AC18E"
+    },
+    { 
+      symbol: "EOS", 
+      name: "EOS", 
+      networks: ["EOS", "EOS"], 
+      color: "#000000"
     }
   ];
 
@@ -303,7 +320,7 @@ const ServicesSection = () => {
       <section className="py-8 bg-white relative" id="services">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-6">
-            <h2 className="text-2xl lg:text-3xl font-bold text-brand-charcoal-dark mb-3 font-heading">
+            <h2 className="text-2xl lg:text-3xl font-bold text-brand-charcoal-dark mb-3 font-inter">
               Two Powerful Services
             </h2>
             <p className="text-lg text-brand-charcoal-light max-w-2xl mx-auto">
@@ -317,7 +334,7 @@ const ServicesSection = () => {
               <div className="w-12 h-12 bg-brand-blue rounded-xl flex items-center justify-center mx-auto mb-3">
                 <Send className="h-6 w-6 text-white" />
               </div>
-              <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-heading">Send Money Worldwide</h3>
+              <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-inter">Send Money Worldwide</h3>
               <p className="text-sm text-brand-charcoal-light mb-3">Fast, secure, and affordable money transfers to 50+ countries</p>
               <Button 
                 onClick={() => {
@@ -341,13 +358,13 @@ const ServicesSection = () => {
               <div className="w-12 h-12 bg-brand-green rounded-xl flex items-center justify-center mx-auto mb-3">
                 <Coins className="h-6 w-6 text-white" />
               </div>
-              <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-heading">Sell Your Crypto</h3>
+              <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-inter">Sell Your Crypto</h3>
               <p className="text-sm text-brand-charcoal-light mb-3">Convert crypto to Nigerian Naira instantly</p>
               <Button 
                 onClick={() => {
                   console.log('Require Trade button clicked');
                   if (isAuthenticated) {
-                    navigate('/wallet');
+                    navigate('/dashboard');
                   } else {
                     setAuthModalService('sell-crypto');
                     setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
@@ -369,7 +386,7 @@ const ServicesSection = () => {
       <section className="py-8 bg-gray-50 relative">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-6">
-            <h2 className="text-2xl lg:text-3xl font-bold text-brand-charcoal-dark mb-3 font-heading">
+            <h2 className="text-2xl lg:text-3xl font-bold text-brand-charcoal-dark mb-3 font-inter">
               Live Exchange Rates
             </h2>
             <p className="text-lg text-brand-charcoal-light max-w-2xl mx-auto">

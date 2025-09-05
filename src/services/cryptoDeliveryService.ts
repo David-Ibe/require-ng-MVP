@@ -94,15 +94,29 @@ class CryptoDeliveryService {
     switch (cryptoType.toLowerCase()) {
       case 'btc':
         return address.startsWith('1') || address.startsWith('3') || address.startsWith('bc1');
+      case 'lightning':
+        return address.startsWith('lnbc') && address.length >= 20;
       case 'eth':
         return address.startsWith('0x') && address.length === 42;
       case 'usdt':
       case 'usdc':
         return address.startsWith('0x') && address.length === 42; // ERC-20 tokens
       case 'xrp':
-        return address.startsWith('r') && address.length >= 25;
+        return /^r[a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(address);
       case 'xlm':
-        return address.startsWith('G') && address.length >= 56;
+        return /^G[A-Z2-7]{55}$/.test(address);
+      case 'sol':
+        return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address);
+      case 'ada':
+        return /^addr1[a-z0-9]{98}$/.test(address);
+      case 'dot':
+        return /^[1-9A-HJ-NP-Za-km-z]{47,48}$/.test(address);
+      case 'ltc':
+        return /^[LM3][a-km-zA-HJ-NP-Z1-9]{26,33}$/.test(address);
+      case 'bch':
+        return address.startsWith('1') || address.startsWith('3') || address.startsWith('bitcoincash:');
+      case 'eos':
+        return /^[a-z1-5]{12}$/.test(address);
       default:
         return address.length >= 26; // Generic validation
     }
@@ -111,20 +125,22 @@ class CryptoDeliveryService {
   // Get supported networks for each crypto
   getSupportedNetworks(cryptoSymbol: string): string[] {
     const networks: Record<string, string[]> = {
-      'BTC': ['Bitcoin'],
-      'ETH': ['Ethereum'],
-      'USDT': ['Ethereum (ERC-20)', 'TRON (TRC-20)', 'Binance Smart Chain (BEP-20)'],
-      'USDC': ['Ethereum (ERC-20)', 'Binance Smart Chain (BEP-20)'],
+      'BTC': ['Bitcoin', 'Lightning Network'],
+      'ETH': ['Ethereum', 'Polygon', 'Arbitrum'],
+      'USDT': ['Ethereum (ERC-20)', 'TRON (TRC-20)', 'Binance Smart Chain (BEP-20)', 'Polygon', 'Arbitrum'],
+      'USDC': ['Ethereum (ERC-20)', 'Binance Smart Chain (BEP-20)', 'Polygon', 'Arbitrum'],
       'XRP': ['Ripple'],
       'XLM': ['Stellar'],
       'ADA': ['Cardano'],
       'SOL': ['Solana'],
+      'DOT': ['Polkadot'],
+      'LTC': ['Litecoin'],
+      'BCH': ['Bitcoin Cash'],
+      'EOS': ['EOS'],
       'MATIC': ['Polygon'],
       'BNB': ['Binance Smart Chain'],
       'LINK': ['Ethereum'],
       'UNI': ['Ethereum'],
-      'LTC': ['Litecoin'],
-      'DOT': ['Polkadot'],
       'CUSD': ['Celo']
     };
 

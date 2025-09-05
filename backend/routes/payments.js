@@ -1,8 +1,11 @@
+
 const express = require('express');
 const router = express.Router();
 const { authenticateToken: auth } = require('../middleware/auth');
 const logger = require('../utils/logger');
-const axios = require('axios');
+const PaymentService = require('../services/paymentService');
+
+const paymentService = new PaymentService();
 
 // Payment processor configurations
 const PAYSTACK_SECRET_KEY = process.env.PAYSTACK_SECRET_KEY;
@@ -99,7 +102,6 @@ router.post('/bank-accounts', auth, async (req, res) => {
       accountName,
       bankCode,
       bankName,
-      isVerified: true, // In production, this would be verified via API
       createdAt: new Date()
     };
 
@@ -107,8 +109,10 @@ router.post('/bank-accounts', auth, async (req, res) => {
 
     res.json({
       success: true,
+      message: 'Bank account added successfully',
       data: newAccount
     });
+
   } catch (error) {
     logger.error('Error adding bank account:', error);
     res.status(500).json({
@@ -118,284 +122,168 @@ router.post('/bank-accounts', auth, async (req, res) => {
   }
 });
 
-// Verify bank account (using Paystack API)
-router.post('/verify-account', async (req, res) => {
+// Initialize payment
+router.post('/initialize', auth, async (req, res) => {
   try {
-    const { accountNumber, bankCode } = req.body;
+    const { amount, currency, paymentMethod, callbackUrl, metadata } = req.body;
 
-    if (!accountNumber || !bankCode) {
+    if (!amount || !currency || !paymentMethod) {
       return res.status(400).json({
         success: false,
-        message: 'Account number and bank code are required'
+        message: 'Amount, currency, and payment method are required'
       });
     }
 
-    // In production, this would call Paystack's account verification API
-    // For now, we'll mock the response
-    const mockVerification = {
-      accountName: 'John Doe',
-      accountNumber,
-      bankCode
+    // Generate unique reference
+    const reference = `PAY_${Date.now()}_${Math.random().toString(36).substr(2, 9).toUpperCase()}`;
+
+    // Prepare payment data
+    const paymentData = {
+      amount,
+      email: req.user.email,
+      currency,
+      reference,
+      callbackUrl: callbackUrl || `${process.env.FRONTEND_URL}/payment/callback`,
+      metadata: {
+        ...metadata,
+        userId: req.user.id,
+        paymentMethod
+      }
     };
 
-    res.json({
-      success: true,
-      data: mockVerification
-    });
-  } catch (error) {
-    logger.error('Error verifying bank account:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to verify bank account'
-    });
-  }
-});
+    let paymentResult;
 
-// Initiate NGN to USDT conversion (Fiat On-Ramp)
-router.post('/fiat-onramp', auth, async (req, res) => {
-  try {
-    const { amount, paymentMethod, recipientAddress, recipientNetwork, userEmail, userPhone } = req.body;
-
-    if (!amount || !paymentMethod || !recipientAddress || !recipientNetwork || !userEmail) {
-      return res.status(400).json({
-        success: false,
-        message: 'All required fields must be provided'
-      });
-    }
-
-    // Validate amount
-    const minAmount = 1000; // ₦1,000 minimum
-    const maxAmount = 10000000; // ₦10,000,000 maximum
-
-    if (amount < minAmount || amount > maxAmount) {
-      return res.status(400).json({
-        success: false,
-        message: `Amount must be between ₦${minAmount.toLocaleString()} and ₦${maxAmount.toLocaleString()}`
-      });
-    }
-
-    // Calculate USDT amount (using current exchange rate)
-    const exchangeRate = 1600; // ₦1,600 per USDT
-    const usdtAmount = amount / exchangeRate;
-
-    // Create payment reference
-    const reference = `ONRAMP_${Date.now()}_${req.user.id}`;
-
-    let paymentData;
-
+    // Initialize payment based on method
     if (paymentMethod.includes('paystack')) {
-      // Initialize Paystack payment
-      paymentData = await initializePaystackPayment({
-        amount: amount * 100, // Paystack expects amount in kobo
-        email: userEmail,
-        reference,
-        callback_url: `${process.env.FRONTEND_URL}/payment/callback`,
-        metadata: {
-          type: 'fiat_onramp',
-          userId: req.user.id,
-          recipientAddress,
-          recipientNetwork,
-          usdtAmount
-        }
-      });
+      paymentResult = await paymentService.initializePaystackPayment(paymentData);
     } else if (paymentMethod.includes('flutterwave')) {
-      // Initialize Flutterwave payment
-      paymentData = await initializeFlutterwavePayment({
-        amount,
-        email: userEmail,
-        reference,
-        redirect_url: `${process.env.FRONTEND_URL}/payment/callback`,
-        meta: {
-          type: 'fiat_onramp',
-          userId: req.user.id,
-          recipientAddress,
-          recipientNetwork,
-          usdtAmount
-        }
-      });
+      paymentResult = await paymentService.initializeFlutterwavePayment(paymentData);
     } else {
       return res.status(400).json({
         success: false,
-        message: 'Invalid payment method'
+        message: 'Unsupported payment method'
       });
     }
 
-    // Store transaction in database (in production)
-    const transaction = {
-      id: reference,
-      userId: req.user.id,
-      type: 'fiat_onramp',
-      status: 'pending',
-      ngnAmount: amount,
-      usdtAmount,
-      recipientAddress,
-      recipientNetwork,
-      paymentMethod,
-      reference,
-      createdAt: new Date()
-    };
+    if (paymentResult.success) {
+      // Store payment record in database
+      await paymentService.storePaymentRecord(paymentData, paymentResult.data);
 
-    // In production, save to database
-    // await db('transactions').insert(transaction);
-
-    res.json({
-      success: true,
-      data: {
-        reference,
-        authorizationUrl: paymentData.authorization_url,
-        accessCode: paymentData.access_code
-      },
-      message: 'Payment initiated successfully'
-    });
+      res.json({
+        success: true,
+        message: 'Payment initialized successfully',
+        data: {
+          reference,
+          ...paymentResult.data
+        }
+      });
+    } else {
+      throw new Error('Failed to initialize payment');
+    }
 
   } catch (error) {
-    logger.error('Error initiating fiat on-ramp:', error);
+    logger.error('Error initializing payment:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to initiate payment'
+      message: error.message || 'Failed to initialize payment'
     });
   }
 });
 
-// Initiate USDT to NGN conversion (Fiat Off-Ramp)
-router.post('/fiat-offramp', auth, async (req, res) => {
+// Verify payment
+router.post('/verify', auth, async (req, res) => {
   try {
-    const { usdtAmount, usdtNetwork, bankAccountId, userEmail } = req.body;
+    const { reference, paymentMethod } = req.body;
 
-    if (!usdtAmount || !usdtNetwork || !bankAccountId || !userEmail) {
+    if (!reference || !paymentMethod) {
       return res.status(400).json({
         success: false,
-        message: 'All required fields must be provided'
+        message: 'Reference and payment method are required'
       });
     }
 
-    // Validate USDT amount
-    const minUsdtAmount = 1; // 1 USDT minimum
-    const maxUsdtAmount = 10000; // 10,000 USDT maximum
+    let verificationResult;
 
-    if (usdtAmount < minUsdtAmount || usdtAmount > maxUsdtAmount) {
+    if (paymentMethod.includes('paystack')) {
+      verificationResult = await paymentService.verifyPaystackPayment(reference);
+    } else if (paymentMethod.includes('flutterwave')) {
+      // For Flutterwave, you might need the transaction ID instead of reference
+      verificationResult = await paymentService.verifyFlutterwavePayment(reference);
+    } else {
       return res.status(400).json({
         success: false,
-        message: `USDT amount must be between ${minUsdtAmount} and ${maxUsdtAmount}`
+        message: 'Unsupported payment method'
       });
     }
 
-    // Find bank account
-    const bankAccount = BANK_ACCOUNTS.find(acc => acc.id === bankAccountId && acc.userId === req.user.id);
-    if (!bankAccount) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid bank account'
+    if (verificationResult.success) {
+      res.json({
+        success: true,
+        message: 'Payment verified successfully',
+        data: verificationResult.data
       });
+    } else {
+      throw new Error('Payment verification failed');
     }
-
-    // Calculate NGN amount
-    const exchangeRate = 1600; // ₦1,600 per USDT
-    const ngnAmount = usdtAmount * exchangeRate;
-
-    // Create withdrawal reference
-    const reference = `OFFRAMP_${Date.now()}_${req.user.id}`;
-
-    // In production, this would:
-    // 1. Verify user has sufficient USDT balance
-    // 2. Lock the USDT amount
-    // 3. Initiate bank transfer via Paystack/Flutterwave
-    // 4. Update transaction status
-
-    const transaction = {
-      id: reference,
-      userId: req.user.id,
-      type: 'fiat_offramp',
-      status: 'pending',
-      usdtAmount,
-      ngnAmount,
-      usdtNetwork,
-      bankAccountId,
-      reference,
-      createdAt: new Date()
-    };
-
-    // In production, save to database
-    // await db('transactions').insert(transaction);
-
-    // Mock bank transfer initiation
-    const transferData = await initiateBankTransfer({
-      amount: ngnAmount,
-      accountNumber: bankAccount.accountNumber,
-      accountName: bankAccount.accountName,
-      bankCode: bankAccount.bankCode,
-      reference,
-      narration: `USDT to NGN conversion - ${usdtAmount} USDT`
-    });
-
-    res.json({
-      success: true,
-      data: {
-        reference,
-        transferId: transferData.id,
-        status: 'pending'
-      },
-      message: 'Withdrawal initiated successfully'
-    });
-
-  } catch (error) {
-    logger.error('Error initiating fiat off-ramp:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to initiate withdrawal'
-    });
-  }
-});
-
-// Verify payment status
-router.get('/verify/:reference', auth, async (req, res) => {
-  try {
-    const { reference } = req.params;
-
-    // In production, this would check the payment status from Paystack/Flutterwave
-    // and update the transaction status accordingly
-
-    const mockStatus = {
-      reference,
-      status: 'success', // or 'pending', 'failed'
-      amount: 100000, // in kobo
-      currency: 'NGN',
-      gateway_response: 'Approved'
-    };
-
-    res.json({
-      success: true,
-      data: mockStatus
-    });
 
   } catch (error) {
     logger.error('Error verifying payment:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to verify payment'
+      message: error.message || 'Failed to verify payment'
     });
   }
 });
 
-// Get exchange rates for fiat conversions
-router.get('/exchange-rates', async (req, res) => {
+// Paystack webhook
+router.post('/webhook/paystack', async (req, res) => {
   try {
-    // In production, this would fetch real-time rates from an exchange rate API
-    const rates = {
-      usdt_ngn: 1600, // ₦1,600 per USDT
-      ngn_usdt: 1/1600 // 1 USDT = ₦1,600
-    };
+    // Verify webhook signature (you should implement this)
+    // const signature = req.headers['x-paystack-signature'];
+    // if (!verifyPaystackSignature(req.body, signature)) {
+    //   return res.status(400).json({ error: 'Invalid signature' });
+    // }
 
-    res.json({
-      success: true,
-      data: rates
-    });
-
+    const result = await paymentService.processWebhook(req.body, 'paystack');
+    
+    res.json(result);
   } catch (error) {
-    logger.error('Error fetching exchange rates:', error);
+    logger.error('Paystack webhook error:', error);
+    res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
+
+// Flutterwave webhook
+router.post('/webhook/flutterwave', async (req, res) => {
+  try {
+    // Verify webhook signature (you should implement this)
+    // const signature = req.headers['x-flutterwave-signature'];
+    // if (!verifyFlutterwaveSignature(req.body, signature)) {
+    //   return res.status(400).json({ error: 'Invalid signature' });
+    // }
+
+    const result = await paymentService.processWebhook(req.body, 'flutterwave');
+    
+    res.json(result);
+  } catch (error) {
+    logger.error('Flutterwave webhook error:', error);
+    res.status(500).json({ error: 'Webhook processing failed' });
+  }
+});
+
+// Get payment status
+router.get('/status/:reference', auth, async (req, res) => {
+  try {
+    const { reference } = req.params;
+    
+    const result = await paymentService.getPaymentStatus(reference);
+    
+    res.json(result);
+  } catch (error) {
+    logger.error('Error getting payment status:', error);
     res.status(500).json({
       success: false,
-      message: 'Failed to fetch exchange rates'
+      message: error.message || 'Failed to get payment status'
     });
   }
 });
@@ -441,54 +329,5 @@ router.get('/transactions', auth, async (req, res) => {
     });
   }
 });
-
-// Helper functions
-async function initializePaystackPayment(paymentData) {
-  try {
-    const response = await axios.post(`${PAYSTACK_BASE_URL}/transaction/initialize`, paymentData, {
-      headers: {
-        'Authorization': `Bearer ${PAYSTACK_SECRET_KEY}`,
-        'Content-Type': 'application/json'
-      }
-    });
-
-    return response.data.data;
-  } catch (error) {
-    logger.error('Paystack payment initialization error:', error);
-    throw new Error('Failed to initialize Paystack payment');
-  }
-}
-
-async function initializeFlutterwavePayment(paymentData) {
-  try {
-    const response = await axios.post(`${FLUTTERWAVE_BASE_URL}/payments`, paymentData, {
-      headers: {
-        'Authorization': `Bearer ${FLUTTERWAVE_SECRET_KEY}`,
-        'Content-Type': 'application/json'
-      }
-    });
-
-    return response.data.data;
-  } catch (error) {
-    logger.error('Flutterwave payment initialization error:', error);
-    throw new Error('Failed to initialize Flutterwave payment');
-  }
-}
-
-async function initiateBankTransfer(transferData) {
-  try {
-    // In production, this would call Paystack's transfer API
-    const mockTransfer = {
-      id: `transfer_${Date.now()}`,
-      status: 'pending',
-      reference: transferData.reference
-    };
-
-    return mockTransfer;
-  } catch (error) {
-    logger.error('Bank transfer initiation error:', error);
-    throw new Error('Failed to initiate bank transfer');
-  }
-}
 
 module.exports = router;

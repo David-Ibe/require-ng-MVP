@@ -19,12 +19,8 @@ interface ExchangeRateResponse {
 }
 
 class CryptoPriceService {
-  private baseUrl = 'https://api.coingecko.com/api/v3';
-  private exchangeRateUrl = 'https://api.exchangerate-api.com/v4/latest/USD';
-  
-  // Alternative APIs that work better in browsers
-  private alternativeExchangeRateUrl = 'https://open.er-api.com/v6/latest/USD';
-  private alternativeCryptoUrl = 'https://api.coingecko.com/api/v3/simple/price';
+  // Use our backend API instead of external APIs to avoid CORS issues
+  private baseUrl = '/api';
 
   // Cache exchange rate for 1 hour to avoid excessive API calls
   private exchangeRateCache: { rate: number; timestamp: number } | null = null;
@@ -42,59 +38,39 @@ class CryptoPriceService {
         };
       }
 
-      // Try multiple exchange rate APIs for better reliability
-      const apis = [
-        this.exchangeRateUrl,
-        this.alternativeExchangeRateUrl
-      ];
-
-      for (const apiUrl of apis) {
-        try {
-          console.log('🌐 Fetching fresh exchange rate from:', apiUrl);
-          const response = await fetch(apiUrl, {
-            method: 'GET',
-            headers: {
-              'Accept': 'application/json',
-              'Content-Type': 'application/json'
-            }
-          });
-          
-          if (!response.ok) {
-            console.warn(`API ${apiUrl} returned status: ${response.status}`);
-            continue;
-          }
-
-          const data = await response.json();
-          let ngnRate;
-          
-          if (data.rates && data.rates.NGN) {
-            ngnRate = data.rates.NGN;
-          } else if (data.rates && data.rates.NGN) {
-            ngnRate = data.rates.NGN;
-          } else {
-            console.warn('No NGN rate found in response:', data);
-            continue;
-          }
-
-          console.log('💱 Fresh exchange rate received:', ngnRate);
-
-          // Cache the rate
-          this.exchangeRateCache = {
-            rate: ngnRate,
-            timestamp: Date.now()
-          };
-
-          return {
-            success: true,
-            rate: ngnRate
-          };
-        } catch (apiError) {
-          console.warn(`Failed to fetch from ${apiUrl}:`, apiError);
-          continue;
+      // Use our backend API instead of external APIs
+      console.log('🌐 Fetching exchange rate from our backend API...');
+      const response = await fetch(`${this.baseUrl}/wallets/exchange-rates?from=USD&to=NGN`, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'Content-Type': 'application/json'
         }
+      });
+      
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
       }
 
-      throw new Error('All exchange rate APIs failed');
+      const data = await response.json();
+      
+      if (data.success && data.data?.rate) {
+        const ngnRate = data.data.rate;
+        console.log('💱 Fresh exchange rate received:', ngnRate);
+
+        // Cache the rate
+        this.exchangeRateCache = {
+          rate: ngnRate,
+          timestamp: Date.now()
+        };
+
+        return {
+          success: true,
+          rate: ngnRate
+        };
+      } else {
+        throw new Error('Invalid response from backend API');
+      }
     } catch (error) {
       console.error('❌ Error fetching USD/NGN rate:', error);
       // Fallback to a reasonable rate if API fails
@@ -109,22 +85,9 @@ class CryptoPriceService {
     try {
       console.log('🔄 CryptoPriceService: Starting to fetch live prices...');
       
-      // First get the current USD/NGN exchange rate
-      console.log('💱 Fetching USD/NGN exchange rate...');
-      const rateResponse = await this.getUSDToNGNRate();
-      if (!rateResponse.success || !rateResponse.rate) {
-        throw new Error('Failed to get exchange rate');
-      }
-
-      const ngnRate = rateResponse.rate;
-      console.log(`✅ Exchange rate: 1 USD = ₦${ngnRate.toLocaleString()}`);
-
-      // Fetch crypto prices in USD
-      const ids = cryptoIds.join(',');
-      const url = `${this.baseUrl}/simple/price?ids=${ids}&vs_currencies=usd&include_24hr_change=true`;
-      console.log('🪙 Fetching crypto prices from:', url);
-      
-      const response = await fetch(url, {
+      // Use our backend API for exchange rates and crypto prices
+      console.log('🌐 Fetching data from our backend API...');
+      const response = await fetch(`${this.baseUrl}/exchange-rates/live?refresh=true`, {
         method: 'GET',
         headers: {
           'Accept': 'application/json',
@@ -137,13 +100,22 @@ class CryptoPriceService {
       }
 
       const data = await response.json();
-      console.log('📊 Raw crypto data:', data);
+      console.log('📊 Backend API response:', data);
       
-      // Transform the data to match our interface with accurate NGN conversion
-      const transformedData: CryptoPrice[] = Object.keys(data).map(id => {
-        const usdPrice = data[id].usd;
+      if (!data.success || !data.data) {
+        throw new Error('Invalid response from backend API');
+      }
+
+      const { fiat, crypto } = data.data;
+      const ngnRate = fiat.NGN || 1600;
+      console.log(`✅ Exchange rate: 1 USD = ₦${ngnRate.toLocaleString()}`);
+      
+      // Transform the crypto data to match our interface
+      const transformedData: CryptoPrice[] = Object.keys(crypto).map(id => {
+        const cryptoData = crypto[id] as any;
+        const usdPrice = cryptoData.USD || 0;
         const ngnPrice = usdPrice * ngnRate;
-        const change24h = data[id].usd_24h_change || 0;
+        const change24h = cryptoData.change_24h || 0;
         
         console.log(`${id}: $${usdPrice} USD = ₦${ngnPrice.toLocaleString()} NGN`);
         
@@ -187,7 +159,9 @@ class CryptoPriceService {
       'chainlink': 'LINK',
       'uniswap': 'UNI',
       'litecoin': 'LTC',
-      'polkadot': 'DOT'
+      'polkadot': 'DOT',
+      'bitcoin-cash': 'BCH',
+      'eos': 'EOS'
     };
     return symbolMap[id] || id.toUpperCase();
   }
@@ -208,7 +182,9 @@ class CryptoPriceService {
       'chainlink': 'Chainlink',
       'uniswap': 'Uniswap',
       'litecoin': 'Litecoin',
-      'polkadot': 'Polkadot'
+      'polkadot': 'Polkadot',
+      'bitcoin-cash': 'Bitcoin Cash',
+      'eos': 'EOS'
     };
     return nameMap[id] || id.charAt(0).toUpperCase() + id.slice(1);
   }

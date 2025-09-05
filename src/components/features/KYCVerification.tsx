@@ -238,7 +238,7 @@ const KYCVerification = () => {
         <div className="w-16 h-16 bg-gradient-to-r from-brand-blue to-brand-green rounded-full flex items-center justify-center mx-auto mb-4">
           <Shield className="w-8 h-8 text-white" />
         </div>
-        <h1 className="text-3xl font-bold text-brand-charcoal-dark mb-2 font-heading">
+        <h1 className="text-3xl font-bold text-brand-charcoal-dark mb-2 font-inter">
           KYC Verification
         </h1>
         <p className="text-brand-charcoal-light text-lg">

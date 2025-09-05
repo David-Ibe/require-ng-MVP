@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/Button";
-import { ChevronDown, Globe, HelpCircle, Calculator, FileText, TrendingUp, Send, Coins, ArrowRight, User, LogOut, Download, Smartphone, Wallet } from "lucide-react";
+import { ChevronDown, TrendingUp, Send, Wallet, User, LogOut, Download, Menu } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -13,6 +13,7 @@ const Header = () => {
   const { user, isAuthenticated, logout } = useAuth();
   const usdToNgn = rates['USD']?.ngn || 1600;
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   // Auth Modal States
@@ -62,168 +63,180 @@ const Header = () => {
   };
 
   const handleDownloadApp = () => {
-    // In production, this would detect the user's device and redirect to appropriate app store
     const userAgent = navigator.userAgent || navigator.vendor;
     
     if (/android/i.test(userAgent)) {
-      // Android - redirect to Google Play Store
       window.open('https://play.google.com/store/apps/details?id=com.require.ng', '_blank');
     } else if (/iPad|iPhone|iPod/.test(userAgent)) {
-      // iOS - redirect to App Store
       window.open('https://apps.apple.com/app/require-ng/id123456789', '_blank');
     } else {
-      // Desktop or unknown - show download options
       alert('Download our mobile app:\n\n📱 iOS: Available on App Store\n🤖 Android: Available on Google Play\n\nComing soon to all platforms!');
     }
   };
 
-  const handleMobileMenuToggle = () => {
-    setIsMobileMenuOpen(!isMobileMenuOpen);
-  };
-
   return (
-    <header className="bg-white/95 backdrop-blur-md border-b border-gray-100 text-gray-900 sticky top-0 z-50 shadow-sm">
-      <div className="container mx-auto px-4 h-20 flex items-center justify-between">
-        {/* Logo and Brand */}
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 bg-brand-blue rounded-xl flex items-center justify-center shadow-lg">
-            <span className="text-white font-bold text-lg font-heading">R</span>
+    <header className="bg-white border-b border-gray-200 sticky top-0 z-50">
+      <div className="container mx-auto px-4 h-16 flex items-center justify-between">
+        {/* Logo */}
+        <Link to="/" className="flex items-center space-x-3">
+          <div className="w-8 h-8 bg-gradient-to-br from-blue-600 to-blue-700 rounded-lg flex items-center justify-center">
+            <span className="text-white font-bold text-sm">R</span>
           </div>
-          <Link to="/" className="text-xl font-bold font-heading text-brand-charcoal-dark hover:text-brand-blue transition-all duration-300">
-            Require.ng
-          </Link>
-        </div>
+          <span className="text-xl font-bold text-gray-900 font-inter">Require.ng</span>
+        </Link>
 
-        {/* Center Navigation - Hidden on mobile */}
-        <div className="hidden lg:flex items-center space-x-8">
-          {/* Main Navigation Links */}
-          <button 
-            onClick={() => {
-              if (isAuthenticated) {
-                navigate('/send-money');
-              } else {
-                setAuthModalService('send-money');
-                setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
-                setShowAuthModal(true);
-              }
-            }}
-            className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
-          >
-            <Send className="h-4 w-4" />
-            <span>Send Money</span>
-          </button>
-                     <Link 
-             to="/wallet"
-             className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-green font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
-           >
-             <Wallet className="h-4 w-4" />
-             <span>Wallet</span>
-           </Link>
-          <Link 
-            to="/live-crypto-rates"
-            className="flex items-center space-x-2 text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
-          >
-            <TrendingUp className="h-4 w-4" />
-            <span>Rates</span>
-          </Link>
-          <Link 
-            to="/how-it-works" 
-            className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
-          >
-            How it works
-          </Link>
-        </div>
+                 {/* Desktop Navigation */}
+         <nav className="hidden md:flex items-center space-x-8 font-inter">
+           {/* Primary Actions */}
+           <div className="flex items-center space-x-1">
+             <Button
+               onClick={() => {
+                 if (isAuthenticated) {
+                   navigate('/send-money');
+                 } else {
+                   setAuthModalService('send-money');
+                   setAuthModalData(null);
+                   setShowAuthModal(true);
+                 }
+               }}
+               variant="ghost"
+               className="flex items-center space-x-2 text-gray-700 hover:text-blue-600 hover:bg-blue-50 font-inter"
+             >
+               <Send className="h-4 w-4" />
+               <span>Send Money</span>
+             </Button>
+             
+             <Link to="/dashboard">
+               <Button
+                 variant="ghost"
+                 className="flex items-center space-x-2 text-gray-700 hover:text-green-600 hover:bg-green-50 font-inter"
+               >
+                 <Wallet className="h-4 w-4" />
+                 <span>Dashboard</span>
+               </Button>
+             </Link>
+           </div>
 
-        {/* Right Side Navigation */}
-        <div className="flex items-center space-x-3">
-          {/* Help */}
-          <Link 
-            to="/help-center" 
-            className="hidden md:flex items-center space-x-1 cursor-pointer text-brand-charcoal-light hover:text-brand-blue transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
-          >
-            <HelpCircle className="h-4 w-4" />
-            <span className="text-base font-medium">Help</span>
-          </Link>
+           {/* Secondary Links */}
+           <div className="flex items-center space-x-6 text-sm">
+             <Link 
+               to="/live-crypto-rates"
+               className="text-gray-600 hover:text-blue-600 transition-colors font-inter"
+             >
+               Rates
+             </Link>
+             <Link 
+               to="/how-it-works"
+               className="text-gray-600 hover:text-blue-600 transition-colors font-inter"
+             >
+               How it works
+             </Link>
+             <Link 
+               to="/help-center"
+               className="text-gray-600 hover:text-blue-600 transition-colors font-inter"
+             >
+               Help
+             </Link>
+           </div>
+         </nav>
 
-          {/* Auth Buttons */}
-          <div className="flex items-center space-x-3">
-            {isAuthenticated ? (
-              <>
-                <Link 
-                  to="/dashboard"
-                  className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-blue/5"
-                >
-                  Dashboard
-                </Link>
-                <Link 
-                  to="/wallet"
-                  className="text-brand-charcoal-light hover:text-brand-green font-semibold text-base transition-colors px-3 py-2 rounded-lg hover:bg-brand-green/5"
-                >
-                  Wallet
-                </Link>
-                <div className="flex items-center space-x-2">
-                  <Avatar className="h-9 w-9">
-                    <AvatarImage src={user?.profileImage} />
-                    <AvatarFallback className="bg-gradient-to-br from-brand-blue to-brand-green text-white text-sm font-bold">
-                      {getUserInitials()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="text-base font-semibold text-brand-charcoal-dark">
-                    {user?.firstName}
-                  </span>
-                </div>
-                <Button 
-                  onClick={() => { logout(); navigate('/'); }}
-                  variant="ghost"
-                  size="sm"
-                  className="text-brand-charcoal-light hover:text-brand-orange hover:bg-brand-orange/5 flex items-center space-x-1 px-3 py-2 rounded-lg transition-all duration-300"
-                >
-                  <LogOut className="h-3 w-3" />
-                  <span>Sign Out</span>
-                </Button>
-              </>
-            ) : (
-              <>
-                <Link 
-                  to="/signin"
-                  className="text-brand-charcoal-light hover:text-brand-blue font-semibold text-base transition-colors px-4 py-2 rounded-lg hover:bg-brand-blue/5"
-                >
-                  Sign In
-                </Link>
-                <Button 
-                  onClick={handleGetStarted}
-                  className="bg-brand-blue hover:bg-brand-blue-dark text-white font-semibold px-6 py-2 rounded-xl shadow-lg hover:shadow-xl transition-all duration-300 border-0 flex items-center space-x-2"
-                  size="sm"
-                >
-                  <span>Get Started</span>
-                  <ArrowRight className="h-4 w-4" />
-                </Button>
-              </>
-            )}
-          </div>
+                 {/* Right Side */}
+         <div className="flex items-center space-x-4 font-inter">
+           {/* Live Rate Display */}
+           <div className="hidden lg:flex items-center space-x-2 text-sm text-gray-600 bg-gray-50 px-3 py-1 rounded-full">
+             <span className="font-mono">$1 = ₦{usdToNgn.toLocaleString()}</span>
+             {loading && <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>}
+           </div>
+
+           {/* Auth Section */}
+           {isAuthenticated ? (
+             <div className="flex items-center space-x-3">
+               {/* User Menu */}
+               <div className="relative">
+                 <button
+                   onClick={() => setIsUserMenuOpen(!isUserMenuOpen)}
+                   className="flex items-center space-x-2 p-2 rounded-lg hover:bg-gray-100 transition-colors"
+                 >
+                   <Avatar className="h-8 w-8">
+                     <AvatarImage src={user?.profileImage} />
+                     <AvatarFallback className="bg-gradient-to-br from-blue-600 to-green-600 text-white text-sm font-semibold">
+                       {getUserInitials()}
+                     </AvatarFallback>
+                   </Avatar>
+                   <span className="text-sm font-medium text-gray-700 font-inter">{user?.firstName}</span>
+                   <ChevronDown className="h-4 w-4 text-gray-500" />
+                 </button>
+                
+                                 {/* User Dropdown */}
+                 {isUserMenuOpen && (
+                   <div className="absolute top-full right-0 mt-2 w-56 bg-white rounded-lg shadow-lg border border-gray-200 py-2 font-inter">
+                     <div className="px-4 py-2 border-b border-gray-100">
+                       <p className="text-sm font-medium text-gray-900 font-inter">{user?.firstName} {user?.lastName}</p>
+                       <p className="text-xs text-gray-500 font-inter">{user?.email}</p>
+                     </div>
+                     <div className="py-1">
+                       <Link 
+                         to="/profile"
+                         className="flex items-center space-x-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 font-inter"
+                         onClick={() => setIsUserMenuOpen(false)}
+                       >
+                         <User className="h-4 w-4" />
+                         <span>Profile</span>
+                       </Link>
+                       <button 
+                         onClick={() => { handleDownloadApp(); setIsUserMenuOpen(false); }}
+                         className="flex items-center space-x-2 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 w-full text-left font-inter"
+                       >
+                         <Download className="h-4 w-4" />
+                         <span>Download App</span>
+                       </button>
+                       <hr className="my-1 border-gray-100" />
+                       <button 
+                         onClick={() => { logout(); navigate('/'); setIsUserMenuOpen(false); }}
+                         className="flex items-center space-x-2 px-4 py-2 text-sm text-red-600 hover:bg-red-50 w-full text-left font-inter"
+                       >
+                         <LogOut className="h-4 w-4" />
+                         <span>Sign Out</span>
+                       </button>
+                     </div>
+                   </div>
+                 )}
+              </div>
+            </div>
+                       ) : (
+               <div className="flex items-center space-x-3">
+                 <Link to="/signin">
+                   <Button variant="ghost" className="text-gray-700 hover:text-blue-600 font-inter">
+                     Sign In
+                   </Button>
+                 </Link>
+                 <Button 
+                   onClick={handleGetStarted}
+                   className="bg-blue-600 hover:bg-blue-700 text-white px-6 font-inter"
+                 >
+                   Get Started
+                 </Button>
+               </div>
+             )}
 
           {/* Mobile Menu Button */}
-          <Button 
-            variant="ghost" 
-            size="icon" 
-            className="lg:hidden text-gray-700 hover:bg-gray-100"
-            onClick={handleMobileMenuToggle}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="md:hidden"
+            onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
-            <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 6h16M4 12h16M4 18h16" />
-            </svg>
+            <Menu className="h-5 w-5" />
           </Button>
         </div>
       </div>
 
       {/* Mobile Menu */}
       {isMobileMenuOpen && (
-        <div className="lg:hidden bg-white border-t border-gray-200">
-          <div className="container mx-auto px-4 py-4 space-y-4">
-
-
-            {/* Main Navigation Links */}
-            <div className="space-y-3">
+        <div className="md:hidden bg-white border-t border-gray-200 font-inter">
+          <div className="px-4 py-4 space-y-4">
+            {/* Primary Actions */}
+            <div className="space-y-2">
               <button 
                 onClick={() => {
                   setIsMobileMenuOpen(false);
@@ -231,120 +244,72 @@ const Header = () => {
                     navigate('/send-money');
                   } else {
                     setAuthModalService('send-money');
-                    setAuthModalData(null); // No dummy data - only show summary if there's real transaction data
+                    setAuthModalData(null);
                     setShowAuthModal(true);
                   }
                 }}
-                className="flex items-center space-x-2 py-2 w-full text-left"
+                className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
               >
-                <Send className="h-4 w-4" />
-                <span className="text-base text-gray-600">Send Money</span>
+                <Send className="h-5 w-5 text-blue-600" />
+                <span className="font-medium">Send Money</span>
               </button>
               
-                             <Link 
-                 to="/wallet"
-                 className="flex items-center space-x-2 py-2"
-                 onClick={() => setIsMobileMenuOpen(false)}
-               >
-                 <Wallet className="h-4 w-4" />
-                 <span className="text-base text-gray-600">Wallet</span>
-               </Link>
-              
               <Link 
-                to="/live-crypto-rates"
-                className="flex items-center space-x-2 py-2"
+                to="/dashboard"
+                className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <TrendingUp className="h-4 w-4" />
-                <span className="text-base text-gray-600">Rates</span>
+                <Wallet className="h-5 w-5 text-green-600" />
+                <span className="font-medium">Dashboard</span>
+              </Link>
+            </div>
+
+            {/* Secondary Links */}
+            <div className="space-y-2 pt-4 border-t border-gray-100">
+              <Link 
+                to="/live-crypto-rates"
+                className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
+                onClick={() => setIsMobileMenuOpen(false)}
+              >
+                <TrendingUp className="h-5 w-5 text-gray-500" />
+                <span>Rates</span>
               </Link>
               
               <Link 
                 to="/how-it-works"
-                className="flex items-center space-x-2 py-2"
+                className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <span className="text-base text-gray-600">How it works</span>
+                <span>How it works</span>
               </Link>
               
-                            <Link 
+              <Link 
                 to="/help-center"
-                className="flex items-center space-x-2 py-2"
+                className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <HelpCircle className="h-4 w-4" />
-                <span className="text-base text-gray-600">Help</span>
+                <span>Help</span>
               </Link>
             </div>
 
-            {/* Auth Buttons */}
-            <div className="pt-4 border-t border-gray-200 space-y-2">
-              {isAuthenticated ? (
-                <>
-                  <div className="flex items-center space-x-3 py-2">
-                    <Avatar className="h-8 w-8">
-                      <AvatarImage src={user?.profileImage} />
-                      <AvatarFallback className="bg-gradient-to-br from-brand-blue to-brand-green text-white text-xs font-bold">
-                        {getUserInitials()}
-                      </AvatarFallback>
-                    </Avatar>
-                    <div>
-                      <p className="text-base font-medium text-gray-700">{user?.firstName} {user?.lastName}</p>
-                      <p className="text-xs text-gray-500">{user?.email}</p>
-                    </div>
-                  </div>
-                  <Link 
-                    to="/dashboard"
-                    className="flex items-center space-x-2 py-2 text-gray-600 hover:text-gray-900"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    <User className="h-4 w-4" />
-                    <span className="text-base">Dashboard</span>
-                  </Link>
-                  <Link 
-                    to="/wallet"
-                    className="flex items-center space-x-2 py-2 text-gray-600 hover:text-gray-900"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                  >
-                    <span className="text-base">Wallet</span>
-                  </Link>
-                  <Button 
-                    onClick={() => { logout(); navigate('/'); setIsMobileMenuOpen(false); }}
-                    variant="ghost"
-                    className="w-full justify-start text-gray-600 hover:text-gray-900"
-                  >
-                    <LogOut className="h-4 w-4 mr-2" />
-                    Sign Out
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Link 
-                    to="/signin"
-                    onClick={() => setIsMobileMenuOpen(false)}
-                    className="block text-center py-2 text-gray-600 hover:text-gray-900 font-medium transition-colors"
-                  >
-                    Sign In
-                  </Link>
-                  <Button 
-                    onClick={() => { handleGetStarted(); setIsMobileMenuOpen(false); }}
-                    className="w-full bg-brand-orange hover:bg-brand-orange-dark text-white font-semibold py-3 rounded-xl flex items-center justify-center space-x-2 shadow-[0_4px_16px_hsl(var(--brand-orange)_/_0.25)] hover:shadow-[0_6px_20px_hsl(var(--brand-orange)_/_0.35)] transition-all duration-300"
-                  >
-                    <span>Get Started</span>
-                    <ArrowRight className="h-4 w-4" />
-                  </Button>
-                  
-                  {/* Download App - Less Prominent in Mobile */}
-                  <button 
-                    onClick={() => { handleDownloadApp(); setIsMobileMenuOpen(false); }}
-                    className="w-full text-center py-2 text-brand-blue hover:text-brand-blue/80 font-medium text-sm transition-colors flex items-center justify-center space-x-2"
-                  >
-                    <Download className="h-3 w-3" />
-                    <span>Download App</span>
-                  </button>
-                </>
-              )}
-            </div>
+            {/* Auth Section */}
+            {!isAuthenticated && (
+              <div className="pt-4 border-t border-gray-100 space-y-3">
+                <Link 
+                  to="/signin"
+                  className="block w-full text-center py-3 text-gray-700 font-medium font-inter"
+                  onClick={() => setIsMobileMenuOpen(false)}
+                >
+                  Sign In
+                </Link>
+                <Button 
+                  onClick={() => { handleGetStarted(); setIsMobileMenuOpen(false); }}
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 font-inter"
+                >
+                  Get Started
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       )}

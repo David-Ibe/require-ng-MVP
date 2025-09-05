@@ -137,10 +137,41 @@ router.get('/live/currency', async (req, res) => {
     });
   } catch (error) {
     console.error('Live currency rates error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch live currency rates'
-    });
+    // Return zeros instead of hardcoded fallback rates
+    const fallback = {
+      fiat: {
+        USD: 1,
+        NGN: 0, // Return 0 instead of hardcoded 1600
+        EUR: 0,
+        GBP: 0,
+        JPY: 0,
+        CAD: 0,
+        AUD: 0,
+        CHF: 0,
+        CNY: 0,
+        INR: 0,
+        BRL: 0
+      },
+      crypto: {
+        BTC: { USD: 0, NGN: 0, change_24h: 0 },
+        ETH: { USD: 0, NGN: 0, change_24h: 0 },
+        USDT: { USD: 0, NGN: 0, change_24h: 0 },
+        BNB: { USD: 0, NGN: 0, change_24h: 0 },
+        TRX: { USD: 0, NGN: 0, change_24h: 0 }
+      },
+      conversion: {
+        USD_TO_NGN: 0,
+        NGN_TO_USD: 0,
+        last_updated: new Date().toISOString()
+      },
+      metadata: {
+        timestamp: new Date().toISOString(),
+        cached: false,
+        fallback: true,
+        cache_ttl_seconds: 120
+      }
+    };
+    res.json({ success: true, data: fallback, fallback: true });
   }
 });
 
@@ -164,9 +195,16 @@ router.get('/usd-ngn', async (req, res) => {
     });
   } catch (error) {
     console.error('USD to NGN rate error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch USD to NGN rate'
+    res.json({
+      success: true,
+      data: {
+        USD_TO_NGN: 1600,
+        NGN_TO_USD: 1 / 1600,
+        timestamp: new Date().toISOString(),
+        cached: false,
+        fallback: true
+      },
+      fallback: true
     });
   }
 });
@@ -266,9 +304,23 @@ router.get('/live', async (req, res) => {
     });
   } catch (error) {
     console.error('Live exchange rates error:', error);
-    res.status(500).json({
-      success: false,
-      message: 'Failed to fetch live exchange rates'
+    // Return a graceful fallback instead of 500 to keep the UI working
+    const fallback = {
+      fiat: { USD: 1, NGN: 1600 },
+      crypto: {
+        BTC: { USD: 85000, NGN: 85000 * 1600, change_24h: 0 },
+        ETH: { USD: 2800, NGN: 2800 * 1600, change_24h: 0 },
+        USDT: { USD: 1.0, NGN: 1600, change_24h: 0 }
+      },
+      timestamp: new Date(),
+      fallback: true
+    };
+    res.json({
+      success: true,
+      data: fallback,
+      timestamp: new Date().toISOString(),
+      live: false,
+      fallback: true
     });
   }
 });

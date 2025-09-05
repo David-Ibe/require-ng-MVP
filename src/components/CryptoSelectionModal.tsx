@@ -41,7 +41,9 @@ const CryptoSelectionModal: React.FC<CryptoSelectionModalProps> = ({ onSelect, o
     chainlink: { logo: '🔗', color: 'bg-blue-500', name: 'Chainlink' },
     uniswap: { logo: '🦄', color: 'bg-pink-500', name: 'Uniswap' },
     litecoin: { logo: 'Ł', color: 'bg-gray-500', name: 'Litecoin' },
-    polkadot: { logo: '●', color: 'bg-pink-600', name: 'Polkadot' }
+    polkadot: { logo: '●', color: 'bg-pink-600', name: 'Polkadot' },
+    'bitcoin-cash': { logo: '₿', color: 'bg-green-500', name: 'Bitcoin Cash' },
+    eos: { logo: 'ε', color: 'bg-black-500', name: 'EOS' }
   };
 
   const fetchLivePrices = async () => {
@@ -50,7 +52,7 @@ const CryptoSelectionModal: React.FC<CryptoSelectionModalProps> = ({ onSelect, o
       const cryptoIds = [
         'bitcoin', 'ethereum', 'tether', 'usd-coin', 'cardano', 'solana',
         'stellar', 'ripple', 'matic-network', 'celo', 'binancecoin',
-        'chainlink', 'uniswap', 'litecoin', 'polkadot'
+        'chainlink', 'uniswap', 'litecoin', 'polkadot', 'bitcoin-cash', 'eos'
       ];
       const response = await cryptoPriceService.getLivePrices(cryptoIds);
       

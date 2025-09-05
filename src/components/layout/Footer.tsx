@@ -62,7 +62,7 @@ const Footer = () => {
               <div className="w-12 h-12 bg-brand-blue rounded-xl flex items-center justify-center shadow-lg">
                 <span className="text-white font-bold text-xl">R</span>
               </div>
-              <span className="text-2xl font-bold text-white font-heading">Require.ng</span>
+              <span className="text-2xl font-bold text-white font-inter">Require.ng</span>
             </div>
 
             <div className="flex space-x-2">
@@ -95,7 +95,7 @@ const Footer = () => {
 
           {/* Services */}
           <div className="space-y-4">
-            <h3 className="text-xl font-bold text-white font-heading">Services</h3>
+            <h3 className="text-xl font-bold text-white font-inter">Services</h3>
             <div className="space-y-3">
               <button 
                 onClick={() => {
@@ -136,7 +136,7 @@ const Footer = () => {
 
           {/* Resources */}
           <div className="space-y-4">
-            <h3 className="text-xl font-bold text-white font-heading">Resources</h3>
+            <h3 className="text-xl font-bold text-white font-inter">Resources</h3>
             <div className="space-y-2">
               <Link to="/about" className="block text-gray-300 hover:text-brand-green transition-colors">
                 About Us
@@ -158,7 +158,7 @@ const Footer = () => {
 
           {/* Contact */}
           <div className="space-y-4">
-            <h3 className="text-xl font-bold text-white font-heading">Contact</h3>
+            <h3 className="text-xl font-bold text-white font-inter">Contact</h3>
             <div className="space-y-3">
               <div className="flex items-center space-x-2 text-gray-300 hover:text-brand-green transition-colors">
                 <Mail className="h-4 w-4" />

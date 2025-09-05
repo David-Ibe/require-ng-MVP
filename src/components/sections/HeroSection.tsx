@@ -45,11 +45,11 @@ const Hero: React.FC = () => {
         <div className="container mx-auto px-4 relative z-10">
           <div className="w-full text-center">
             
-            <h1 className="text-6xl md:text-7xl lg:text-8xl font-black text-white mb-12 font-heading leading-tight">
+            <h1 className="text-6xl md:text-7xl lg:text-8xl font-black text-white mb-12 font-inter leading-tight">
               The <span className="text-brand-green-light">Fastest</span> & <span className="text-brand-orange">Cheapest</span> Way to Send Money
             </h1>
             
-            <p className="text-2xl md:text-3xl lg:text-4xl text-white font-bold mb-16 max-w-5xl mx-auto leading-relaxed">
+            <p className="text-2xl md:text-3xl lg:text-4xl text-white font-bold mb-16 max-w-5xl mx-auto leading-relaxed font-inter">
               Your Nigerian gateway to instant global transfers, crypto conversions, and international payments with near-zero fees.
             </p>
 
@@ -58,7 +58,7 @@ const Hero: React.FC = () => {
               <Button 
                 size="lg" 
                 onClick={handleGetStarted}
-                className="bg-brand-orange hover:bg-brand-orange-dark text-white font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl"
+                className="bg-brand-orange hover:bg-brand-orange-dark text-white font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl font-inter"
               >
                 Get Started
               </Button>
@@ -66,7 +66,7 @@ const Hero: React.FC = () => {
               <Button 
                 size="lg" 
                 onClick={handleLearnMore}
-                className="bg-white text-brand-blue hover:bg-gray-100 font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl"
+                className="bg-white text-brand-blue hover:bg-gray-100 font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl font-inter"
               >
                 How it Works
               </Button>
@@ -76,7 +76,7 @@ const Hero: React.FC = () => {
             <div className="pt-8">
               <button 
                 onClick={handleDownloadApp}
-                className="text-white/90 hover:text-white text-lg font-bold transition-colors flex items-center space-x-3 mx-auto"
+                className="text-white/90 hover:text-white text-lg font-bold transition-colors flex items-center space-x-3 mx-auto font-inter"
               >
                 <Smartphone className="h-6 w-6" />
                 <span>Download Mobile App</span>

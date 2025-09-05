@@ -30,11 +30,11 @@ async function testWalletAPI() {
 
     // Test 3: Test individual wallet balance with conversion
     console.log('\n3. Testing Individual Wallet Balance...');
-    const balanceResponse = await axios.get(`${BASE_URL}/api/wallets/balance/ETH`, {
+    const balanceResponse = await axios.get(`${BASE_URL}/api/wallets/balance/BNB`, {
       headers: { Authorization: `Bearer ${token}` }
     });
     
-    console.log('✅ ETH wallet balance:', {
+    console.log('✅ BNB wallet balance:', {
       cryptoBalance: balanceResponse.data.data.cryptoBalance,
       usdValue: balanceResponse.data.data.usdValue,
       ngnValue: balanceResponse.data.data.ngnValue
@@ -42,7 +42,7 @@ async function testWalletAPI() {
 
     // Test 4: Test wallet permanence
     console.log('\n4. Testing Wallet Permanence...');
-    const permanenceResponse = await axios.get(`${BASE_URL}/api/wallets/validate-permanence/ETH`, {
+    const permanenceResponse = await axios.get(`${BASE_URL}/api/wallets/validate-permanence/BNB`, {
       headers: { Authorization: `Bearer ${token}` }
     });
     

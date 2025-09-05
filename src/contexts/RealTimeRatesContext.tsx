@@ -23,6 +23,7 @@ interface RealTimeRatesContextType {
   lastUpdated: Date | null;
   refreshCooldown: number;
   refreshRates: () => Promise<void>;
+  forceRefreshRates: () => Promise<void>;
   fetchCryptoPrices: () => Promise<void>;
   convertToUSD: (cryptoType: string, amount: number) => number;
   convertToNGN: (cryptoType: string, amount: number) => number;
@@ -61,6 +62,12 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
   const [refreshCooldown, setRefreshCooldown] = useState<number>(0);
 
   const fetchRates = async () => {
+    // Skip API calls if we're on the Firebase wallet page (it has its own rates)
+    if (window.location.pathname === '/firebase-wallet') {
+      console.log('🚫 Skipping exchange rates API call on Firebase wallet page');
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
@@ -135,17 +142,31 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
   };
 
   const refreshRates = async () => {
+    // Skip API calls if we're on the Firebase wallet page (it has its own rates)
+    if (window.location.pathname === '/firebase-wallet') {
+      console.log('🚫 Skipping exchange rates refresh on Firebase wallet page');
+      return;
+    }
+
     const now = Date.now();
-    const cooldownMs = 300000; // 5 minutes cooldown between manual refreshes (increased from 30s)
+    const cooldownMs = 60000; // 1 minute cooldown between manual refreshes for uniform rates
     
     if (now - lastRefreshTime < cooldownMs) {
       const remainingCooldown = Math.ceil((cooldownMs - (now - lastRefreshTime)) / 1000);
       setRefreshCooldown(remainingCooldown);
-      console.log(`⏳ Manual refresh cooldown: ${remainingCooldown}s remaining (API quota protection)`);
+      console.log(`⏳ Manual refresh cooldown: ${remainingCooldown}s remaining (uniform rate protection)`);
       return;
     }
     
     setLastRefreshTime(now);
+    setRefreshCooldown(0);
+    await fetchRates();
+  };
+
+  // Force refresh rates for critical operations (wallet calculations, etc.)
+  const forceRefreshRates = async () => {
+    console.log('🚀 Force refreshing rates for critical operation...');
+    setLastRefreshTime(Date.now());
     setRefreshCooldown(0);
     await fetchRates();
   };
@@ -269,8 +290,8 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
   useEffect(() => {
     fetchRates();
 
-    // Refresh rates every 15 minutes to ensure fresh data for wallet balances
-    const interval = setInterval(fetchRates, 900000);
+    // Refresh rates every 5 minutes to match backend cache TTL for uniform rates
+    const interval = setInterval(fetchRates, 300000);
 
     return () => clearInterval(interval);
   }, []);
@@ -300,6 +321,7 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
     lastUpdated,
     refreshCooldown,
     refreshRates,
+    forceRefreshRates,
     fetchCryptoPrices,
     convertToUSD,
     convertToNGN,

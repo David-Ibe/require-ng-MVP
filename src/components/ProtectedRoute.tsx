@@ -19,9 +19,9 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
         <Card className="shadow-2xl border-0 max-w-md w-full mx-4">
           <CardContent className="p-8 text-center">
             <div className="w-16 h-16 bg-gradient-to-br from-brand-blue via-brand-green to-brand-orange rounded-xl flex items-center justify-center mx-auto mb-4">
-              <span className="text-white font-black text-2xl font-heading">R</span>
+              <span className="text-white font-black text-2xl font-inter">R</span>
             </div>
-            <h2 className="text-xl font-heading font-bold text-brand-blue mb-2">Require.ng</h2>
+            <h2 className="text-xl font-inter font-bold text-brand-blue mb-2">Require.ng</h2>
             <div className="flex items-center justify-center space-x-2 text-gray-600">
               <Loader2 className="h-5 w-5 animate-spin" />
               <span>Verifying your session...</span>

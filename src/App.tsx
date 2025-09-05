@@ -15,6 +15,8 @@ import Dashboard from "./pages/Dashboard";
 import SignIn from "./pages/SignIn";
 import SignUp from "./pages/SignUp";
 import SendMoney from "./pages/SendMoney";
+
+import SwapInterface from "./pages/SwapInterface";
 import TransactionSuccess from "./pages/TransactionSuccess";
 import Rates from "./pages/Rates";
 import LiveCryptoRates from "./pages/LiveCryptoRates";
@@ -35,6 +37,13 @@ import About from "./pages/About";
 import Wallet from "./pages/Wallet";
 import Transactions from "./pages/Transactions";
 import Profile from "./pages/Profile";
+import WithdrawCrypto from "./pages/WithdrawCrypto";
+import PayMerchant from "./pages/PayMerchant";
+import CrossBorderSend from "./pages/CrossBorderSend";
+import CrossBorderDeposit from "./pages/CrossBorderDeposit";
+import Wallets from "./pages/Wallets";
+import BuyCrypto from "./pages/BuyCrypto";
+import PaymentCallback from "./pages/PaymentCallback";
 import NotFound from "./pages/NotFound";
 
 const queryClient = new QueryClient();
@@ -47,7 +56,7 @@ const App = () => (
             <TooltipProvider>
             <Toaster />
             <Sonner />
-            <BrowserRouter>
+            <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <ScrollToTop />
               <Routes>
                 <Route path="/" element={<Index />} />
@@ -58,7 +67,17 @@ const App = () => (
                 } />
                 <Route path="/signin" element={<SignIn />} />
                 <Route path="/signup" element={<SignUp />} />
-                <Route path="/send-money" element={<SendMoney />} />
+                <Route path="/send-money" element={
+                  <ProtectedRoute>
+                    <SendMoney />
+                  </ProtectedRoute>
+                } />
+
+                <Route path="/swap" element={
+                  <ProtectedRoute>
+                    <SwapInterface />
+                  </ProtectedRoute>
+                } />
                 <Route path="/transaction-success" element={<TransactionSuccess />} />
                 <Route path="/rates" element={<Rates />} />
                 <Route path="/live-crypto-rates" element={<LiveCryptoRates />} />
@@ -91,12 +110,42 @@ const App = () => (
                     <Profile />
                   </ProtectedRoute>
                 } />
-                {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
+                <Route path="/withdraw-crypto" element={
+                  <ProtectedRoute>
+                    <WithdrawCrypto />
+                  </ProtectedRoute>
+                } />
+                <Route path="/pay-merchant" element={
+                  <ProtectedRoute>
+                    <PayMerchant />
+                  </ProtectedRoute>
+                } />
+                <Route path="/cross-border-send" element={
+                  <ProtectedRoute>
+                    <CrossBorderSend />
+                  </ProtectedRoute>
+                } />
+                                  <Route path="/cross-border-deposit" element={
+                  <ProtectedRoute>
+                    <CrossBorderDeposit />
+                  </ProtectedRoute>
+                } />
+                <Route path="/wallets" element={
+                  <ProtectedRoute>
+                    <Wallets />
+                  </ProtectedRoute>
+                } />
+                <Route path="/buy-crypto" element={
+                  <ProtectedRoute>
+                    <BuyCrypto />
+                  </ProtectedRoute>
+                } />
+                <Route path="/payment/callback" element={<PaymentCallback />} />
                 <Route path="*" element={<NotFound />} />
               </Routes>
               <ChatBot />
             </BrowserRouter>
-          </TooltipProvider>
+            </TooltipProvider>
         </RealTimeRatesProvider>
       </AuthProvider>
     </QueryClientProvider>

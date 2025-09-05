@@ -146,7 +146,40 @@ export const walletAPI = {
   // CRITICAL: Wallet address permanence endpoints for Require.ng consistency
   getPermanentAddress: (cryptoType: string) => api.get(`/wallets/permanent-address/${cryptoType}`),
   validatePermanence: () => api.get('/wallets/validate-permanence'),
-  lockAddresses: (cryptoTypes: string[]) => api.post('/wallets/lock-addresses', { cryptoTypes })
+  lockAddresses: (cryptoTypes: string[]) => api.post('/wallets/lock-addresses', { cryptoTypes }),
+  // Convenience: ensure permanent address exists and return it
+  ensureAddress: async (cryptoType: string) => {
+    try {
+      const res = await api.get(`/wallets/permanent-address/${cryptoType}`);
+      return res;
+    } catch (e) {
+      // Fallback: try create then fetch
+      await api.post('/wallets/create', { cryptoType });
+      return api.get(`/wallets/permanent-address/${cryptoType}`);
+    }
+  },
+  getDepositInstructions: (cryptoType: string) => api.get(`/wallets/deposit-instructions/${cryptoType}`),
+  
+  // Multi-currency wallet endpoints
+  getSupportedAssets: () => api.get('/wallets/supported-assets'),
+  getFiatWallets: () => api.get('/wallets/fiat'),
+  processFiatDeposit: (data: { currency: string; amount: number; paymentMethod: string; paymentReference: string }) =>
+    api.post('/wallets/fiat/deposit', data),
+  buyCryptoWithFiat: (data: { fromCurrency: string; toCurrency: string; amount: number }) =>
+    api.post('/wallets/buy-crypto', data),
+  convertCurrency: (data: { fromCurrency: string; toCurrency: string; amount: number }) =>
+    api.post('/wallets/convert', data),
+  getExchangeRates: (fromCurrency?: string, toCurrency?: string) => {
+    const params = new URLSearchParams();
+    if (fromCurrency) params.append('from', fromCurrency);
+    if (toCurrency) params.append('to', toCurrency);
+    return api.get(`/wallets/exchange-rates?${params.toString()}`);
+  }
+};
+
+// Deposits API
+export const depositsAPI = {
+  getRecent: (limit = 20) => api.get(`/deposits/recent?limit=${limit}`),
 };
 
 // Swap API
@@ -186,6 +219,15 @@ export const kycAPI = {
     }),
   getStatus: () => api.get('/kyc/status'),
   getDocuments: () => api.get('/kyc/documents'),
+};
+
+// Financial Ledger API
+export const financialLedgerAPI = {
+  getPortfolioSummary: () => api.get('/financial-ledger/portfolio'),
+  getAccounts: () => api.get('/financial-ledger/accounts'),
+  getTransactions: () => api.get('/financial-ledger/transactions'),
+  getSystemConfig: (key: string) => api.get(`/financial-ledger/config/${key}`),
+  getHealth: () => api.get('/financial-ledger/health'),
 };
 
 export default api;

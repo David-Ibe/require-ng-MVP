@@ -12,12 +12,12 @@ class ExchangeRateService {
       fixer: 'https://api.fixer.io/latest'
     };
 
-    // Enhanced cache with separate caches for different data types
+    // Standardized cache with uniform TTL for all rate types
     this.cache = {
       fiat: { data: null, expiresAt: 0 },
       crypto: { data: null, expiresAt: 0 },
       combined: { data: null, expiresAt: 0 },
-      ttlMs: 10 * 60 * 1000 // 10 minutes to conserve CoinGecko API quota
+      ttlMs: 5 * 60 * 1000 // 5 minutes for uniform fresh rates across app
     };
   }
 
@@ -45,7 +45,11 @@ class ExchangeRateService {
         };
         
         const timestamp = new Date();
-        await this.updateRatesInDatabase(rates, baseCurrency, 'exchangerate', timestamp);
+        try {
+          await this.updateRatesInDatabase(rates, baseCurrency, 'exchangerate', timestamp);
+        } catch (dbError) {
+          console.warn('⚠️ Skipping DB write for fiat rates (live):', dbError.message);
+        }
         
         console.log(`✅ Live fiat rates updated via ExchangeRate API: ${Object.keys(rates).length} currencies`);
         return rates;
@@ -56,7 +60,18 @@ class ExchangeRateService {
     } catch (error) {
       console.error('❌ Error fetching fiat rates from ExchangeRate API:', error.message);
       
-      // Fallback: Static rates
+      // Enhanced fallback: Use database rates if available, otherwise static rates
+      try {
+        const dbRates = await this.getRatesFromDatabase();
+        if (dbRates && Object.keys(dbRates).length > 0) {
+          console.log('✅ Using database fallback rates for consistency');
+          return dbRates;
+        }
+      } catch (dbError) {
+        console.warn('⚠️ Database fallback failed:', dbError.message);
+      }
+      
+      // Final fallback: Static rates for consistency
       const staticRates = {
         USD: 1,
         NGN: 1600,
@@ -72,9 +87,13 @@ class ExchangeRateService {
       };
       
       const timestamp = new Date();
-      await this.updateRatesInDatabase(staticRates, baseCurrency, 'static', timestamp);
+      try {
+        await this.updateRatesInDatabase(staticRates, baseCurrency, 'static', timestamp);
+      } catch (dbError) {
+        console.warn('⚠️ Skipping DB write for fiat rates (static fallback):', dbError.message);
+      }
       
-      console.warn('⚠️ Using static fallback fiat rates:', staticRates);
+      console.warn('⚠️ Using static fallback fiat rates for consistency:', staticRates);
       return staticRates;
     }
   }
@@ -120,7 +139,11 @@ class ExchangeRateService {
         });
         
         const timestamp = new Date();
-        await this.updateCryptoRatesInDatabase(cryptoRates, 'coingecko', timestamp);
+        try {
+          await this.updateCryptoRatesInDatabase(cryptoRates, 'coingecko', timestamp);
+        } catch (dbError) {
+          console.warn('⚠️ Skipping DB write for crypto rates (live):', dbError.message);
+        }
         
         console.log(`✅ Live crypto rates updated via CoinGecko: ${Object.keys(cryptoRates).length} cryptocurrencies`);
         return cryptoRates;
@@ -131,46 +154,46 @@ class ExchangeRateService {
     } catch (error) {
       console.error('❌ Error fetching crypto rates from CoinGecko:', error.message);
       
-      // Enhanced fallback with static rates
-      const fallback = {
-        BTC: {
-          USD: 85000,
-          NGN: 85000 * 1600,
-          change_24h: 0,
-          volume_24h: 0,
-          market_cap: 0
-        },
-        ETH: {
-          USD: 2800,
-          NGN: 2800 * 1600,
-          change_24h: 0,
-          volume_24h: 0,
-          market_cap: 0
-        },
-        USDT: {
-          USD: 1.0,
-          NGN: 1600,
-          change_24h: 0,
-          volume_24h: 0,
-          market_cap: 0
-        },
-        BNB: {
-          USD: 300,
-          NGN: 300 * 1600,
-          change_24h: 0,
-          volume_24h: 0,
-          market_cap: 0
-        },
-        TRX: {
-          USD: 0.08,
-          NGN: 0.08 * 1600,
-          change_24h: 0,
-          volume_24h: 0,
-          market_cap: 0
-        }
-      };
-      console.warn('⚠️ Using enhanced fallback crypto rates');
-      return fallback;
+              // Consistent fallback rates for uniform experience
+        const fallback = {
+          BTC: {
+            USD: 85000,
+            NGN: 85000 * 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          },
+          ETH: {
+            USD: 2800,
+            NGN: 2800 * 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          },
+          USDT: {
+            USD: 1.0,
+            NGN: 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          },
+          BNB: {
+            USD: 300,
+            NGN: 300 * 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          },
+          TRX: {
+            USD: 0.08,
+            NGN: 0.08 * 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          }
+        };
+        console.warn('⚠️ Using consistent fallback crypto rates for uniform experience');
+        return fallback;
     }
   }
 
@@ -343,7 +366,11 @@ class ExchangeRateService {
       'DOT': 'polkadot',
       'LINK': 'chainlink',
       'LTC': 'litecoin',
-      'TRX': 'tron'
+      'TRX': 'tron',
+      'XLM': 'stellar',
+      'XRP': 'ripple',
+      'BCH': 'bitcoin-cash',
+      'EOS': 'eos'
     };
   }
 

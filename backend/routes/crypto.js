@@ -92,39 +92,39 @@ router.get('/prices', async (req, res) => {
     // Return fallback data if API fails
     const fallbackData = {
       bitcoin: {
-        usd: 67500,
-        ngn: 67500 * 1600,
-        usd_24h_change: 1.5,
-        usd_market_cap: 1300000000000,
-        usd_24h_vol: 25000000000
+        usd: 0,
+        ngn: 0,
+        usd_24h_change: 0,
+        usd_market_cap: 0,
+        usd_24h_vol: 0
       },
       ethereum: {
-        usd: 3800,
-        ngn: 3800 * 1600,
-        usd_24h_change: 2.1,
-        usd_market_cap: 450000000000,
-        usd_24h_vol: 15000000000
+        usd: 0,
+        ngn: 0,
+        usd_24h_change: 0,
+        usd_market_cap: 0,
+        usd_24h_vol: 0
       },
       tether: {
-        usd: 1.00,
-        ngn: 1600,
-        usd_24h_change: 0.01,
-        usd_market_cap: 95000000000,
-        usd_24h_vol: 50000000000
+        usd: 0,
+        ngn: 0,
+        usd_24h_change: 0,
+        usd_market_cap: 0,
+        usd_24h_vol: 0
       },
       'usd-coin': {
-        usd: 1.00,
-        ngn: 1600,
-        usd_24h_change: 0.02,
-        usd_market_cap: 45000000000,
-        usd_24h_vol: 3000000000
+        usd: 0,
+        ngn: 0,
+        usd_24h_change: 0,
+        usd_market_cap: 0,
+        usd_24h_vol: 0
       },
       binancecoin: {
-        usd: 645,
-        ngn: 645 * 1600,
-        usd_24h_change: -0.8,
-        usd_market_cap: 95000000000,
-        usd_24h_vol: 2000000000
+        usd: 0,
+        ngn: 0,
+        usd_24h_change: 0,
+        usd_market_cap: 0,
+        usd_24h_vol: 0
       }
     };
     
@@ -244,7 +244,11 @@ router.get('/list', async (req, res) => {
       { id: 'solana', symbol: 'sol', name: 'Solana' },
       { id: 'polkadot', symbol: 'dot', name: 'Polkadot' },
       { id: 'chainlink', symbol: 'link', name: 'Chainlink' },
-      { id: 'litecoin', symbol: 'ltc', name: 'Litecoin' }
+      { id: 'litecoin', symbol: 'ltc', name: 'Litecoin' },
+      { id: 'stellar', symbol: 'xlm', name: 'Stellar' },
+      { id: 'ripple', symbol: 'xrp', name: 'Ripple' },
+      { id: 'bitcoin-cash', symbol: 'bch', name: 'Bitcoin Cash' },
+      { id: 'eos', symbol: 'eos', name: 'EOS' }
     ];
     
     return res.json({

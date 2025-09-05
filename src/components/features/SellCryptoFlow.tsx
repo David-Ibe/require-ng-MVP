@@ -28,7 +28,7 @@ const SellCryptoFlow = () => {
     <section className="py-16 lg:py-24 bg-gray-50" id="sell-crypto">
       <div className="container mx-auto px-4 max-w-4xl">
         <div className="text-center mb-12">
-          <h2 className="text-3xl lg:text-4xl font-bold text-brand-charcoal-dark mb-4 font-heading">
+          <h2 className="text-3xl lg:text-4xl font-bold text-brand-charcoal-dark mb-4 font-inter">
             Sell Your Digital Assets
           </h2>
           <p className="text-xl text-brand-charcoal-light">
@@ -43,7 +43,7 @@ const SellCryptoFlow = () => {
                 <Calculator className="h-8 w-8 text-white" />
               </div>
             </div>
-            <h3 className="text-3xl font-bold text-brand-charcoal-dark mb-3 font-heading">Sell Crypto</h3>
+            <h3 className="text-3xl font-bold text-brand-charcoal-dark mb-3 font-inter">Sell Crypto</h3>
             <p className="text-lg text-brand-charcoal-light">Convert your crypto to naira instantly</p>
           </div>
           <div className="p-10 space-y-8">

@@ -1,27 +1,23 @@
 const express = require('express');
-const cors = require('cors');
-
 const app = express();
 const PORT = 5001;
 
-// Basic middleware
-app.use(cors());
 app.use(express.json());
 
-// Test endpoint
-app.get('/test', (req, res) => {
-  res.json({ message: 'Test server is working!' });
-});
-
-// Health check
 app.get('/health', (req, res) => {
-  res.json({ status: 'OK', timestamp: new Date().toISOString() });
+  res.json({
+    status: 'healthy',
+    timestamp: new Date().toISOString(),
+    message: 'Simple test server is running'
+  });
 });
 
-// Start server
-app.listen(PORT, '0.0.0.0', () => {
-  console.log(`Test server running on port ${PORT}`);
-  console.log(`Health check: http://localhost:${PORT}/health`);
+app.listen(PORT, () => {
+  console.log(`🚀 Simple test server running on port ${PORT}`);
+  console.log(`📊 Health check: http://localhost:${PORT}/health`);
 });
 
-module.exports = app;
+process.on('SIGINT', () => {
+  console.log('🛑 Shutting down simple test server...');
+  process.exit(0);
+});

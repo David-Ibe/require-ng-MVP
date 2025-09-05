@@ -147,12 +147,12 @@ router.get('/user/:userId', authenticateToken, async (req, res) => {
 
     const stats = await statsQuery
       .select(
-        db.raw('SUM(CASE WHEN type = "send" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_sent'),
-        db.raw('SUM(CASE WHEN type = "receive" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_received'),
-        db.raw('SUM(CASE WHEN type = "swap" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_swapped'),
-        db.raw('COUNT(CASE WHEN status = "completed" THEN 1 END) as completed_count'),
-        db.raw('COUNT(CASE WHEN status = "pending" THEN 1 END) as pending_count'),
-        db.raw('COUNT(CASE WHEN status = "failed" THEN 1 END) as failed_count')
+        db.raw("SUM(CASE WHEN type = 'send' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_sent"),
+        db.raw("SUM(CASE WHEN type = 'receive' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_received"),
+        db.raw("SUM(CASE WHEN type = 'swap' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_swapped"),
+        db.raw("COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_count"),
+        db.raw("COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count"),
+        db.raw("COUNT(CASE WHEN status = 'failed' THEN 1 END) as failed_count")
       )
       .first();
 
@@ -256,12 +256,12 @@ router.get('/user/:userId/stats', authenticateToken, async (req, res) => {
       .where('created_at', '>=', startDate)
       .select(
         db.raw('COUNT(*) as total_transactions'),
-        db.raw('SUM(CASE WHEN type = "send" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_sent'),
-        db.raw('SUM(CASE WHEN type = "receive" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_received'),
-        db.raw('SUM(CASE WHEN type = "swap" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_swapped'),
-        db.raw('COUNT(CASE WHEN status = "completed" THEN 1 END) as completed_count'),
-        db.raw('COUNT(CASE WHEN status = "pending" THEN 1 END) as pending_count'),
-        db.raw('COUNT(CASE WHEN status = "failed" THEN 1 END) as failed_count')
+        db.raw("SUM(CASE WHEN type = 'send' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_sent"),
+        db.raw("SUM(CASE WHEN type = 'receive' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_received"),
+        db.raw("SUM(CASE WHEN type = 'swap' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as total_swapped"),
+        db.raw("COUNT(CASE WHEN status = 'completed' THEN 1 END) as completed_count"),
+        db.raw("COUNT(CASE WHEN status = 'pending' THEN 1 END) as pending_count"),
+        db.raw("COUNT(CASE WHEN status = 'failed' THEN 1 END) as failed_count")
       )
       .first();
 
@@ -272,8 +272,8 @@ router.get('/user/:userId/stats', authenticateToken, async (req, res) => {
       .select(
         db.raw('DATE(created_at) as date'),
         db.raw('COUNT(*) as count'),
-        db.raw('SUM(CASE WHEN type = "send" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as sent_amount'),
-        db.raw('SUM(CASE WHEN type = "receive" THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as received_amount')
+        db.raw("SUM(CASE WHEN type = 'send' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as sent_amount"),
+        db.raw("SUM(CASE WHEN type = 'receive' THEN CAST(amount AS DECIMAL(20,8)) ELSE 0 END) as received_amount")
       )
       .groupBy(db.raw('DATE(created_at)'))
       .orderBy('date', 'asc');
