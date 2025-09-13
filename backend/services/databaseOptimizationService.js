@@ -47,22 +47,22 @@ class DatabaseOptimizationService {
             'users.balance',
             'users.created_at',
             'users.updated_at',
-            knex.raw('json_agg(
+            knex.raw(`json_agg(
               CASE 
                 WHEN wallets.id IS NOT NULL 
                 THEN json_build_object(
-                  \'id\', wallets.id,
-                  \'cryptoType\', wallets.crypto_type,
-                  \'address\', wallets.address,
-                  \'network\', wallets.network,
-                  \'balance\', wallets.balance,
-                  \'status\', wallets.status,
-                  \'createdAt\', wallets.created_at,
-                  \'updatedAt\', wallets.updated_at
+                  'id', wallets.id,
+                  'cryptoType', wallets.crypto_type,
+                  'address', wallets.address,
+                  'network', wallets.network,
+                  'balance', wallets.balance,
+                  'status', wallets.status,
+                  'createdAt', wallets.created_at,
+                  'updatedAt', wallets.updated_at
                 )
                 ELSE NULL
               END
-            ) FILTER (WHERE wallets.id IS NOT NULL) as wallets')
+            ) FILTER (WHERE wallets.id IS NOT NULL) as wallets`)
           )
           .leftJoin('wallets', 'users.id', 'wallets.user_id')
           .where('users.id', userId)
