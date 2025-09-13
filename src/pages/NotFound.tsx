@@ -36,7 +36,7 @@ const NotFound = () => {
               </div>
             </div>
             
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-heading leading-tight">
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-inter leading-tight">
               Page <span className="text-brand-green">Not Found</span>
             </h1>
             
@@ -51,11 +51,11 @@ const NotFound = () => {
         <div className="max-w-md mx-auto">
           <Card className="rounded-3xl shadow-2xl border border-gray-100 backdrop-blur-sm">
             <CardContent className="text-center p-8">
-              <div className="text-8xl sm:text-9xl font-bold mb-6 text-brand-blue font-heading">
+              <div className="text-8xl sm:text-9xl font-bold mb-6 text-brand-blue font-inter">
                 404
               </div>
               
-              <h2 className="text-2xl font-bold text-brand-charcoal-dark mb-4 font-heading">
+              <h2 className="text-2xl font-bold text-brand-charcoal-dark mb-4 font-inter">
                 Oops! Something went wrong
               </h2>
               

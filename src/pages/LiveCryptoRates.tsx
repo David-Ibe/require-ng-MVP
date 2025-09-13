@@ -50,7 +50,9 @@ const LiveCryptoRates: React.FC = () => {
     { symbol: 'LTC', name: 'Litecoin', icon: 'Ł' },
     { symbol: 'BCH', name: 'Bitcoin Cash', icon: 'BCH' },
     { symbol: 'AVAX', name: 'Avalanche', icon: 'AVAX' },
-
+    { symbol: 'XLM', name: 'Stellar', icon: '★' },
+    { symbol: 'XRP', name: 'Ripple', icon: '✕' },
+    { symbol: 'EOS', name: 'EOS', icon: 'ε' },
     { symbol: 'DOGE', name: 'Dogecoin', icon: 'Ð' },
     { symbol: 'SHIB', name: 'Shiba Inu', icon: 'SHIB' },
     { symbol: 'USDT', name: 'Tether', icon: '₮' },
@@ -118,7 +120,7 @@ const LiveCryptoRates: React.FC = () => {
               </div>
             </div>
             
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-heading leading-tight">
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-inter leading-tight">
               Live <span className="text-brand-green">Crypto Rates</span>
             </h1>
             
@@ -134,7 +136,7 @@ const LiveCryptoRates: React.FC = () => {
         <div className="mb-8">
           <div className="flex flex-col md:flex-row md:items-center md:justify-between mb-4">
             <div>
-              <h1 className="text-3xl md:text-4xl font-heading font-bold text-brand-blue mb-2">
+              <h1 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-2">
                 Live Cryptocurrency Rates
               </h1>
               <p className="text-muted-foreground text-lg">

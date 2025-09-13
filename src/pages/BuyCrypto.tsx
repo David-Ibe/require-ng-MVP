@@ -7,7 +7,7 @@ import { ArrowLeft, Search, TrendingUp, TrendingDown, Coins } from 'lucide-react
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { useScrollToTop } from '@/hooks';
-import { useNavigate } from '@/contexts/AuthContext';
+import { useNavigate } from 'react-router-dom';
 
 const BuyCrypto = () => {
   useScrollToTop();

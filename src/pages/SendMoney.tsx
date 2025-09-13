@@ -642,7 +642,7 @@ const SendMoney = () => {
                             <RefreshCw className={`h-4 w-4 mr-1 ${loading ? 'animate-spin' : ''}`} />
                             Refresh
                           </Button>
-                        </div>
+                          </div>
                         <div className="grid md:grid-cols-2 gap-4">
                           <div className="flex justify-between items-center">
                             <span className="text-gray-600">Transfer fee:</span>
@@ -960,7 +960,7 @@ const SendMoney = () => {
                           placeholder="051001" 
                           className="h-12 border-2 border-gray-200 focus:border-brand-blue" 
                         />
-                      </div>
+                </div>
                     )}
 
                     {["CNY", "JPY", "KRW", "THB", "MYR", "PHP", "SGD", "HKD"].includes(receiveCurrency) && (
@@ -989,9 +989,9 @@ const SendMoney = () => {
                       >
                         Continue to Payment <ArrowRight className="ml-2 h-5 w-5" />
                       </Button>
-                    </div>
-                  </div>
-                )}
+                              </div>
+                            </div>
+                          )}
 
                 {/* Step 3: Payment Method */}
                 {step === 3 && (
@@ -999,7 +999,7 @@ const SendMoney = () => {
                     <div className="text-center mb-6">
                       <h3 className="text-xl font-semibold text-brand-blue mb-2">Choose Payment Method</h3>
                       <p className="text-gray-600">How would you like to fund this transfer?</p>
-                    </div>
+                                </div>
 
                     <div className="grid md:grid-cols-3 gap-4">
                       {/* Bank Account */}
@@ -1083,8 +1083,8 @@ const SendMoney = () => {
                                           <SelectItem value="citibank">Citibank</SelectItem>
                                           <SelectItem value="pnc">PNC Bank</SelectItem>
                                           <SelectItem value="usbank">U.S. Bank</SelectItem>
-                                        </>
-                                      )}
+                    </>
+                  )}
                                       {sendCurrency === "EUR" && (
                                         <>
                                           <SelectItem value="deutsche">Deutsche Bank</SelectItem>
@@ -1127,7 +1127,7 @@ const SendMoney = () => {
                                       )}
                                     </SelectContent>
                                   </Select>
-                                </div>
+                          </div>
                                 <div className="space-y-2">
                                   <Label htmlFor="sender-account">Account Number</Label>
                                   <Input 
@@ -1136,7 +1136,7 @@ const SendMoney = () => {
                                     value={senderAccount}
                                     onChange={(e) => setSenderAccount(e.target.value)}
                                   />
-                                </div>
+                            </div>
                               </div>
                             </div>
                           )}
@@ -1153,11 +1153,11 @@ const SendMoney = () => {
                                     value={cardNumber}
                                     onChange={(e) => setCardNumber(e.target.value)}
                                   />
-                                </div>
+                            </div>
                                 <div className="space-y-2">
                                   <Label htmlFor="card-expiry">Expiry Date</Label>
                                   <Input id="card-expiry" placeholder="MM/YY" />
-                                </div>
+                            </div>
                               </div>
                               <div className="grid md:grid-cols-2 gap-4">
                                 <div className="space-y-2">
@@ -1184,9 +1184,9 @@ const SendMoney = () => {
                                 <Input id="wallet-pin" placeholder="Enter your wallet PIN" type="password" />
                               </div>
                             </div>
-                          )}
-                        </CardContent>
-                      </Card>
+                )}
+                      </CardContent>
+                    </Card>
                     )}
                     
                     <div className="flex space-x-4">
@@ -1204,8 +1204,8 @@ const SendMoney = () => {
                       >
                         Continue to Review <ArrowRight className="ml-2 h-5 w-5" />
                       </Button>
-                    </div>
-                  </div>
+                        </div>
+                      </div>
                 )}
 
                 {/* Step 4: Confirmation */}
@@ -1217,7 +1217,7 @@ const SendMoney = () => {
                           <div className="text-center">
                             <h3 className="text-2xl font-bold text-brand-blue mb-2">Transfer Summary</h3>
                             <p className="text-gray-600">Please review your transfer details</p>
-                          </div>
+                        </div>
                           
                           <div className="space-y-4">
                             <div className="flex justify-between items-center py-2 border-b border-gray-200">
@@ -1246,8 +1246,8 @@ const SendMoney = () => {
                             </div>
                           </div>
                         </div>
-                      </CardContent>
-                    </Card>
+              </CardContent>
+            </Card>
 
                     {/* Security Features */}
                     <div className="grid md:grid-cols-3 gap-4">
@@ -1270,10 +1270,10 @@ const SendMoney = () => {
                         <div>
                           <p className="font-medium text-purple-800">Low Fees</p>
                           <p className="text-sm text-purple-600">Starting at 1.5%</p>
-                        </div>
-                      </div>
                     </div>
-                    
+                  </div>
+            </div>
+
                     <div className="flex space-x-4">
                       <Button 
                         variant="outline" 

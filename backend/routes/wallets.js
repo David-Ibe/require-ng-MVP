@@ -5,6 +5,8 @@ const WalletService = require('../services/walletService');
 const FiatService = require('../services/fiatService');
 const TransactionService = require('../services/transactionService');
 const ExchangeRateService = require('../services/exchange-rates');
+const InputSanitizationService = require('../services/inputSanitizationService');
+const ErrorHandlingService = require('../services/errorHandlingService');
 const logger = require('../utils/logger');
 const { db: knex } = require('../config/database');
 
@@ -12,6 +14,8 @@ const walletService = new WalletService();
 const fiatService = new FiatService();
 const transactionService = new TransactionService();
 const exchangeRateService = ExchangeRateService;
+const inputSanitizer = new InputSanitizationService();
+const errorHandler = new ErrorHandlingService();
 const Standards = require('../services/standards');
 
 // Test endpoint for debugging (remove in production)
@@ -137,17 +141,15 @@ router.get('/transaction/:transactionId', authenticateToken, async (req, res) =>
 });
 
 // Create a new wallet for a specific cryptocurrency
-router.post('/create', authenticateToken, requireVerification, async (req, res) => {
+router.post('/create', authenticateToken, requireVerification, errorHandler.asyncHandler(async (req, res) => {
   try {
-    const { cryptoType } = req.body;
+    // Sanitize and validate input
+    const sanitizedBody = inputSanitizer.sanitizeWalletCreationRequest(req.body);
+    const { cryptoType } = sanitizedBody;
     const userId = req.user.id;
     
-    if (!cryptoType) {
-      return res.status(400).json({
-        success: false,
-        message: 'Cryptocurrency type is required'
-      });
-    }
+    // Validate required fields
+    errorHandler.validateRequiredFields(sanitizedBody, ['cryptoType']);
     
     logger.info(`Creating ${cryptoType} wallet for user: ${userId}`);
     
@@ -157,23 +159,24 @@ router.post('/create', authenticateToken, requireVerification, async (req, res) 
       .first();
     
     if (existingWallet) {
-      return res.status(400).json({
-        success: false,
-        message: `Wallet for ${cryptoType} already exists`
-      });
+      throw errorHandler.createConflictError(`Wallet for ${cryptoType} already exists`);
     }
     
-    // Generate new wallet
+    // Generate new wallet using secure key management
     const walletData = await walletService.generateWallet(cryptoType, userId);
     
-    // Save to database
+    // Save to database (NO PRIVATE KEY STORAGE)
     const [wallet] = await knex('wallets').insert({
       user_id: userId,
       crypto_type: cryptoType,
       address: walletData.address,
-      encrypted_private_key: JSON.stringify(walletData.encryptedPrivateKey),
+      encrypted_seed_phrase: JSON.stringify(walletData.encryptedSeedPhrase), // Only seed phrase
       network: walletData.network,
       balance: '0',
+      wallet_type: 'crypto',
+      currency: cryptoType,
+      status: 'active',
+      is_permanent: true,
       created_at: new Date(),
       updated_at: new Date()
     }).returning('*');
@@ -191,13 +194,9 @@ router.post('/create', authenticateToken, requireVerification, async (req, res) 
     });
     
   } catch (error) {
-    logger.error('Error creating wallet:', error);
-    res.status(500).json({
-      success: false,
-      message: error.message || 'Failed to create wallet'
-    });
+    errorHandler.handleError(error, req, res);
   }
-});
+}));
 
 // Get wallet balance with USD and NGN conversion
 router.get('/balance/:cryptoType', authenticateToken, async (req, res) => {
@@ -225,29 +224,24 @@ router.get('/balance/:cryptoType', authenticateToken, async (req, res) => {
 });
 
 // Send cryptocurrency with robust delivery guarantee
-router.post('/send', authenticateToken, requireVerification, async (req, res) => {
+router.post('/send', authenticateToken, requireVerification, errorHandler.asyncHandler(async (req, res) => {
   try {
-    const { amount, currency, recipientAddress } = req.body;
+    // Sanitize and validate input
+    const sanitizedBody = inputSanitizer.sanitizeTransactionRequest(req.body);
+    const { amount, currency, recipientAddress } = sanitizedBody;
     const userId = req.user.id;
     
-    logger.info(`🚀 Send request: ${amount} ${currency} to ${recipientAddress} by user ${userId}`);
+    // Validate required fields
+    errorHandler.validateRequiredFields(sanitizedBody, ['amount', 'currency', 'recipientAddress']);
     
-    if (!amount || !currency || !recipientAddress) {
-      return res.status(400).json({
-        success: false,
-        message: 'Amount, currency, and recipient address are required'
-      });
-    }
+    logger.info(`🚀 Send request: ${amount} ${currency} to ${recipientAddress} by user ${userId}`);
     
     // CRITICAL: Ensure wallet address is permanent before sending
     await walletService.preventAddressChanges(userId, currency);
     
     // Validate address
     if (!walletService.validateAddress(recipientAddress, currency)) {
-      return res.status(400).json({
-        success: false,
-        message: 'Invalid recipient address'
-      });
+      throw errorHandler.createValidationError('Invalid recipient address', 'recipientAddress');
     }
     
     // Get user's wallet
@@ -256,14 +250,15 @@ router.post('/send', authenticateToken, requireVerification, async (req, res) =>
       .first();
     
     if (!wallet) {
-      return res.status(404).json({
-        success: false,
-        message: `Wallet for ${currency} not found`
-      });
+      throw errorHandler.createNotFoundError(`Wallet for ${currency} not found`);
     }
     
-    // Decrypt private key
-    const privateKey = walletService.decryptPrivateKey(wallet.encrypted_private_key);
+    // Get temporary private key for signing (secure approach)
+    const privateKey = await walletService.keyManagement.getTemporaryPrivateKey(
+      currency, 
+      userId, 
+      JSON.parse(wallet.encrypted_seed_phrase)
+    );
     
     // Execute robust transaction with delivery guarantee
     const transactionResult = await transactionService.sendCrypto(
@@ -299,14 +294,9 @@ router.post('/send', authenticateToken, requireVerification, async (req, res) =>
     });
     
   } catch (error) {
-    logger.error('❌ Error sending cryptocurrency:', error);
-    res.status(500).json({
-      success: false,
-      message: error.message || 'Failed to send cryptocurrency',
-      error: process.env.NODE_ENV === 'development' ? error.stack : undefined
-    });
+    errorHandler.handleError(error, req, res);
   }
-});
+}));
 
 // Swap cryptocurrency (legacy endpoint - redirects to new swap service)
 router.post('/swap', authenticateToken, requireVerification, async (req, res) => {

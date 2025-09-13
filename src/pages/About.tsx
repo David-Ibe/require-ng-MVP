@@ -60,7 +60,7 @@ const About: React.FC = () => {
         <section className="bg-gradient-to-r from-brand-blue to-brand-blue-dark text-white py-20">
           <div className="container mx-auto px-4 text-center">
             <div className="max-w-4xl mx-auto">
-              <h1 className="text-4xl md:text-6xl font-heading font-bold mb-6">
+              <h1 className="text-4xl md:text-6xl font-inter font-bold mb-6">
                 About Require.ng
               </h1>
               <p className="text-xl md:text-2xl text-white/90 mb-8 font-light">
@@ -87,7 +87,7 @@ const About: React.FC = () => {
                     <div className="w-12 h-12 bg-brand-orange/10 rounded-lg flex items-center justify-center">
                       <Target className="h-6 w-6 text-brand-orange" />
                     </div>
-                    <CardTitle className="text-2xl font-heading text-brand-blue">Our Mission</CardTitle>
+                    <CardTitle className="text-2xl font-inter text-brand-blue">Our Mission</CardTitle>
                   </div>
                 </CardHeader>
                 <CardContent>
@@ -105,7 +105,7 @@ const About: React.FC = () => {
                     <div className="w-12 h-12 bg-brand-green/10 rounded-lg flex items-center justify-center">
                       <TrendingUp className="h-6 w-6 text-brand-green" />
                     </div>
-                    <CardTitle className="text-2xl font-heading text-brand-blue">Our Vision</CardTitle>
+                    <CardTitle className="text-2xl font-inter text-brand-blue">Our Vision</CardTitle>
                   </div>
                 </CardHeader>
                 <CardContent>
@@ -124,7 +124,7 @@ const About: React.FC = () => {
         <section className="py-16 bg-white">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-heading font-bold text-brand-blue mb-4">
+              <h2 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-4">
                 Our Core Values
               </h2>
               <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
@@ -139,7 +139,7 @@ const About: React.FC = () => {
                     <div className="w-16 h-16 bg-gradient-to-br from-brand-blue to-brand-green rounded-full flex items-center justify-center mx-auto mb-4 text-white">
                       {value.icon}
                     </div>
-                    <h3 className="text-xl font-heading font-semibold text-brand-blue mb-3">
+                    <h3 className="text-xl font-inter font-semibold text-brand-blue mb-3">
                       {value.title}
                     </h3>
                     <p className="text-muted-foreground">
@@ -157,7 +157,7 @@ const About: React.FC = () => {
           <div className="container mx-auto px-4">
             <div className="max-w-4xl mx-auto">
               <div className="text-center mb-12">
-                <h2 className="text-3xl md:text-4xl font-heading font-bold text-brand-blue mb-4">
+                <h2 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-4">
                   Our Story
                 </h2>
                 <p className="text-muted-foreground text-lg">
@@ -203,7 +203,7 @@ const About: React.FC = () => {
         <section className="py-16 bg-gradient-to-r from-brand-blue to-brand-blue-dark text-white">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
-              <h2 className="text-3xl md:text-4xl font-heading font-bold mb-4">
+              <h2 className="text-3xl md:text-4xl font-inter font-bold mb-4">
                 Our Commitment
               </h2>
               <p className="text-white/90 text-lg">
@@ -230,7 +230,7 @@ const About: React.FC = () => {
         <section className="py-16">
           <div className="container mx-auto px-4 text-center">
             <div className="max-w-2xl mx-auto">
-              <h2 className="text-3xl font-heading font-bold text-brand-blue mb-4">
+              <h2 className="text-3xl font-inter font-bold text-brand-blue mb-4">
                 Ready to Get Started?
               </h2>
               <p className="text-muted-foreground text-lg mb-8">

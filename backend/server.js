@@ -10,6 +10,9 @@ const compression = require('compression');
 // Import services
 const blockchainService = require('./services/blockchainService');
 const depositMonitorService = require('./services/depositMonitorService');
+const ConfigurationValidationService = require('./services/configurationValidationService');
+const ErrorHandlingService = require('./services/errorHandlingService');
+const PerformanceMiddleware = require('./middleware/performance');
 const logger = require('./utils/logger');
 
 // Import routes
@@ -23,9 +26,14 @@ const exchangeRoutes = require('./routes/exchange-rates');
 const transactionsRoutes = require('./routes/transactions');
 const financialLedgerRoutes = require('./routes/financial-ledger');
 const depositRoutes = require('./routes/deposits');
+const monitoringRoutes = require('./routes/monitoring');
+const configurationRoutes = require('./routes/configuration');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
+
+// Initialize performance middleware
+const performanceMiddleware = new PerformanceMiddleware();
 
 // Enhanced security middleware
 app.use(helmet({
@@ -54,8 +62,16 @@ const limiter = rateLimit({
 
 app.use('/api/', limiter);
 
+// Performance middleware
+app.use(performanceMiddleware.performanceMonitoring());
+app.use(performanceMiddleware.responseTime());
+app.use(performanceMiddleware.memoryUsage());
+app.use(performanceMiddleware.databaseMonitoring());
+app.use(performanceMiddleware.connectionPooling());
+app.use(performanceMiddleware.memoryOptimization());
+
 // Compression
-app.use(compression());
+app.use(performanceMiddleware.compression());
 
 // CORS configuration
 app.use(cors({
@@ -65,7 +81,8 @@ app.use(cors({
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With']
 }));
 
-// Body parsing middleware
+// Body parsing middleware with size limits
+app.use(performanceMiddleware.requestSizeLimit('10mb'));
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
@@ -135,17 +152,19 @@ app.get('/api/deposits/status', async (req, res) => {
   }
 });
 
-// API routes
-app.use('/api/auth', authRoutes);
-app.use('/api/wallets', walletRoutes);
-app.use('/api/crypto', cryptoRoutes);
-app.use('/api/payments', paymentsRoutes);
-app.use('/api/fiat-wallets', fiatWalletRoutes);
-app.use('/api/swap', swapRoutes);
-app.use('/api/exchange-rates', exchangeRoutes);
-app.use('/api/transactions', transactionsRoutes);
-app.use('/api/financial-ledger', financialLedgerRoutes);
-app.use('/api/deposits', depositRoutes);
+// API routes with performance optimization
+app.use('/api/auth', performanceMiddleware.userRateLimit(900000, 50), authRoutes);
+app.use('/api/wallets', performanceMiddleware.userRateLimit(900000, 200), walletRoutes);
+app.use('/api/crypto', performanceMiddleware.userRateLimit(900000, 100), cryptoRoutes);
+app.use('/api/payments', performanceMiddleware.userRateLimit(900000, 50), paymentsRoutes);
+app.use('/api/fiat-wallets', performanceMiddleware.userRateLimit(900000, 100), fiatWalletRoutes);
+app.use('/api/swap', performanceMiddleware.userRateLimit(900000, 20), swapRoutes);
+app.use('/api/exchange-rates', performanceMiddleware.cacheMiddleware(60), exchangeRoutes);
+app.use('/api/transactions', performanceMiddleware.userRateLimit(900000, 300), transactionsRoutes);
+app.use('/api/financial-ledger', performanceMiddleware.userRateLimit(900000, 100), financialLedgerRoutes);
+app.use('/api/deposits', performanceMiddleware.userRateLimit(900000, 100), depositRoutes);
+app.use('/api/monitoring', performanceMiddleware.apiRateLimit(900000, 50), monitoringRoutes);
+app.use('/api/configuration', performanceMiddleware.apiRateLimit(900000, 20), configurationRoutes);
 
 // 404 handler
 app.use('*', (req, res) => {
@@ -158,16 +177,46 @@ app.use('*', (req, res) => {
 
 // Global error handler
 app.use((error, req, res, next) => {
-  logger.error('Unhandled error:', error);
-  
-  res.status(error.status || 500).json({
-    success: false,
-    error: process.env.NODE_ENV === 'production' 
-      ? 'Internal server error' 
-      : error.message,
-    ...(process.env.NODE_ENV === 'development' && { stack: error.stack })
-  });
+  const errorHandler = new ErrorHandlingService();
+  errorHandler.handleError(error, req, res);
 });
+
+/**
+ * Validate configuration before starting services
+ */
+async function validateConfiguration() {
+  try {
+    logger.info('🔍 Validating configuration...');
+    
+    const configValidator = new ConfigurationValidationService();
+    const validationResult = configValidator.validateConfiguration();
+    
+    if (!validationResult.isValid) {
+      logger.error('❌ Configuration validation failed:');
+      validationResult.errors.forEach(error => {
+        logger.error(`  - ${error.field}: ${error.message}`);
+      });
+      
+      if (process.env.NODE_ENV === 'production') {
+        logger.error('💥 Exiting due to configuration errors in production');
+        process.exit(1);
+      } else {
+        logger.warn('⚠️  Continuing with invalid configuration in development mode');
+      }
+    } else {
+      logger.info('✅ Configuration validation successful');
+    }
+    
+    return validationResult;
+    
+  } catch (error) {
+    logger.error('❌ Configuration validation error:', error);
+    if (process.env.NODE_ENV === 'production') {
+      process.exit(1);
+    }
+    return { isValid: false, errors: [{ field: 'validation', message: error.message }] };
+  }
+}
 
 /**
  * Initialize blockchain infrastructure and start services
@@ -181,6 +230,9 @@ async function initializeServices() {
     
     // Start deposit monitoring service
     await depositMonitorService.start();
+    
+    // Warm up cache
+    await performanceMiddleware.getCachingService().warmUpCache();
     
     logger.info('✅ All services initialized successfully');
     
@@ -199,6 +251,9 @@ async function gracefulShutdown(signal) {
   try {
     // Stop deposit monitoring
     await depositMonitorService.stop();
+    
+    // Close cache connections
+    await performanceMiddleware.getCachingService().close();
     
     logger.info('✅ Graceful shutdown completed');
     process.exit(0);
@@ -229,6 +284,9 @@ process.on('unhandledRejection', (reason, promise) => {
  */
 async function startServer() {
   try {
+    // Validate configuration first
+    await validateConfiguration();
+    
     // Initialize services
     await initializeServices();
     
@@ -239,6 +297,8 @@ async function startServer() {
       logger.info(`🔗 Health check: http://localhost:${PORT}/health`);
       logger.info(`📊 Blockchain status: http://localhost:${PORT}/api/blockchain/status`);
       logger.info(`💰 Deposit status: http://localhost:${PORT}/api/deposits/status`);
+      logger.info(`🔧 Configuration: http://localhost:${PORT}/api/configuration/health`);
+      logger.info(`📈 Monitoring: http://localhost:${PORT}/api/monitoring/health`);
     });
     
     // Handle server errors

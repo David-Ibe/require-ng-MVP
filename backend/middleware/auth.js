@@ -44,7 +44,7 @@ const authenticateToken = async (req, res, next) => {
 
     if (!user) {
       const decoded = jwt.verify(token, process.env.JWT_SECRET || 'kymoby85$');
-      user = await db('users').where({ id: decoded.userId }).first();
+      user = await db('users').where({ id: decoded.id }).first();
     }
 
     if (!user) {

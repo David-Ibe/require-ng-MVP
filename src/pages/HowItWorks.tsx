@@ -119,7 +119,7 @@ const HowItWorks = () => {
               </div>
             </div>
             
-            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-heading leading-tight">
+            <h1 className="text-5xl md:text-6xl lg:text-7xl font-bold text-white mb-8 font-inter leading-tight">
               How Our Unique <span className="text-brand-green">Model</span> Works
             </h1>
             

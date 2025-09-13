@@ -2,11 +2,19 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { body, validationResult } = require('express-validator');
-const knex = require('knex');
-const knexfile = require('../knexfile');
+const { db: knex } = require('../config/database');
+const InputSanitizationService = require('../services/inputSanitizationService');
+const ErrorHandlingService = require('../services/errorHandlingService');
+const SecureLoggingService = require('../services/secureLoggingService');
+const WalletService = require('../services/walletService');
 
 const router = express.Router();
-const db = knex(knexfile.development);
+
+// Initialize services
+const inputSanitizer = new InputSanitizationService();
+const errorHandler = new ErrorHandlingService();
+const secureLogger = new SecureLoggingService();
+const walletService = new WalletService();
 
 // Validation middleware
 const validateRegistration = [
@@ -43,7 +51,7 @@ router.post('/register', async (req, res) => {
     }
 
     // Check if user already exists
-    const existingUser = await db('users').where('email', email).first();
+    const existingUser = await knex('users').where('email', email).first();
     if (existingUser) {
       return res.status(400).json({ 
         success: false, 
@@ -56,7 +64,7 @@ router.post('/register', async (req, res) => {
     const passwordHash = await bcrypt.hash(password, saltRounds);
 
     // Create user
-    const [userId] = await db('users').insert({
+    const [userId] = await knex('users').insert({
       email,
       password_hash: passwordHash,
       first_name: firstName,
@@ -70,13 +78,13 @@ router.post('/register', async (req, res) => {
 
     // Generate JWT token
     const token = jwt.sign(
-      { userId: userId.id, email },
+      { id: userId.id, email },
       process.env.JWT_SECRET || 'kymoby85$',
       { expiresIn: '24h' }
     );
 
     // Return user data (without password)
-    const user = await db('users')
+    const user = await knex('users')
       .select('id', 'email', 'first_name', 'last_name', 'phone_number', 'kyc_status', 'status', 'email_verified', 'phone_verified', 'created_at')
       .where('id', userId.id)
       .first();
@@ -119,7 +127,7 @@ router.post('/login', async (req, res) => {
     }
 
     // Find user by email
-    const user = await db('users').where('email', email).first();
+    const user = await knex('users').where('email', email).first();
     if (!user) {
       return res.status(401).json({ 
         success: false, 
@@ -145,13 +153,13 @@ router.post('/login', async (req, res) => {
     }
 
     // Update last login
-    await db('users')
+    await knex('users')
       .where('id', user.id)
       .update({ last_login_at: new Date() });
 
     // Generate JWT token
     const token = jwt.sign(
-      { userId: user.id, email: user.email },
+      { id: user.id, email: user.email },
       process.env.JWT_SECRET || 'kymoby85$',
       { expiresIn: '24h' }
     );
@@ -193,9 +201,9 @@ router.get('/profile', async (req, res) => {
     }
 
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'kymoby85$');
-    const user = await db('users')
+    const user = await knex('users')
       .select('id', 'email', 'first_name', 'last_name', 'phone_number', 'kyc_status', 'status', 'email_verified', 'phone_verified', 'created_at')
-      .where('id', decoded.userId)
+      .where('id', decoded.id)
       .first();
 
     if (!user) {

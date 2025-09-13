@@ -43,6 +43,8 @@ import CrossBorderSend from "./pages/CrossBorderSend";
 import CrossBorderDeposit from "./pages/CrossBorderDeposit";
 import Wallets from "./pages/Wallets";
 import BuyCrypto from "./pages/BuyCrypto";
+import DepositCrypto from "./pages/DepositCrypto";
+import SellCrypto from "./pages/SellCrypto";
 import PaymentCallback from "./pages/PaymentCallback";
 import NotFound from "./pages/NotFound";
 
@@ -138,6 +140,16 @@ const App = () => (
                 <Route path="/buy-crypto" element={
                   <ProtectedRoute>
                     <BuyCrypto />
+                  </ProtectedRoute>
+                } />
+                <Route path="/deposit-crypto" element={
+                  <ProtectedRoute>
+                    <DepositCrypto />
+                  </ProtectedRoute>
+                } />
+                <Route path="/sell-crypto" element={
+                  <ProtectedRoute>
+                    <SellCrypto />
                   </ProtectedRoute>
                 } />
                 <Route path="/payment/callback" element={<PaymentCallback />} />

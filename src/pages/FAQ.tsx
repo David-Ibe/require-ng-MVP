@@ -130,7 +130,7 @@ const FAQ = () => {
               </div>
             </div>
             
-            <h1 className="text-4xl md:text-5xl font-bold text-white mb-6 font-heading leading-tight">
+            <h1 className="text-4xl md:text-5xl font-bold text-white mb-6 font-inter leading-tight">
               Help & <span className="text-brand-green-light">Support</span>
             </h1>
             
@@ -177,7 +177,7 @@ const FAQ = () => {
                         {faq.category === "account" && <User className="h-5 w-5 text-brand-orange" />}
                         {faq.category === "general" && <HelpCircle className="h-5 w-5 text-brand-blue" />}
                       </div>
-                      <CardTitle className="text-lg font-bold text-brand-charcoal-dark font-heading">
+                      <CardTitle className="text-lg font-bold text-brand-charcoal-dark font-inter">
                         {faq.question}
                       </CardTitle>
                     </div>
@@ -207,7 +207,7 @@ const FAQ = () => {
                 <div className="w-16 h-16 bg-brand-blue/10 rounded-2xl flex items-center justify-center mx-auto mb-6">
                   <HelpCircle className="h-8 w-8 text-brand-blue" />
                 </div>
-                <h3 className="text-xl font-bold text-brand-charcoal-dark mb-3 font-heading">No questions found</h3>
+                <h3 className="text-xl font-bold text-brand-charcoal-dark mb-3 font-inter">No questions found</h3>
                 <p className="text-brand-charcoal-light text-base">
                   Try adjusting your search terms
                 </p>
@@ -224,7 +224,7 @@ const FAQ = () => {
                 <div className="w-12 h-12 bg-brand-blue rounded-xl flex items-center justify-center">
                   <HelpCircle className="h-6 w-6 text-white" />
                 </div>
-                <CardTitle className="text-2xl font-bold text-brand-charcoal-dark font-heading">
+                <CardTitle className="text-2xl font-bold text-brand-charcoal-dark font-inter">
                   Still Need Help?
                 </CardTitle>
               </div>

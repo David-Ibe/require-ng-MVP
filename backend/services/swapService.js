@@ -30,22 +30,47 @@ class SwapService {
     this.swapConfig = {
       // Supported swap pairs
       pairs: [
+        // BTC pairs
         { from: 'BTC', to: 'ETH', rate: 0.033, fee: 0.0025 },
         { from: 'BTC', to: 'USDC-ETH', rate: 85000, fee: 0.0025 },
         { from: 'BTC', to: 'USDC-BSC', rate: 85000, fee: 0.0025 },
         { from: 'BTC', to: 'USDC-TRON', rate: 85000, fee: 0.0025 },
+        { from: 'BTC', to: 'USDT-ETH', rate: 85000, fee: 0.0025 },
+        { from: 'BTC', to: 'USDT-BSC', rate: 85000, fee: 0.0025 },
+        { from: 'BTC', to: 'USDT-TRON', rate: 85000, fee: 0.0025 },
+        { from: 'BTC', to: 'NGN', rate: 136000000, fee: 0.0025 },
+        
+        // ETH pairs
         { from: 'ETH', to: 'BTC', rate: 30.3, fee: 0.0025 },
         { from: 'ETH', to: 'USDC-ETH', rate: 2800, fee: 0.0025 },
         { from: 'ETH', to: 'USDC-BSC', rate: 2800, fee: 0.0025 },
         { from: 'ETH', to: 'USDC-TRON', rate: 2800, fee: 0.0025 },
+        { from: 'ETH', to: 'USDT-ETH', rate: 2800, fee: 0.0025 },
+        { from: 'ETH', to: 'USDT-BSC', rate: 2800, fee: 0.0025 },
+        { from: 'ETH', to: 'USDT-TRON', rate: 2800, fee: 0.0025 },
+        { from: 'ETH', to: 'NGN', rate: 4480000, fee: 0.0025 },
+        
+        // TRX pairs
         { from: 'TRX', to: 'ETH', rate: 0.000029, fee: 0.0025 },
         { from: 'TRX', to: 'USDC-ETH', rate: 0.08, fee: 0.0025 },
         { from: 'TRX', to: 'USDC-BSC', rate: 0.08, fee: 0.0025 },
         { from: 'TRX', to: 'USDC-TRON', rate: 0.08, fee: 0.0025 },
+        { from: 'TRX', to: 'USDT-ETH', rate: 0.08, fee: 0.0025 },
+        { from: 'TRX', to: 'USDT-BSC', rate: 0.08, fee: 0.0025 },
+        { from: 'TRX', to: 'USDT-TRON', rate: 0.08, fee: 0.0025 },
+        { from: 'TRX', to: 'NGN', rate: 128, fee: 0.0025 },
+        
+        // BNB pairs
         { from: 'BNB', to: 'ETH', rate: 0.93, fee: 0.0025 },
         { from: 'BNB', to: 'USDC-ETH', rate: 300, fee: 0.0025 },
         { from: 'BNB', to: 'USDC-BSC', rate: 300, fee: 0.0025 },
         { from: 'BNB', to: 'USDC-TRON', rate: 300, fee: 0.0025 },
+        { from: 'BNB', to: 'USDT-ETH', rate: 300, fee: 0.0025 },
+        { from: 'BNB', to: 'USDT-BSC', rate: 300, fee: 0.0025 },
+        { from: 'BNB', to: 'USDT-TRON', rate: 300, fee: 0.0025 },
+        { from: 'BNB', to: 'NGN', rate: 480000, fee: 0.0025 },
+        
+        // USDC pairs (reverse)
         { from: 'USDC-ETH', to: 'BTC', rate: 0.000012, fee: 0.0025 },
         { from: 'USDC-ETH', to: 'ETH', rate: 0.000357, fee: 0.0025 },
         { from: 'USDC-ETH', to: 'TRX', rate: 12.5, fee: 0.0025 },
@@ -57,7 +82,27 @@ class SwapService {
         { from: 'USDC-TRON', to: 'BTC', rate: 0.000012, fee: 0.0025 },
         { from: 'USDC-TRON', to: 'ETH', rate: 0.000357, fee: 0.0025 },
         { from: 'USDC-TRON', to: 'TRX', rate: 12.5, fee: 0.0025 },
-        { from: 'USDC-TRON', to: 'BNB', rate: 0.00333, fee: 0.0025 }
+        { from: 'USDC-TRON', to: 'BNB', rate: 0.00333, fee: 0.0025 },
+        
+        // USDT pairs (reverse)
+        { from: 'USDT-ETH', to: 'BTC', rate: 0.000012, fee: 0.0025 },
+        { from: 'USDT-ETH', to: 'ETH', rate: 0.000357, fee: 0.0025 },
+        { from: 'USDT-ETH', to: 'TRX', rate: 12.5, fee: 0.0025 },
+        { from: 'USDT-ETH', to: 'BNB', rate: 0.00333, fee: 0.0025 },
+        { from: 'USDT-BSC', to: 'BTC', rate: 0.000012, fee: 0.0025 },
+        { from: 'USDT-BSC', to: 'ETH', rate: 0.000357, fee: 0.0025 },
+        { from: 'USDT-BSC', to: 'TRX', rate: 12.5, fee: 0.0025 },
+        { from: 'USDT-BSC', to: 'BNB', rate: 0.00333, fee: 0.0025 },
+        { from: 'USDT-TRON', to: 'BTC', rate: 0.000012, fee: 0.0025 },
+        { from: 'USDT-TRON', to: 'ETH', rate: 0.000357, fee: 0.0025 },
+        { from: 'USDT-TRON', to: 'TRX', rate: 12.5, fee: 0.0025 },
+        { from: 'USDT-TRON', to: 'BNB', rate: 0.00333, fee: 0.0025 },
+        
+        // NGN pairs (reverse)
+        { from: 'NGN', to: 'BTC', rate: 0.000000007, fee: 0.0025 },
+        { from: 'NGN', to: 'ETH', rate: 0.00000022, fee: 0.0025 },
+        { from: 'NGN', to: 'TRX', rate: 0.0078, fee: 0.0025 },
+        { from: 'NGN', to: 'BNB', rate: 0.0000021, fee: 0.0025 }
       ],
       
       // Minimum swap amounts
@@ -69,7 +114,11 @@ class SwapService {
         'USDC-ETH': 10,
         'USDC-BSC': 10,
         'USDC-TRON': 10,
-        'USDC-BTC': 10
+        'USDC-BTC': 10,
+        'USDT-ETH': 10,
+        'USDT-BSC': 10,
+        'USDT-TRON': 10,
+        'NGN': 1000
       },
       
       // Maximum swap amounts
@@ -81,9 +130,36 @@ class SwapService {
         'USDC-ETH': 100000,
         'USDC-BSC': 100000,
         'USDC-TRON': 100000,
-        'USDC-BTC': 100000
+        'USDC-BTC': 100000,
+        'USDT-ETH': 100000,
+        'USDT-BSC': 100000,
+        'USDT-TRON': 100000,
+        'NGN': 100000000
       }
     };
+  }
+
+  /**
+   * Map simple currency symbols to network-specific variants
+   */
+  mapCurrencyToNetworkVariant(currency, fromCurrency) {
+    // If it's already a network-specific variant, return as is
+    if (currency.includes('-')) {
+      return currency;
+    }
+
+    // Map simple symbols to network variants based on the from currency
+    const networkMap = {
+      'BTC': 'BTC',
+      'ETH': 'ETH', 
+      'TRX': 'TRX',
+      'BNB': 'BNB',
+      'USDT': fromCurrency === 'BNB' ? 'USDT-BSC' : 'USDT-ETH', // Default to BSC for BNB, ETH for others
+      'USDC': fromCurrency === 'BNB' ? 'USDC-BSC' : 'USDC-ETH', // Default to BSC for BNB, ETH for others
+      'NGN': 'NGN'
+    };
+
+    return networkMap[currency] || currency;
   }
 
   /**
@@ -91,9 +167,13 @@ class SwapService {
    */
   async getSwapRate(fromCurrency, toCurrency) {
     try {
+      // Map currencies to network-specific variants
+      const mappedFromCurrency = this.mapCurrencyToNetworkVariant(fromCurrency, fromCurrency);
+      const mappedToCurrency = this.mapCurrencyToNetworkVariant(toCurrency, fromCurrency);
+
       // Find the swap pair
       const pair = this.swapConfig.pairs.find(
-        p => p.from === fromCurrency && p.to === toCurrency
+        p => p.from === mappedFromCurrency && p.to === mappedToCurrency
       );
 
       if (!pair) {
@@ -107,24 +187,26 @@ class SwapService {
       let liveRate = pair.rate; // Default to configured rate
       
       try {
-        // Try to get live rate
-        const fromRate = await ExchangeRateService.getUSDPrice(cryptoIdMapping[fromCurrency]);
-        const toRate = await ExchangeRateService.getUSDPrice(cryptoIdMapping[toCurrency]);
+        // Try to get live rate using mapped currencies
+        const fromRate = await ExchangeRateService.getUSDPrice(cryptoIdMapping[mappedFromCurrency]);
+        const toRate = await ExchangeRateService.getUSDPrice(cryptoIdMapping[mappedToCurrency]);
         
         if (fromRate && toRate && fromRate > 0) {
           liveRate = toRate / fromRate;
         }
       } catch (error) {
-        logger.warn(`Failed to get live rate for ${fromCurrency}/${toCurrency}, using default:`, error.message);
+        logger.warn(`Failed to get live rate for ${mappedFromCurrency}/${mappedToCurrency}, using default:`, error.message);
       }
 
       return {
-        fromCurrency,
-        toCurrency,
+        fromCurrency: mappedFromCurrency,
+        toCurrency: mappedToCurrency,
+        originalFromCurrency: fromCurrency,
+        originalToCurrency: toCurrency,
         rate: liveRate,
         fee: pair.fee,
-        minAmount: this.swapConfig.minAmounts[fromCurrency] || 0,
-        maxAmount: this.swapConfig.maxAmounts[fromCurrency] || 0
+        minAmount: this.swapConfig.minAmounts[mappedFromCurrency] || 0,
+        maxAmount: this.swapConfig.maxAmounts[mappedFromCurrency] || 0
       };
 
     } catch (error) {
@@ -185,10 +267,14 @@ class SwapService {
     try {
       logger.info(`Executing swap for user ${userId}: ${amount} ${fromCurrency} to ${toCurrency}`);
 
+      // Map currencies to network-specific variants
+      const mappedFromCurrency = this.mapCurrencyToNetworkVariant(fromCurrency, fromCurrency);
+      const mappedToCurrency = this.mapCurrencyToNetworkVariant(toCurrency, fromCurrency);
+
       // Validate swap
       const swapDetails = await this.calculateSwap(fromCurrency, toCurrency, amount);
       
-      // Check user's balance
+      // Check user's balance using original currency (for wallet lookup)
       const userWallet = await knex('wallets')
         .where({ user_id: userId, crypto_type: fromCurrency })
         .first();
@@ -204,13 +290,13 @@ class SwapService {
         throw new Error(`Insufficient balance. Required: ${requiredAmount} ${fromCurrency}, Available: ${currentBalance} ${fromCurrency}`);
       }
 
-      // Get destination wallet
+      // Get destination wallet using mapped currency
       const destWallet = await knex('wallets')
-        .where({ user_id: userId, crypto_type: toCurrency })
+        .where({ user_id: userId, crypto_type: mappedToCurrency })
         .first();
 
       if (!destWallet) {
-        throw new Error(`Destination wallet not found for ${toCurrency}`);
+        throw new Error(`Destination wallet not found for ${mappedToCurrency}`);
       }
 
       // Execute the swap (in production, this would be a real blockchain transaction)
@@ -226,7 +312,7 @@ class SwapService {
       const newToBalance = parseFloat(destWallet.balance) + swapDetails.receiveAmount;
 
       await this.walletService.updateWalletBalance(userId, fromCurrency, newFromBalance);
-      await this.walletService.updateWalletBalance(userId, toCurrency, newToBalance);
+      await this.walletService.updateWalletBalance(userId, mappedToCurrency, newToBalance);
 
       // Create transaction record
       const [transaction] = await knex('crypto_transactions').insert({
@@ -236,7 +322,7 @@ class SwapService {
         amount: requiredAmount.toString(),
         currency: fromCurrency,
         recipient_address: destWallet.address,
-        destination_currency: toCurrency,
+        destination_currency: mappedToCurrency,
         destination_amount: swapDetails.receiveAmount.toString(),
         swap_rate: swapDetails.rate.toString(),
         swap_fee: swapDetails.fee.toString(),
@@ -254,7 +340,7 @@ class SwapService {
         swapDetails: swapDetails,
         newBalances: {
           [fromCurrency]: newFromBalance,
-          [toCurrency]: newToBalance
+          [mappedToCurrency]: newToBalance
         }
       };
 
@@ -339,9 +425,13 @@ class SwapService {
    */
   validateSwapRequest(fromCurrency, toCurrency, amount) {
     try {
+      // Map currencies to network-specific variants
+      const mappedFromCurrency = this.mapCurrencyToNetworkVariant(fromCurrency, fromCurrency);
+      const mappedToCurrency = this.mapCurrencyToNetworkVariant(toCurrency, fromCurrency);
+
       // Check if currencies are supported
       const fromConfig = this.walletService.getCryptoConfig(fromCurrency);
-      const toConfig = this.walletService.getCryptoConfig(toCurrency);
+      const toConfig = this.walletService.getCryptoConfig(mappedToCurrency);
 
       if (!fromConfig || !toConfig) {
         return { valid: false, error: 'Unsupported currency' };
@@ -349,7 +439,7 @@ class SwapService {
 
       // Check if swap pair is supported
       const pair = this.swapConfig.pairs.find(
-        p => p.from === fromCurrency && p.to === toCurrency
+        p => p.from === mappedFromCurrency && p.to === mappedToCurrency
       );
 
       if (!pair) {
@@ -362,17 +452,17 @@ class SwapService {
         return { valid: false, error: 'Invalid amount' };
       }
 
-      if (numAmount < this.swapConfig.minAmounts[fromCurrency]) {
+      if (numAmount < this.swapConfig.minAmounts[mappedFromCurrency]) {
         return { 
           valid: false, 
-          error: `Minimum amount is ${this.swapConfig.minAmounts[fromCurrency]} ${fromCurrency}` 
+          error: `Minimum amount is ${this.swapConfig.minAmounts[mappedFromCurrency]} ${fromCurrency}` 
         };
       }
 
-      if (numAmount > this.swapConfig.maxAmounts[fromCurrency]) {
+      if (numAmount > this.swapConfig.maxAmounts[mappedFromCurrency]) {
         return { 
           valid: false, 
-          error: `Maximum amount is ${this.swapConfig.maxAmounts[fromCurrency]} ${fromCurrency}` 
+          error: `Maximum amount is ${this.swapConfig.maxAmounts[mappedFromCurrency]} ${fromCurrency}` 
         };
       }
 

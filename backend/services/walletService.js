@@ -4,10 +4,20 @@ const { ethers } = require('ethers');
 const { db: knex } = require('../config/database');
 const logger = require('../utils/logger');
 const blockchain = require('./blockchain');
+const KeyManagementService = require('./keyManagementService');
+const InputSanitizationService = require('./inputSanitizationService');
+const SecureLoggingService = require('./secureLoggingService');
+const ErrorHandlingService = require('./errorHandlingService');
 
 class WalletService {
   constructor() {
     this.encryptionSecret = process.env.ENCRYPTION_SECRET || process.env.JWT_SECRET || 'requireng-wallet-secret-2024';
+    
+    // Initialize secure services
+    this.keyManagement = new KeyManagementService();
+    this.inputSanitizer = new InputSanitizationService();
+    this.secureLogger = new SecureLoggingService();
+    this.errorHandler = new ErrorHandlingService();
     
     // Initialize providers with fallback
     try {
@@ -846,12 +856,12 @@ class WalletService {
         
         const walletData = await this.generateWallet(cryptoType, userId);
         
-        // IMPORTANT: Store wallet with permanent address
+        // IMPORTANT: Store wallet with permanent address (NO PRIVATE KEY STORAGE)
         const [wallet] = await knex('wallets').insert({
           user_id: userId,
           crypto_type: cryptoType,
           address: walletData.address, // This address will NEVER change
-          encrypted_private_key: JSON.stringify(walletData.encryptedPrivateKey),
+          encrypted_seed_phrase: JSON.stringify(walletData.encryptedSeedPhrase), // Only seed phrase, not private key
           network: walletData.network,
           balance: '0',
           wallet_type: 'crypto',
@@ -883,39 +893,37 @@ class WalletService {
   /**
    * Generate a new wallet for a specific cryptocurrency
    * IMPORTANT: This generates a permanent wallet address that will never change
+   * SECURE: Uses secure key management service
    */
   async generateWallet(cryptoType, userId) {
     try {
-      const cryptoConfig = this.supportedCryptos[cryptoType];
+      // Sanitize inputs
+      const sanitizedCryptoType = this.inputSanitizer.sanitizeInput(cryptoType, 'currency');
+      const sanitizedUserId = this.inputSanitizer.sanitizeInput(userId, 'uuid');
+      
+      this.secureLogger.wallet('WALLET_GENERATION_START', sanitizedUserId, { cryptoType: sanitizedCryptoType });
+      
+      const cryptoConfig = this.supportedCryptos[sanitizedCryptoType];
       if (!cryptoConfig) {
-        throw new Error(`Unsupported cryptocurrency: ${cryptoType}`);
+        throw new Error(`Unsupported cryptocurrency: ${sanitizedCryptoType}`);
       }
 
-      const walletData = blockchain.generateWallet(cryptoType);
-      if (!walletData || !walletData.address) {
-        // Absolute fallback to prevent 500s
-        const fallbackAddress = `mock_${cryptoType}_${crypto.randomBytes(16).toString('hex')}`;
-        walletData.address = fallbackAddress;
-        walletData.privateKey = walletData.privateKey || crypto.randomBytes(32).toString('hex');
-      }
+      // Use secure key management service
+      const walletData = await this.keyManagement.generateWallet(sanitizedCryptoType, sanitizedUserId);
+      
+      this.secureLogger.wallet('WALLET_GENERATION_SUCCESS', sanitizedUserId, { 
+        cryptoType: sanitizedCryptoType,
+        address: walletData.address.substring(0, 8) + '...' // Partial address for logging
+      });
 
-      // Encrypt the private key
-      const encryptedPrivateKey = this.encryptPrivateKey(walletData.privateKey, userId);
-
-      return {
-        userId,
-        cryptoType,
-        address: walletData.address, // PERMANENT ADDRESS - NEVER CHANGES
-        encryptedPrivateKey,
-        network: cryptoConfig.network,
-        createdAt: new Date(),
-        balance: '0',
-        lastUpdated: new Date(),
-        isPermanent: true // Flag to ensure this address never changes
-      };
+      return walletData;
 
     } catch (error) {
-      logger.error(`Error generating wallet for ${cryptoType}:`, error);
+      this.secureLogger.error(`Error generating wallet for ${cryptoType}:`, { 
+        cryptoType, 
+        userId: this.secureLogger.hashUserId(userId),
+        error: error.message 
+      });
       throw new Error(`Failed to generate ${cryptoType} wallet`);
     }
   }
