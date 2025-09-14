@@ -55,17 +55,14 @@ const Hero: React.FC = () => {
             </p>
 
             {/* Download Mobile App */}
-            <div className="pt-4">
-              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 max-w-sm mx-auto border border-white/20">
-                <Button 
-                  size="lg" 
-                  onClick={handleDownloadApp}
-                  className="bg-brand-green hover:bg-brand-green-dark text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 border-0 text-lg font-inter flex items-center justify-center w-full"
-                >
-                  <Smartphone className="h-5 w-5 mr-3" />
-                  Download Mobile App
-                </Button>
-              </div>
+            <div className="pt-8">
+              <button 
+                onClick={handleDownloadApp}
+                className="text-white/80 hover:text-white text-base font-medium transition-colors flex items-center space-x-2 mx-auto font-inter group"
+              >
+                <Smartphone className="h-4 w-4 group-hover:scale-110 transition-transform" />
+                <span className="underline underline-offset-4 decoration-white/50 group-hover:decoration-white">Download Mobile App</span>
+              </button>
             </div>
           </div>
         </div>
