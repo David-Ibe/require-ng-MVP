@@ -79,10 +79,10 @@ const Header = () => {
       <div className="container mx-auto px-4 h-16 flex items-center justify-between">
         {/* Logo */}
         <Link to="/" className="flex items-center space-x-3">
-          <div className="w-8 h-8 bg-gradient-to-br from-blue-600 to-blue-700 rounded-lg flex items-center justify-center">
+          <div className="w-8 h-8 bg-gradient-to-br from-brand-blue to-brand-blue-dark rounded-lg flex items-center justify-center">
             <span className="text-white font-bold text-sm">R</span>
           </div>
-          <span className="text-xl font-bold text-gray-900 font-inter">Require.ng</span>
+          <span className="text-xl font-bold text-brand-charcoal-dark font-inter">Require.ng</span>
         </Link>
 
                  {/* Desktop Navigation */}
@@ -100,7 +100,7 @@ const Header = () => {
                  }
                }}
                variant="ghost"
-               className="flex items-center space-x-2 text-gray-700 hover:text-blue-600 hover:bg-blue-50 font-inter"
+               className="flex items-center space-x-2 text-brand-charcoal hover:text-brand-blue hover:bg-brand-blue/10 font-inter"
              >
                <Send className="h-4 w-4" />
                <span>Send Money</span>
@@ -109,7 +109,7 @@ const Header = () => {
              <Link to="/dashboard">
                <Button
                  variant="ghost"
-                 className="flex items-center space-x-2 text-gray-700 hover:text-green-600 hover:bg-green-50 font-inter"
+                 className="flex items-center space-x-2 text-brand-charcoal hover:text-brand-green hover:bg-brand-green/10 font-inter"
                >
                  <Wallet className="h-4 w-4" />
                  <span>Dashboard</span>
@@ -121,19 +121,19 @@ const Header = () => {
            <div className="flex items-center space-x-6 text-sm">
              <Link 
                to="/live-crypto-rates"
-               className="text-gray-600 hover:text-blue-600 transition-colors font-inter"
+               className="text-brand-charcoal-light hover:text-brand-blue transition-colors font-inter"
              >
                Rates
              </Link>
              <Link 
                to="/how-it-works"
-               className="text-gray-600 hover:text-blue-600 transition-colors font-inter"
+               className="text-brand-charcoal-light hover:text-brand-blue transition-colors font-inter"
              >
                How it works
              </Link>
              <Link 
                to="/help-center"
-               className="text-gray-600 hover:text-blue-600 transition-colors font-inter"
+               className="text-brand-charcoal-light hover:text-brand-blue transition-colors font-inter"
              >
                Help
              </Link>
@@ -145,7 +145,7 @@ const Header = () => {
            {/* Live Rate Display */}
            <div className="hidden lg:flex items-center space-x-2 text-sm text-gray-600 bg-gray-50 px-3 py-1 rounded-full">
              <span className="font-mono">$1 = ₦{usdToNgn.toLocaleString()}</span>
-             {loading && <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>}
+             {loading && <div className="w-2 h-2 bg-brand-blue rounded-full animate-pulse"></div>}
            </div>
 
            {/* Auth Section */}
@@ -159,7 +159,7 @@ const Header = () => {
                  >
                    <Avatar className="h-8 w-8">
                      <AvatarImage src={user?.profileImage} />
-                     <AvatarFallback className="bg-gradient-to-br from-blue-600 to-green-600 text-white text-sm font-semibold">
+                     <AvatarFallback className="bg-gradient-to-br from-brand-blue to-brand-green text-white text-sm font-semibold">
                        {getUserInitials()}
                      </AvatarFallback>
                    </Avatar>
@@ -206,13 +206,13 @@ const Header = () => {
                        ) : (
                <div className="flex items-center space-x-3">
                  <Link to="/signin">
-                   <Button variant="ghost" className="text-gray-700 hover:text-blue-600 font-inter">
+                   <Button variant="ghost" className="text-brand-charcoal hover:text-brand-blue font-inter">
                      Sign In
                    </Button>
                  </Link>
                  <Button 
                    onClick={handleGetStarted}
-                   className="bg-blue-600 hover:bg-blue-700 text-white px-6 font-inter"
+                   className="bg-brand-orange hover:bg-brand-orange-dark text-white px-6 font-inter"
                  >
                    Get Started
                  </Button>
@@ -250,7 +250,7 @@ const Header = () => {
                 }}
                 className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
               >
-                <Send className="h-5 w-5 text-blue-600" />
+                <Send className="h-5 w-5 text-brand-blue" />
                 <span className="font-medium">Send Money</span>
               </button>
               
@@ -259,7 +259,7 @@ const Header = () => {
                 className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
                 onClick={() => setIsMobileMenuOpen(false)}
               >
-                <Wallet className="h-5 w-5 text-green-600" />
+                <Wallet className="h-5 w-5 text-brand-green" />
                 <span className="font-medium">Dashboard</span>
               </Link>
             </div>
@@ -304,7 +304,7 @@ const Header = () => {
                 </Link>
                 <Button 
                   onClick={() => { handleGetStarted(); setIsMobileMenuOpen(false); }}
-                  className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3 font-inter"
+                  className="w-full bg-brand-orange hover:bg-brand-orange-dark text-white py-3 font-inter"
                 >
                   Get Started
                 </Button>
