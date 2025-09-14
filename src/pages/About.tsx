@@ -23,32 +23,27 @@ const About: React.FC = () => {
 
   const values = [
     {
+      icon: <Heart className="h-8 w-8" />,
+      title: "You First",
+      description: "Our users are at the heart of everything we do. We design with your needs in mind, offering intuitive tools and dedicated support to make finance simple."
+    },
+    {
       icon: <Shield className="h-8 w-8" />,
-      title: "Security First",
-      description: "Bank-level security with multi-signature wallets and advanced encryption to protect your funds."
-    },
-    {
-      icon: <Users className="h-8 w-8" />,
-      title: "Customer Focused",
-      description: "24/7 support and user-friendly design to make financial services accessible to everyone."
-    },
-    {
-      icon: <Globe className="h-8 w-8" />,
-      title: "Global Reach",
-      description: "Connecting Nigeria to the world through seamless international money transfers."
+      title: "Security by Design",
+      description: "We use advanced encryption and blockchain technology to protect your funds and data. Trust isn't just a word; it's our promise."
     },
     {
       icon: <Zap className="h-8 w-8" />,
-      title: "Innovation",
-      description: "Leveraging cutting-edge technology to provide fast, efficient financial solutions."
+      title: "Built for Now",
+      description: "The world moves fast, and so should your money. We're committed to leveraging the latest innovations to provide a service that is always a step ahead."
     }
   ];
 
   const achievements = [
-    { metric: "24/7", label: "Customer Support" },
+    { metric: "2024", label: "Founded" },
+    { metric: "15+", label: "Supported Currencies" },
     { metric: "99.9%", label: "Uptime Commitment" },
-    { metric: "15+", label: "Countries Supported" },
-    { metric: "2024", label: "Founded" }
+    { metric: "24/7", label: "Customer Support" }
   ];
 
   return (
@@ -64,75 +59,70 @@ const About: React.FC = () => {
                 About Require.ng
               </h1>
               <p className="text-xl md:text-2xl text-white/90 mb-8 font-light">
-                Your trusted bridge to global finance. Empowering Nigerians with secure, 
-                affordable, and fast financial services through innovative technology.
+                From a frustration to a solution. Building a financial platform that truly works for Nigeria.
               </p>
-              <Button 
-                onClick={() => navigate('/how-it-works')}
-                className="bg-brand-orange hover:bg-brand-orange/90 text-white font-semibold px-8 py-3 rounded-lg"
-              >
-                See How It Works
-              </Button>
             </div>
           </div>
         </section>
 
-        {/* Mission & Vision */}
+        {/* Our Story */}
         <section className="py-16">
           <div className="container mx-auto px-4">
-            <div className="grid md:grid-cols-2 gap-12 max-w-6xl mx-auto">
-              <Card className="border-0 shadow-lg">
-                <CardHeader>
-                  <div className="flex items-center space-x-3 mb-4">
-                    <div className="w-12 h-12 bg-brand-orange/10 rounded-lg flex items-center justify-center">
-                      <Target className="h-6 w-6 text-brand-orange" />
-                    </div>
-                    <CardTitle className="text-2xl font-inter text-brand-blue">Our Mission</CardTitle>
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground text-lg leading-relaxed">
-                    To democratize access to global financial services for every Nigerian by providing 
-                    secure, fast, and affordable money transfer and cryptocurrency conversion solutions 
-                    that bridge the gap between local and international finance.
-                  </p>
-                </CardContent>
-              </Card>
+            <div className="max-w-4xl mx-auto">
+              <div className="text-center mb-12">
+                <h2 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-4">
+                  Our Story: From a Frustration to a Solution
+                </h2>
+              </div>
 
               <Card className="border-0 shadow-lg">
-                <CardHeader>
-                  <div className="flex items-center space-x-3 mb-4">
-                    <div className="w-12 h-12 bg-brand-green/10 rounded-lg flex items-center justify-center">
-                      <TrendingUp className="h-6 w-6 text-brand-green" />
-                    </div>
-                    <CardTitle className="text-2xl font-inter text-brand-blue">Our Vision</CardTitle>
+                <CardContent className="p-8">
+                  <div className="space-y-6 text-lg leading-relaxed text-muted-foreground">
+                    <p>
+                      Require.ng was born out of a simple frustration shared by many Nigerians: sending and receiving money across borders is slow, expensive, and complicated. We saw people losing precious time and money to hidden fees, unfair exchange rates, and outdated banking systems.
+                    </p>
+                    
+                    <p>
+                      So, our team of fintech experts and blockchain pioneers came together with one goal: to build a financial platform that truly works for Nigeria. We set out to create a digital bridge—a fast, secure, and affordable way for Nigerians to connect to the global economy.
+                    </p>
+                    
+                    <p>
+                      Today, we're proud to be that bridge. We're building a community of people who are tired of waiting and ready for a financial experience that matches the speed of their lives.
+                    </p>
                   </div>
-                </CardHeader>
-                <CardContent>
-                  <p className="text-muted-foreground text-lg leading-relaxed">
-                    To become a trusted leader in Nigerian fintech, empowering millions with seamless 
-                    access to global markets while maintaining the highest standards of security, 
-                    transparency, and customer service.
-                  </p>
                 </CardContent>
               </Card>
+            </div>
+          </div>
+        </section>
+
+        {/* Our Mission */}
+        <section className="py-16 bg-white">
+          <div className="container mx-auto px-4">
+            <div className="max-w-4xl mx-auto text-center">
+              <h2 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-6">
+                Our Mission
+              </h2>
+              <p className="text-xl text-muted-foreground leading-relaxed">
+                Our mission is to give every Nigerian seamless access to global finance. We do this by providing simple, secure, and instant financial services, from international transfers to crypto conversions, that empower you to take control of your money.
+              </p>
             </div>
           </div>
         </section>
 
         {/* Our Values */}
-        <section className="py-16 bg-white">
+        <section className="py-16">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <h2 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-4">
-                Our Core Values
+                Our Values
               </h2>
               <p className="text-muted-foreground text-lg max-w-2xl mx-auto">
-                The principles that guide everything we do at Require.ng
+                We believe in a better way to do finance. Our core values guide everything we build and every decision we make.
               </p>
             </div>
 
-            <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
+            <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
               {values.map((value, index) => (
                 <Card key={index} className="border-0 shadow-lg text-center hover:shadow-xl transition-all duration-300">
                   <CardContent className="p-6">
@@ -152,63 +142,13 @@ const About: React.FC = () => {
           </div>
         </section>
 
-        {/* Our Story */}
-        <section className="py-16">
-          <div className="container mx-auto px-4">
-            <div className="max-w-4xl mx-auto">
-              <div className="text-center mb-12">
-                <h2 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-4">
-                  Our Story
-                </h2>
-                <p className="text-muted-foreground text-lg">
-                  Building bridges between Nigeria and the global economy
-                </p>
-              </div>
-
-              <Card className="border-0 shadow-lg">
-                <CardContent className="p-8">
-                  <div className="space-y-6 text-lg leading-relaxed text-muted-foreground">
-                    <p>
-                      Require.ng was founded with a simple yet powerful vision: to make international 
-                      money transfers and cryptocurrency conversion accessible, secure, and affordable 
-                      for every Nigerian.
-                    </p>
-                    
-                    <p>
-                      Recognizing the challenges faced by millions of Nigerians in accessing global 
-                      financial services, our team of fintech experts and blockchain enthusiasts came 
-                      together to build a platform that would serve as a bridge between local and 
-                      international finance.
-                    </p>
-                    
-                    <p>
-                      Today, we're proud to be building a community of early adopters, processing our first 
-                      transactions with a commitment to security and excellence. Our focus on innovation 
-                      and customer-first approach drives us to continuously improve and expand our services 
-                      as we grow.
-                    </p>
-
-                    <div className="flex items-center space-x-2 pt-4">
-                      <CheckCircle className="h-5 w-5 text-green-600" />
-                      <span className="text-brand-blue font-semibold">Licensed and regulated in Nigeria</span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-          </div>
-        </section>
-
-        {/* Achievements */}
+        {/* Key Facts */}
         <section className="py-16 bg-gradient-to-r from-brand-blue to-brand-blue-dark text-white">
           <div className="container mx-auto px-4">
             <div className="text-center mb-12">
               <h2 className="text-3xl md:text-4xl font-inter font-bold mb-4">
-                Our Commitment
+                Key Facts
               </h2>
-              <p className="text-white/90 text-lg">
-                What we bring to Nigeria's fintech landscape
-              </p>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-8 max-w-4xl mx-auto">
@@ -234,7 +174,7 @@ const About: React.FC = () => {
                 Ready to Get Started?
               </h2>
               <p className="text-muted-foreground text-lg mb-8">
-                Join our growing community of early adopters and be part of Nigeria's fintech revolution.
+                Join thousands of other Nigerians who are taking control of their finances with Require.ng.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center">
                 <Button 
@@ -244,7 +184,7 @@ const About: React.FC = () => {
                   Get Started
                 </Button>
                 <Button 
-                  onClick={() => navigate('/contact')}
+                  onClick={() => navigate('/help-center')}
                   variant="outline"
                   className="border-brand-blue text-brand-blue hover:bg-brand-blue/10 px-8 py-3 rounded-lg"
                 >
