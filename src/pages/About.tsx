@@ -71,7 +71,7 @@ const About: React.FC = () => {
             <div className="max-w-4xl mx-auto">
               <div className="text-center mb-12">
                 <h2 className="text-3xl md:text-4xl font-inter font-bold text-brand-blue mb-4">
-                  Our Story: From a Frustration to a Solution
+                  Our Story: The Vision to Connect Nigeria to the World
                 </h2>
               </div>
 
@@ -79,7 +79,7 @@ const About: React.FC = () => {
                 <CardContent className="p-8">
                   <div className="space-y-6 text-lg leading-relaxed text-muted-foreground">
                     <p>
-                      Require.ng was born out of a simple frustration shared by many Nigerians: sending and receiving money across borders is slow, expensive, and complicated. We saw people losing precious time and money to hidden fees, unfair exchange rates, and outdated banking systems.
+                      The idea for Require.ng began with a simple belief: that every Nigerian should have seamless access to the global economy. We saw how traditional finance was a barrier, not a bridge. It was a system built for bureaucracy, not for people. We founded Require.ng to change that.
                     </p>
                     
                     <p>
