@@ -1,5 +1,6 @@
 const express = require('express');
 const cors = require('cors');
+const axios = require('axios');
 
 const app = express();
 const PORT = 5000;
@@ -8,7 +9,134 @@ const PORT = 5000;
 app.use(cors());
 app.use(express.json());
 
-// Mock exchange rates data
+// Cache for rates to avoid hitting APIs too frequently
+let ratesCache = null;
+let lastFetch = null;
+const CACHE_DURATION = 60000; // 1 minute cache
+
+// Function to fetch real fiat exchange rates
+async function fetchFiatRates() {
+  try {
+    console.log('🔄 Fetching live fiat rates from ExchangeRate-API...');
+    const response = await axios.get('https://api.exchangerate-api.com/v4/latest/USD');
+    const rates = response.data.rates;
+    
+    // Convert to our format with NGN rates
+    const fiatRates = {};
+    const usdToNgn = rates.NGN || 1600; // Fallback if NGN not available
+    
+    // Major fiat currencies
+    const fiatCurrencies = ['USD', 'EUR', 'GBP', 'JPY', 'CAD', 'AUD', 'CHF', 'CNY'];
+    
+    fiatCurrencies.forEach(currency => {
+      if (currency === 'USD') {
+        fiatRates[currency] = { ngn: Math.round(usdToNgn), timestamp: new Date().toISOString() };
+      } else if (rates[currency]) {
+        // Convert other currencies to NGN via USD
+        const currencyToUsd = 1 / rates[currency];
+        const currencyToNgn = currencyToUsd * usdToNgn;
+        fiatRates[currency] = { ngn: Math.round(currencyToNgn), timestamp: new Date().toISOString() };
+      }
+    });
+    
+    console.log('✅ Live fiat rates fetched successfully');
+    return fiatRates;
+  } catch (error) {
+    console.error('❌ Error fetching fiat rates:', error.message);
+    return null;
+  }
+}
+
+// Function to fetch real crypto rates
+async function fetchCryptoRates() {
+  try {
+    console.log('🔄 Fetching live crypto rates from CoinGecko...');
+    const cryptoIds = [
+      'bitcoin', 'ethereum', 'binancecoin', 'cardano', 'solana', 
+      'polkadot', 'polygon', 'chainlink', 'litecoin'
+    ];
+    
+    const response = await axios.get('https://api.coingecko.com/api/v3/simple/price', {
+      params: {
+        ids: cryptoIds.join(','),
+        vs_currencies: 'ngn',
+        include_last_updated_at: true
+      }
+    });
+    
+    const data = response.data;
+    const cryptoRates = {};
+    
+    // Map CoinGecko IDs to our currency codes
+    const cryptoMapping = {
+      'bitcoin': 'BTC',
+      'ethereum': 'ETH', 
+      'binancecoin': 'BNB',
+      'cardano': 'ADA',
+      'solana': 'SOL',
+      'polkadot': 'DOT',
+      'polygon': 'MATIC',
+      'chainlink': 'LINK',
+      'litecoin': 'LTC'
+    };
+    
+    Object.entries(data).forEach(([coinId, priceData]) => {
+      const symbol = cryptoMapping[coinId];
+      if (symbol && priceData.ngn) {
+        cryptoRates[symbol] = {
+          ngn: Math.round(priceData.ngn),
+          timestamp: new Date(priceData.last_updated_at * 1000).toISOString()
+        };
+      }
+    });
+    
+    console.log('✅ Live crypto rates fetched successfully');
+    return cryptoRates;
+  } catch (error) {
+    console.error('❌ Error fetching crypto rates:', error.message);
+    return null;
+  }
+}
+
+// Function to get combined live rates
+async function getLiveRates() {
+  const now = Date.now();
+  
+  // Return cached data if still fresh
+  if (ratesCache && lastFetch && (now - lastFetch) < CACHE_DURATION) {
+    console.log('📦 Returning cached rates');
+    return ratesCache;
+  }
+  
+  console.log('🚀 Fetching fresh live rates...');
+  
+  // Fetch both fiat and crypto rates in parallel
+  const [fiatRates, cryptoRates] = await Promise.all([
+    fetchFiatRates(),
+    fetchCryptoRates()
+  ]);
+  
+  // Combine the rates
+  const combinedRates = {
+    success: true,
+    data: {
+      live: {
+        ...fiatRates,
+        ...cryptoRates
+      }
+    },
+    timestamp: new Date().toISOString(),
+    source: 'live_apis'
+  };
+  
+  // Update cache
+  ratesCache = combinedRates;
+  lastFetch = now;
+  
+  return combinedRates;
+}
+
+// Mock exchange rates data (fallback)
 const mockRates = {
   success: true,
   data: {
@@ -43,23 +171,33 @@ app.get('/health', (req, res) => {
 });
 
 // Exchange rates endpoint
-app.get('/api/exchange-rates/live', (req, res) => {
+app.get('/api/exchange-rates/live', async (req, res) => {
   console.log('🔄 Fetching live exchange rates...');
   
-  // Add some randomness to make it feel live
-  const rates = { ...mockRates };
-  Object.keys(rates.data.live).forEach(currency => {
-    const baseRate = rates.data.live[currency].ngn;
-    const variation = baseRate * 0.02; // 2% variation
-    const randomChange = (Math.random() - 0.5) * variation;
-    rates.data.live[currency].ngn = Math.round(baseRate + randomChange);
-    rates.data.live[currency].timestamp = new Date().toISOString();
-  });
-  
-  rates.timestamp = new Date().toISOString();
-  
-  console.log('✅ Live exchange rates sent');
-  res.json(rates);
+  try {
+    // Try to get real live rates first
+    const liveRates = await getLiveRates();
+    
+    if (liveRates && liveRates.data && liveRates.data.live && Object.keys(liveRates.data.live).length > 0) {
+      console.log('✅ Live exchange rates sent from APIs');
+      res.json(liveRates);
+    } else {
+      // Fallback to mock data if APIs fail
+      console.log('⚠️ Using fallback mock data');
+      const rates = { ...mockRates };
+      rates.timestamp = new Date().toISOString();
+      rates.source = 'fallback_mock';
+      res.json(rates);
+    }
+  } catch (error) {
+    console.error('❌ Error in exchange rates endpoint:', error.message);
+    
+    // Fallback to mock data on error
+    const rates = { ...mockRates };
+    rates.timestamp = new Date().toISOString();
+    rates.source = 'error_fallback';
+    res.json(rates);
+  }
 });
 
 // Auth endpoints (mock)
