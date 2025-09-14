@@ -27,15 +27,20 @@ class PerformanceMiddleware {
     return (req, res, next) => {
       const startTime = Date.now();
       
-      res.on('finish', () => {
+      const originalSend = res.send;
+      res.send = function(body) {
         const responseTime = Date.now() - startTime;
-        res.set('X-Response-Time', `${responseTime}ms`);
+        if (!res.headersSent) {
+          res.set('X-Response-Time', `${responseTime}ms`);
+        }
         
         // Log slow requests
         if (responseTime > 1000) { // 1 second
           console.warn(`Slow request: ${req.method} ${req.originalUrl} - ${responseTime}ms`);
         }
-      });
+        
+        return originalSend.call(this, body);
+      };
       
       next();
     };

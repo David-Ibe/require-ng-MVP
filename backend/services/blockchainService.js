@@ -1,5 +1,5 @@
 const { ethers } = require('ethers');
-const TronWeb = require('tronweb');
+const TronWeb = require('tronweb').TronWeb || require('tronweb');
 const bitcoin = require('bitcoinjs-lib');
 const logger = require('../utils/logger');
 
