@@ -54,7 +54,7 @@ const Hero: React.FC = () => {
             </p>
 
             {/* Modern CTA Buttons - Aligned with Business Model */}
-            <div className="flex flex-col sm:flex-row gap-8 justify-center items-center mb-8">
+            <div className="flex flex-col sm:flex-row gap-8 justify-center items-center mb-12">
               <Button 
                 size="lg" 
                 onClick={handleGetStarted}
@@ -72,15 +72,41 @@ const Hero: React.FC = () => {
               </Button>
             </div>
             
-            {/* Download App */}
-            <div className="pt-8">
-              <button 
-                onClick={handleDownloadApp}
-                className="text-white/90 hover:text-white text-lg font-bold transition-colors flex items-center space-x-3 mx-auto font-inter"
-              >
-                <Smartphone className="h-6 w-6" />
-                <span>Download Mobile App</span>
-              </button>
+            {/* Prominent Download Mobile App Section */}
+            <div className="bg-white/10 backdrop-blur-sm rounded-3xl p-8 max-w-2xl mx-auto border border-white/20">
+              <div className="flex items-center justify-center mb-6">
+                <Smartphone className="h-12 w-12 text-brand-green-light mr-4" />
+                <div className="text-left">
+                  <h3 className="text-2xl font-black text-white mb-2 font-inter">Download Mobile App</h3>
+                  <p className="text-white/90 text-lg font-medium">Get instant access on your phone</p>
+                </div>
+              </div>
+              
+              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+                <Button 
+                  size="lg" 
+                  onClick={handleDownloadApp}
+                  className="bg-brand-green hover:bg-brand-green-dark text-white font-black px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 border-0 text-lg font-inter flex items-center justify-center"
+                >
+                  <Download className="h-5 w-5 mr-2" />
+                  Download Now
+                </Button>
+                
+                <div className="flex items-center justify-center space-x-4 text-white/80">
+                  <div className="flex items-center space-x-2">
+                    <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
+                      <span className="text-xs font-bold">iOS</span>
+                    </div>
+                    <span className="text-sm">App Store</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
+                      <span className="text-xs font-bold">AND</span>
+                    </div>
+                    <span className="text-sm">Google Play</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
