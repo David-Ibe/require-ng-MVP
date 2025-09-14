@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/Button";
 import { Separator } from "@/components/ui/separator";
-import { Mail, Phone, MapPin, Twitter, Linkedin, Facebook } from "lucide-react";
+import { Mail, Twitter, Linkedin, Facebook } from "lucide-react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { useState } from "react";
@@ -128,9 +128,6 @@ const Footer = () => {
               <Link to="/currency-converter" className="block text-gray-300 hover:text-brand-green transition-colors">
                 Currency Converter
               </Link>
-              <Link to="/how-it-works" className="block text-gray-300 hover:text-brand-green transition-colors">
-                How It Works
-              </Link>
             </div>
           </div>
 
@@ -153,6 +150,9 @@ const Footer = () => {
               <Link to="/security" className="block text-gray-300 hover:text-brand-green transition-colors">
                 Security
               </Link>
+              <Link to="/careers" className="block text-gray-300 hover:text-brand-green transition-colors">
+                Careers
+              </Link>
             </div>
           </div>
 
@@ -163,14 +163,6 @@ const Footer = () => {
               <div className="flex items-center space-x-2 text-gray-300 hover:text-brand-green transition-colors">
                 <Mail className="h-4 w-4" />
                 <span className="text-sm">support@require.ng</span>
-              </div>
-              <div className="flex items-center space-x-2 text-gray-300 hover:text-brand-green transition-colors">
-                <Phone className="h-4 w-4" />
-                <span className="text-sm">+234 (0) 800-REQUIRE</span>
-              </div>
-              <div className="flex items-center space-x-2 text-gray-300 hover:text-brand-green transition-colors">
-                <MapPin className="h-4 w-4" />
-                <span className="text-sm">Lagos, Nigeria</span>
               </div>
             </div>
           </div>
