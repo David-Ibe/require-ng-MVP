@@ -126,12 +126,6 @@ const Header = () => {
                Rates
              </Link>
              <Link 
-               to="/how-it-works"
-               className="text-brand-charcoal-light hover:text-brand-blue transition-colors font-inter"
-             >
-               How it works
-             </Link>
-             <Link 
                to="/help-center"
                className="text-brand-charcoal-light hover:text-brand-blue transition-colors font-inter"
              >
@@ -273,14 +267,6 @@ const Header = () => {
               >
                 <TrendingUp className="h-5 w-5 text-gray-500" />
                 <span>Rates</span>
-              </Link>
-              
-              <Link 
-                to="/how-it-works"
-                className="flex items-center space-x-3 w-full p-3 text-left rounded-lg hover:bg-gray-50 font-inter"
-                onClick={() => setIsMobileMenuOpen(false)}
-              >
-                <span>How it works</span>
               </Link>
               
               <Link 
