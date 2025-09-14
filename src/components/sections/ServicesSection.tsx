@@ -321,10 +321,10 @@ const ServicesSection = () => {
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-6">
             <h2 className="text-2xl lg:text-3xl font-bold text-brand-charcoal-dark mb-3 font-inter">
-              Two Powerful Services
+              One Platform. Total Financial Control.
             </h2>
-            <p className="text-lg text-brand-charcoal-light max-w-2xl mx-auto">
-              Send money. Sell crypto. Built for Nigeria.
+            <p className="text-lg text-brand-charcoal-light max-w-3xl mx-auto">
+              Instantly send money globally, convert crypto, and make international payments—all from a single, secure gateway built for Nigeria.
             </p>
           </div>
 
@@ -335,7 +335,7 @@ const ServicesSection = () => {
                 <Send className="h-6 w-6 text-white" />
               </div>
               <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-inter">Send Money Worldwide</h3>
-              <p className="text-sm text-brand-charcoal-light mb-3">Fast, secure, and affordable money transfers to 50+ countries</p>
+              <p className="text-sm text-brand-charcoal-light mb-3">Global transfers with near-zero fees, powered by blockchain.</p>
               <Button 
                 onClick={() => {
                   console.log('Require Pay button clicked');
@@ -359,7 +359,7 @@ const ServicesSection = () => {
                 <Coins className="h-6 w-6 text-white" />
               </div>
               <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-inter">Sell Your Crypto</h3>
-              <p className="text-sm text-brand-charcoal-light mb-3">Convert crypto to Nigerian Naira instantly</p>
+              <p className="text-sm text-brand-charcoal-light mb-3">Instantly convert crypto to Nigerian Naira with live exchange rates.</p>
               <Button 
                 onClick={() => {
                   console.log('Require Trade button clicked');

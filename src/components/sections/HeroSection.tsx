@@ -54,8 +54,19 @@ const Hero: React.FC = () => {
               Your Nigerian gateway to instant global transfers, crypto conversions, and international payments with near-zero fees.
             </p>
 
-            {/* Download Mobile App */}
+            {/* Open Account Button */}
             <div className="pt-8">
+              <Button 
+                size="lg" 
+                onClick={handleGetStarted}
+                className="bg-brand-orange hover:bg-brand-orange-dark text-white font-bold px-12 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 border-0 text-lg font-inter"
+              >
+                Open an Account
+              </Button>
+            </div>
+
+            {/* Download Mobile App */}
+            <div className="pt-6">
               <button 
                 onClick={handleDownloadApp}
                 className="text-white/80 hover:text-white text-base font-medium transition-colors flex items-center space-x-2 mx-auto font-inter group"
