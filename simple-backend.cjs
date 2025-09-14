@@ -116,10 +116,12 @@ async function getLiveRates() {
     fetchCryptoRates()
   ]);
   
-  // Combine the rates
+  // Combine the rates in the format expected by frontend
   const combinedRates = {
     success: true,
     data: {
+      fiat: fiatRates || {},
+      crypto: cryptoRates || {},
       live: {
         ...fiatRates,
         ...cryptoRates
@@ -137,25 +139,35 @@ async function getLiveRates() {
 }
 
 // Mock exchange rates data (fallback)
+const mockFiatRates = {
+  USD: { ngn: 1600, timestamp: new Date().toISOString() },
+  EUR: { ngn: 1750, timestamp: new Date().toISOString() },
+  GBP: { ngn: 2000, timestamp: new Date().toISOString() },
+  JPY: { ngn: 11, timestamp: new Date().toISOString() },
+  CAD: { ngn: 1200, timestamp: new Date().toISOString() },
+  AUD: { ngn: 1100, timestamp: new Date().toISOString() },
+  CHF: { ngn: 1800, timestamp: new Date().toISOString() },
+  CNY: { ngn: 220, timestamp: new Date().toISOString() }
+};
+
+const mockCryptoRates = {
+  BTC: { ngn: 65000000, timestamp: new Date().toISOString() },
+  ETH: { ngn: 4200000, timestamp: new Date().toISOString() },
+  BNB: { ngn: 800000, timestamp: new Date().toISOString() },
+  ADA: { ngn: 600, timestamp: new Date().toISOString() },
+  SOL: { ngn: 180000, timestamp: new Date().toISOString() },
+  DOT: { ngn: 8000, timestamp: new Date().toISOString() },
+  MATIC: { ngn: 1200, timestamp: new Date().toISOString() }
+};
+
 const mockRates = {
   success: true,
   data: {
+    fiat: mockFiatRates,
+    crypto: mockCryptoRates,
     live: {
-      USD: { ngn: 1600, timestamp: new Date().toISOString() },
-      EUR: { ngn: 1750, timestamp: new Date().toISOString() },
-      GBP: { ngn: 2000, timestamp: new Date().toISOString() },
-      JPY: { ngn: 11, timestamp: new Date().toISOString() },
-      CAD: { ngn: 1200, timestamp: new Date().toISOString() },
-      AUD: { ngn: 1100, timestamp: new Date().toISOString() },
-      CHF: { ngn: 1800, timestamp: new Date().toISOString() },
-      CNY: { ngn: 220, timestamp: new Date().toISOString() },
-      BTC: { ngn: 65000000, timestamp: new Date().toISOString() },
-      ETH: { ngn: 4200000, timestamp: new Date().toISOString() },
-      BNB: { ngn: 800000, timestamp: new Date().toISOString() },
-      ADA: { ngn: 600, timestamp: new Date().toISOString() },
-      SOL: { ngn: 180000, timestamp: new Date().toISOString() },
-      DOT: { ngn: 8000, timestamp: new Date().toISOString() },
-      MATIC: { ngn: 1200, timestamp: new Date().toISOString() }
+      ...mockFiatRates,
+      ...mockCryptoRates
     }
   },
   timestamp: new Date().toISOString()
