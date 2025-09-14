@@ -34,7 +34,7 @@ const Hero: React.FC = () => {
   return (
     <div className="min-h-screen bg-gray-50">
       {/* Modern Hero Section - Aligned with Business Model */}
-      <div className="bg-brand-blue min-h-screen relative overflow-hidden flex items-center justify-center">
+      <div className="bg-brand-blue min-h-screen relative overflow-hidden flex items-center justify-center py-20">
         <div 
           className="absolute inset-0 bg-cover bg-center bg-no-repeat"
           style={{ backgroundImage: 'url(/hero-background.jpg.jpg)' }}
@@ -42,70 +42,29 @@ const Hero: React.FC = () => {
         <div className="absolute inset-0 bg-brand-blue/80"></div>
         <div className="absolute inset-0 bg-black/20"></div>
         
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="w-full text-center">
+        <div className="container mx-auto px-4 relative z-10 max-w-4xl">
+          <div className="text-center space-y-8">
             
-            <h1 className="text-6xl md:text-7xl lg:text-8xl font-black text-white mb-12 font-inter leading-tight">
-              The <span className="text-brand-green-light">Fastest</span> & <span className="text-brand-orange">Cheapest</span> Way to Send Money
+            <h1 className="text-4xl md:text-5xl lg:text-6xl font-black text-white font-inter leading-tight">
+              The <span className="text-brand-green-light">Fastest</span> & <span className="text-brand-orange">Cheapest</span><br />
+              Way to Send Money
             </h1>
             
-            <p className="text-2xl md:text-3xl lg:text-4xl text-white font-bold mb-16 max-w-5xl mx-auto leading-relaxed font-inter">
+            <p className="text-lg md:text-xl lg:text-2xl text-white/90 font-medium max-w-3xl mx-auto leading-relaxed font-inter">
               Your Nigerian gateway to instant global transfers, crypto conversions, and international payments with near-zero fees.
             </p>
 
-            {/* Modern CTA Buttons - Aligned with Business Model */}
-            <div className="flex flex-col sm:flex-row gap-8 justify-center items-center mb-12">
-              <Button 
-                size="lg" 
-                onClick={handleGetStarted}
-                className="bg-brand-orange hover:bg-brand-orange-dark text-white font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl font-inter"
-              >
-                Get Started
-              </Button>
-              
-              <Button 
-                size="lg" 
-                onClick={handleLearnMore}
-                className="bg-white text-brand-blue hover:bg-gray-100 font-black px-16 py-6 rounded-2xl shadow-2xl hover:shadow-3xl transition-all duration-300 transform hover:scale-110 border-0 text-xl font-inter"
-              >
-                How it Works
-              </Button>
-            </div>
-            
-            {/* Prominent Download Mobile App Section */}
-            <div className="bg-white/10 backdrop-blur-sm rounded-3xl p-8 max-w-2xl mx-auto border border-white/20">
-              <div className="flex items-center justify-center mb-6">
-                <Smartphone className="h-12 w-12 text-brand-green-light mr-4" />
-                <div className="text-left">
-                  <h3 className="text-2xl font-black text-white mb-2 font-inter">Download Mobile App</h3>
-                  <p className="text-white/90 text-lg font-medium">Get instant access on your phone</p>
-                </div>
-              </div>
-              
-              <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            {/* Download Mobile App */}
+            <div className="pt-4">
+              <div className="bg-white/10 backdrop-blur-sm rounded-2xl p-6 max-w-sm mx-auto border border-white/20">
                 <Button 
                   size="lg" 
                   onClick={handleDownloadApp}
-                  className="bg-brand-green hover:bg-brand-green-dark text-white font-black px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 border-0 text-lg font-inter flex items-center justify-center"
+                  className="bg-brand-green hover:bg-brand-green-dark text-white font-bold px-8 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 border-0 text-lg font-inter flex items-center justify-center w-full"
                 >
-                  <Download className="h-5 w-5 mr-2" />
-                  Download Now
+                  <Smartphone className="h-5 w-5 mr-3" />
+                  Download Mobile App
                 </Button>
-                
-                <div className="flex items-center justify-center space-x-4 text-white/80">
-                  <div className="flex items-center space-x-2">
-                    <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-                      <span className="text-xs font-bold">iOS</span>
-                    </div>
-                    <span className="text-sm">App Store</span>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <div className="w-8 h-8 bg-white/20 rounded-lg flex items-center justify-center">
-                      <span className="text-xs font-bold">AND</span>
-                    </div>
-                    <span className="text-sm">Google Play</span>
-                  </div>
-                </div>
               </div>
             </div>
           </div>
