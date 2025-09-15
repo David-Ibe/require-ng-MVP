@@ -49,11 +49,32 @@ const AuthContext = createContext<AuthContextType>({
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [isLoading, setIsLoading] = useState(true);
+  
+  // TEMPORARY: Demo mode check
+  const isDemoMode = window.location.search.includes('demo=true') || window.location.pathname.includes('/demo');
 
   // Check for existing session on app load
   useEffect(() => {
     const checkAuthStatus = () => {
       try {
+        // TEMPORARY: Demo mode bypass
+        if (isDemoMode) {
+          const demoUser: User = {
+            id: 'demo-user-123',
+            email: 'demo@require.ng',
+            firstName: 'Demo',
+            lastName: 'User',
+            phone: '+234-800-DEMO',
+            isVerified: true,
+            createdAt: new Date().toISOString(),
+            lastLogin: new Date().toISOString(),
+            profileImage: undefined
+          };
+          setUser(demoUser);
+          setIsLoading(false);
+          return;
+        }
+        
         // Check if user is stored in localStorage (in production, use secure storage)
         const storedUser = localStorage.getItem('user');
         const token = localStorage.getItem('token');
@@ -72,7 +93,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     };
 
     checkAuthStatus();
-  }, []);
+  }, [isDemoMode]);
 
   const login = async (email: string, password: string): Promise<boolean> => {
     setIsLoading(true);

@@ -10,6 +10,7 @@ import ScrollToTop from "@/components/ScrollToTop";
 import ChatBot from "@/components/ChatBot";
 
 import ErrorBoundary from "@/components/ErrorBoundary";
+import DemoBanner from "@/components/DemoBanner";
 import Index from "./pages/Index";
 import Dashboard from "./pages/Dashboard";
 import SignIn from "./pages/SignIn";
@@ -62,6 +63,8 @@ const App = () => (
             <Sonner />
             <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
               <ScrollToTop />
+              {/* TEMPORARY: Demo mode banner */}
+              {(window.location.search.includes('demo=true') || window.location.pathname.includes('/demo')) && <DemoBanner />}
               <Routes>
                 <Route path="/" element={<Index />} />
                 <Route path="/dashboard" element={

@@ -1,10 +1,19 @@
 import axios from 'axios';
+import { demoWalletAPI } from './demoWalletService';
 
-// Create axios instance pointing directly to backend server
+// Create axios instance with environment-based URL
 const api = axios.create({
-  baseURL: 'http://localhost:5000/api',
+  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
   timeout: 30000,
 });
+
+// TEMPORARY: Check if in demo mode
+const isDemoMode = () => {
+  if (typeof window !== 'undefined') {
+    return window.location.search.includes('demo=true') || window.location.pathname.includes('/demo');
+  }
+  return false;
+};
 
 // Function to handle automatic logout on 401 errors
 const handleUnauthorized = () => {
@@ -116,14 +125,25 @@ export const exchangeRatesAPI = {
 // Wallet API
 export const walletAPI = {
   getMe: async () => {
+    // TEMPORARY: Use demo data in demo mode
+    if (isDemoMode()) {
+      console.log('🔄 Using demo wallet data...');
+      return demoWalletAPI.getMe();
+    }
+    
     console.log('🔄 Fetching wallet data from API...');
     const response = await api.get('/wallets/me');
     return response;
   },
   createWallet: (cryptoType: string) => api.post('/wallets/create', { cryptoType }),
   getBalance: (cryptoType: string) => api.get(`/wallets/balance/${cryptoType}`),
-  send: (fromCurrency: string, toAddress: string, amount: number) => 
-    api.post('/wallets/send', { fromCurrency, toAddress, amount }),
+  send: (fromCurrency: string, toAddress: string, amount: number) => {
+    // TEMPORARY: Use demo data in demo mode
+    if (isDemoMode()) {
+      return demoWalletAPI.send(fromCurrency, toAddress, amount);
+    }
+    return api.post('/wallets/send', { fromCurrency, toAddress, amount });
+  },
   swap: (data: { fromCurrency: string; toCurrency: string; amount: number; rate: number }) =>
     api.post('/wallets/swap', data),
   getSupportedCryptos: () => api.get('/wallets/supported-cryptos'),
@@ -177,10 +197,27 @@ export const walletAPI = {
     if (toCurrency) params.append('to', toCurrency);
     return api.get(`/wallets/exchange-rates?${params.toString()}`);
   },
-  createDefaultWallets: () => api.post('/wallets/create-defaults'),
-  createDefaults: () => api.post('/wallets/create-defaults'),
-  simulateDeposit: (currency: string, amount: number) => 
-    api.post('/wallets/simulate-deposit', { currency, amount })
+  createDefaultWallets: () => {
+    // TEMPORARY: Use demo data in demo mode
+    if (isDemoMode()) {
+      return demoWalletAPI.createDefaultWallets();
+    }
+    return api.post('/wallets/create-defaults');
+  },
+  createDefaults: () => {
+    // TEMPORARY: Use demo data in demo mode
+    if (isDemoMode()) {
+      return demoWalletAPI.createDefaultWallets();
+    }
+    return api.post('/wallets/create-defaults');
+  },
+  simulateDeposit: (currency: string, amount: number) => {
+    // TEMPORARY: Use demo data in demo mode
+    if (isDemoMode()) {
+      return demoWalletAPI.simulateDeposit(currency, amount);
+    }
+    return api.post('/wallets/simulate-deposit', { currency, amount });
+  }
 };
 
 // Deposits API
