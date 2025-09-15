@@ -35,6 +35,8 @@ const SUPPORTED_CRYPTOCURRENCIES = {
   'BNB': { name: 'BNB Smart Chain', network: 'bsc', decimals: 18 },
   'USDT': { name: 'Tether USD', network: 'ethereum', decimals: 6 },
   'USDC': { name: 'USD Coin', network: 'ethereum', decimals: 6 },
+  'XRP': { name: 'XRP', network: 'xrpl', decimals: 6 },
+  'DOGE': { name: 'Dogecoin', network: 'dogecoin', decimals: 8 },
   'ADA': { name: 'Cardano', network: 'cardano', decimals: 6 },
   'SOL': { name: 'Solana', network: 'solana', decimals: 9 },
   'MATIC': { name: 'Polygon', network: 'polygon', decimals: 18 },

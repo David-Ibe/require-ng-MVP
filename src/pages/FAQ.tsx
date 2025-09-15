@@ -47,7 +47,7 @@ const FAQ = () => {
     {
       id: "crypto-1",
       question: "How do I sell my cryptocurrency?",
-      answer: "Go to 'Sell Crypto', select your cryptocurrency, enter the amount, and choose your Nigerian bank account. Conversion happens instantly at current market rates.",
+      answer: "Go to 'Multi-Currency Wallet', select your cryptocurrency, enter the amount, and choose your Nigerian bank account. Conversion happens instantly at current market rates.",
       category: "crypto"
     },
     {

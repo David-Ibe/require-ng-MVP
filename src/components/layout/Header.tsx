@@ -112,7 +112,7 @@ const Header = () => {
                  className="flex items-center space-x-2 text-brand-charcoal hover:text-brand-green hover:bg-brand-green/10 font-inter"
                >
                  <Wallet className="h-4 w-4" />
-                 <span>Dashboard</span>
+                 <span>Wallet</span>
                </Button>
              </Link>
            </div>
@@ -254,7 +254,7 @@ const Header = () => {
                 onClick={() => setIsMobileMenuOpen(false)}
               >
                 <Wallet className="h-5 w-5 text-brand-green" />
-                <span className="font-medium">Dashboard</span>
+                <span className="font-medium">Wallet</span>
               </Link>
             </div>
 

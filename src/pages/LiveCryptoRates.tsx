@@ -31,6 +31,8 @@ const LiveCryptoRates: React.FC = () => {
     { symbol: 'BNB', name: 'BNB Smart Chain', pair: 'BNB/USD', fallbackPrice: 919.19 },
     { symbol: 'USDT', name: 'Tether USD', pair: 'USDT/USD', fallbackPrice: 1.00 },
     { symbol: 'USDC', name: 'USD Coin', pair: 'USDC/USD', fallbackPrice: 1.00 },
+    { symbol: 'XRP', name: 'XRP', pair: 'XRP/USD', fallbackPrice: 2.15 },
+    { symbol: 'DOGE', name: 'Dogecoin', pair: 'DOGE/USD', fallbackPrice: 0.38 },
     { symbol: 'ADA', name: 'Cardano', pair: 'ADA/USD', fallbackPrice: 1.05 },
     { symbol: 'SOL', name: 'Solana', pair: 'SOL/USD', fallbackPrice: 236.29 },
     { symbol: 'MATIC', name: 'Polygon', pair: 'MATIC/USD', fallbackPrice: 0.65 },
@@ -42,7 +44,9 @@ const LiveCryptoRates: React.FC = () => {
   const fiatList = [
     { symbol: 'USD/NGN', name: 'US Dollar to Naira', rate: rates['USD']?.ngn || 0 },
     { symbol: 'EUR/NGN', name: 'Euro to Naira', rate: rates['EUR']?.ngn || 0 },
-    { symbol: 'GBP/NGN', name: 'British Pound to Naira', rate: rates['GBP']?.ngn || 0 }
+    { symbol: 'GBP/NGN', name: 'British Pound to Naira', rate: rates['GBP']?.ngn || 0 },
+    { symbol: 'CAD/NGN', name: 'Canadian Dollar to Naira', rate: rates['CAD']?.ngn || 0 },
+    { symbol: 'AUD/NGN', name: 'Australian Dollar to Naira', rate: rates['AUD']?.ngn || 0 }
   ];
 
   const formatPrice = (price: number): string => {

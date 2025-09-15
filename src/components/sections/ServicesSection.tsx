@@ -335,7 +335,7 @@ const ServicesSection = () => {
                 <Send className="h-6 w-6 text-white" />
               </div>
               <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-inter">Send Money Worldwide</h3>
-              <p className="text-sm text-brand-charcoal-light mb-3">Global transfers with near-zero fees, powered by blockchain.</p>
+              <p className="text-sm text-brand-charcoal-light mb-3">Cross-border remittance service with fast bank-to-bank transfers and competitive exchange rates.</p>
               <Button 
                 onClick={() => {
                   console.log('Require Pay button clicked');
@@ -358,8 +358,8 @@ const ServicesSection = () => {
               <div className="w-12 h-12 bg-brand-green rounded-xl flex items-center justify-center mx-auto mb-3">
                 <Coins className="h-6 w-6 text-white" />
               </div>
-              <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-inter">Sell Your Crypto</h3>
-              <p className="text-sm text-brand-charcoal-light mb-3">Instantly convert crypto to Nigerian Naira with live exchange rates.</p>
+              <h3 className="text-xl font-bold text-brand-charcoal-dark mb-2 font-inter">Multi-Currency Wallet</h3>
+              <p className="text-sm text-brand-charcoal-light mb-3">Store, manage, and trade multiple cryptocurrencies from a unified wallet interface.</p>
               <Button 
                 onClick={() => {
                   console.log('Require Trade button clicked');

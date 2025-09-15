@@ -184,6 +184,20 @@ class ExchangeRateService {
             volume_24h: 0,
             market_cap: 0
           },
+          XRP: {
+            USD: 2.15,
+            NGN: 2.15 * 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          },
+          DOGE: {
+            USD: 0.38,
+            NGN: 0.38 * 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          },
           TRX: {
             USD: 0.08,
             NGN: 0.08 * 1600,

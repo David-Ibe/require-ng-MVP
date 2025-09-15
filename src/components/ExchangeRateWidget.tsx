@@ -42,7 +42,11 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   const fiatList = [
     { symbol: 'USD/NGN', name: 'US Dollar to Naira', rate: rates['USD']?.ngn || 1600.00 },
     { symbol: 'EUR/NGN', name: 'Euro to Naira', rate: rates['EUR']?.ngn || 1875.72 },
-    { symbol: 'GBP/NGN', name: 'British Pound to Naira', rate: rates['GBP']?.ngn || 2168.46 }
+    { symbol: 'GBP/NGN', name: 'British Pound to Naira', rate: rates['GBP']?.ngn || 2168.46 },
+    { symbol: 'CAD/NGN', name: 'Canadian Dollar to Naira', rate: rates['CAD']?.ngn || 1185.19 },
+    { symbol: 'AUD/NGN', name: 'Australian Dollar to Naira', rate: rates['AUD']?.ngn || 1066.67 },
+    { symbol: 'JPY/NGN', name: 'Japanese Yen to Naira', rate: rates['JPY']?.ngn || 10.67 },
+    { symbol: 'CHF/NGN', name: 'Swiss Franc to Naira', rate: rates['CHF']?.ngn || 1777.78 }
   ];
 
   // Supported cryptocurrencies (matching backend with fallback prices)
@@ -51,6 +55,8 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
     { symbol: 'ETH', name: 'Ethereum', fallbackPrice: 4529.40 },
     { symbol: 'BNB', name: 'BNB', fallbackPrice: 919.19 },
     { symbol: 'USDT', name: 'Tether', fallbackPrice: 1.00 },
+    { symbol: 'XRP', name: 'XRP', fallbackPrice: 2.15 },
+    { symbol: 'DOGE', name: 'Dogecoin', fallbackPrice: 0.38 },
     { symbol: 'SOL', name: 'Solana', fallbackPrice: 236.29 }
   ];
 
