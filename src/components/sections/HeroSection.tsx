@@ -55,13 +55,22 @@ const Hero: React.FC = () => {
             </p>
 
             {/* Open Account Button */}
-            <div className="pt-8">
+            <div className="pt-8 flex flex-col sm:flex-row items-center justify-center space-y-4 sm:space-y-0 sm:space-x-4">
               <Button 
                 size="lg" 
                 onClick={handleGetStarted}
                 className="bg-brand-orange hover:bg-brand-orange-dark text-white font-bold px-12 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 border-0 text-lg font-inter"
               >
                 Open an Account
+              </Button>
+              
+              {/* Demo Button */}
+              <Button 
+                size="lg" 
+                onClick={() => window.location.href = '/dashboard?demo=true'}
+                className="bg-brand-green hover:bg-brand-green-dark text-white font-bold px-12 py-4 rounded-xl shadow-xl hover:shadow-2xl transition-all duration-300 transform hover:scale-105 border-0 text-lg font-inter"
+              >
+                Try Demo
               </Button>
             </div>
 
