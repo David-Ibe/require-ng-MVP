@@ -66,8 +66,6 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center">
-            <TrendingUp className="h-5 w-5 text-blue-600 mr-3" />
-            <h3 className="text-xl font-semibold text-gray-900">Live Rates</h3>
           </div>
           
           <div className="flex items-center space-x-3">
