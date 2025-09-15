@@ -313,17 +313,6 @@ const SignIn = () => {
             </CardContent>
           </Card>
 
-          {/* Demo Credentials Note - Remove in production */}
-          <div className="mt-6 p-4 bg-gray-50 border border-gray-200 rounded-lg">
-            <h4 className="text-sm font-medium text-gray-900 mb-2">Demo Account</h4>
-            <p className="text-xs text-gray-600 mb-2">
-              You can use the test account created during setup:
-            </p>
-            <div className="text-xs text-gray-700 space-y-1">
-              <p><strong>Email:</strong> newuser@test.com</p>
-              <p><strong>Password:</strong> password123</p>
-            </div>
-          </div>
         </div>
       </main>
 
