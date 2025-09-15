@@ -4,7 +4,7 @@
  */
 exports.up = function(knex) {
   return knex.schema.createTable('users', function(table) {
-    table.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
+    table.increments('id').primary();
     table.string('email').unique().notNullable();
     table.string('phone_number').unique();
     table.string('password_hash').notNullable();
@@ -18,30 +18,30 @@ exports.up = function(knex) {
     table.string('postal_code');
     
     // KYC Status
-    table.enum('kyc_status', ['pending', 'in_progress', 'approved', 'rejected']).defaultTo('pending');
+    table.string('kyc_status').defaultTo('pending'); // SQLite doesn't support enums
     table.text('kyc_rejection_reason');
-    table.timestamp('kyc_verified_at');
+    table.datetime('kyc_verified_at');
     
     // Account Status
-    table.enum('status', ['active', 'suspended', 'deactivated']).defaultTo('active');
+    table.string('status').defaultTo('active'); // SQLite doesn't support enums
     table.boolean('email_verified').defaultTo(false);
     table.boolean('phone_verified').defaultTo(false);
-    table.timestamp('email_verified_at');
-    table.timestamp('phone_verified_at');
+    table.datetime('email_verified_at');
+    table.datetime('phone_verified_at');
     
     // 2FA Settings
     table.boolean('two_fa_enabled').defaultTo(false);
     table.string('two_fa_secret');
-    table.json('backup_codes');
+    table.text('backup_codes'); // SQLite doesn't have native JSON, use TEXT
     
     // Security
-    table.timestamp('last_login_at');
+    table.datetime('last_login_at');
     table.string('last_login_ip');
     table.integer('failed_login_attempts').defaultTo(0);
-    table.timestamp('locked_until');
+    table.datetime('locked_until');
     
     // Metadata
-    table.json('metadata'); // For storing additional user preferences/settings
+    table.text('metadata'); // For storing additional user preferences/settings as JSON string
     table.timestamps(true, true);
     
     // Indexes

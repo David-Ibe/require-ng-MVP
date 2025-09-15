@@ -1,290 +1,425 @@
-import { useState } from "react";
-import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Link, useNavigate, useLocation } from "react-router-dom";
-import { ArrowLeft, Eye, EyeOff, Mail, Lock, User, Phone, CheckCircle } from "lucide-react";
-import Header from "@/components/layout/Header";
-import Footer from "@/components/layout/Footer";
-import { useScrollToTop } from "@/hooks";
+import React, { useState } from 'react';
+import { useNavigate, Link } from 'react-router-dom';
+import { Button } from '@/components/ui/Button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Alert, AlertDescription } from '@/components/ui/alert';
+import { useAuth } from '@/contexts/AuthContext';
+import { useScrollToTop } from '@/hooks';
+import Header from '@/components/layout/Header';
+import Footer from '@/components/layout/Footer';
+import { 
+  Eye, 
+  EyeOff, 
+  Mail, 
+  Lock, 
+  User, 
+  Phone, 
+  CheckCircle,
+  AlertCircle,
+  ArrowLeft,
+  Loader2
+} from 'lucide-react';
+import { toast } from 'sonner';
+
+interface FormData {
+  firstName: string;
+  lastName: string;
+  email: string;
+  phone: string;
+  password: string;
+  confirmPassword: string;
+  agreeToTerms: boolean;
+}
+
+interface FormErrors {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  password?: string;
+  confirmPassword?: string;
+  agreeToTerms?: string;
+}
 
 const SignUp = () => {
-  const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({
-    firstName: "",
-    lastName: "",
-    email: "",
-    phone: "",
-    password: "",
-    confirmPassword: "",
-    agreeToTerms: false
-  });
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
   const navigate = useNavigate();
-  const location = useLocation();
-  
-  // Get transaction data from location state
-  const transactionData = location.state?.data;
-  const service = location.state?.service;
+  const { register, isLoading } = useAuth();
   
   // Scroll to top when component mounts
   useScrollToTop();
 
-  const handleInputChange = (field: string, value: string | boolean) => {
+  const [formData, setFormData] = useState<FormData>({
+    firstName: '',
+    lastName: '',
+    email: '',
+    phone: '',
+    password: '',
+    confirmPassword: '',
+    agreeToTerms: false
+  });
+
+  const [formErrors, setFormErrors] = useState<FormErrors>({});
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const handleInputChange = (field: keyof FormData, value: string | boolean) => {
     setFormData(prev => ({
       ...prev,
       [field]: value
     }));
-  };
-
-  const nextStep = () => {
-    if (step < 2) setStep(step + 1);
-  };
-
-  const prevStep = () => {
-    if (step > 1) setStep(step - 1);
-  };
-
-  const handleSignUp = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setIsLoading(true);
     
-    setTimeout(() => {
-      setIsLoading(false);
-      
-      // If there's transaction data, continue the transaction
-      if (transactionData && service) {
-        navigate("/continue-transaction", { 
-          state: { 
-            service, 
-            data: transactionData,
-            fromAuth: true 
-          } 
-        });
-      } else {
-        navigate("/dashboard");
-      }
-    }, 2000);
+    // Clear error for this field when user starts typing
+    if (formErrors[field]) {
+      setFormErrors(prev => ({
+        ...prev,
+        [field]: undefined
+      }));
+    }
   };
 
-  const isStep1Valid = formData.firstName && formData.lastName && formData.email && formData.phone;
-  const isStep2Valid = formData.password && formData.confirmPassword && formData.password === formData.confirmPassword && formData.agreeToTerms;
+  const validateForm = (): boolean => {
+    const errors: FormErrors = {};
+
+    // First name validation
+    if (!formData.firstName.trim()) {
+      errors.firstName = 'First name is required';
+    } else if (formData.firstName.trim().length < 2) {
+      errors.firstName = 'First name must be at least 2 characters';
+    }
+
+    // Last name validation
+    if (!formData.lastName.trim()) {
+      errors.lastName = 'Last name is required';
+    } else if (formData.lastName.trim().length < 2) {
+      errors.lastName = 'Last name must be at least 2 characters';
+    }
+
+    // Email validation
+    if (!formData.email.trim()) {
+      errors.email = 'Email is required';
+    } else {
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(formData.email)) {
+        errors.email = 'Please enter a valid email address';
+      }
+    }
+
+    // Phone validation (optional but if provided, should be valid)
+    if (formData.phone.trim() && formData.phone.trim().length < 10) {
+      errors.phone = 'Please enter a valid phone number';
+    }
+
+    // Password validation
+    if (!formData.password) {
+      errors.password = 'Password is required';
+    } else if (formData.password.length < 6) {
+      errors.password = 'Password must be at least 6 characters long';
+    }
+
+    // Confirm password validation
+    if (!formData.confirmPassword) {
+      errors.confirmPassword = 'Please confirm your password';
+    } else if (formData.password !== formData.confirmPassword) {
+      errors.confirmPassword = 'Passwords do not match';
+    }
+
+    // Terms agreement validation
+    if (!formData.agreeToTerms) {
+      errors.agreeToTerms = 'You must agree to the terms and conditions';
+    }
+
+    setFormErrors(errors);
+    return Object.keys(errors).length === 0;
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    
+    if (!validateForm()) {
+      toast.error('Please fix the errors in the form');
+      return;
+    }
+
+    setIsSubmitting(true);
+    
+    try {
+      const success = await register({
+        firstName: formData.firstName.trim(),
+        lastName: formData.lastName.trim(),
+        email: formData.email.trim().toLowerCase(),
+        phone: formData.phone.trim() || undefined,
+        password: formData.password
+      });
+
+      if (success) {
+        toast.success('Account created successfully!');
+        // Redirect to dashboard or intended page
+        navigate('/dashboard');
+      }
+    } catch (error) {
+      console.error('Registration error:', error);
+      toast.error('Failed to create account. Please try again.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col">
+    <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-purple-50">
       <Header />
-
-      <main className="flex-1 flex items-center justify-center px-4 py-6">
+      
+      <main className="flex-1 flex items-center justify-center px-4 py-12">
         <div className="w-full max-w-md">
-          {/* Progress Steps */}
-          <div className="flex justify-center mb-6">
-            <div className="flex items-center space-x-3">
-              {[1, 2].map((i) => (
-                <div key={i} className="flex items-center">
-                  <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 font-bold text-sm ${
-                    step >= i ? 'bg-brand-blue text-white border-brand-blue' : 'bg-gray-100 text-brand-charcoal-light border-gray-200'
-                  }`}>
-                    {step > i ? <CheckCircle className="h-4 w-4" /> : i}
-                  </div>
-                  {i < 2 && (
-                    <div className={`w-8 h-1 mx-2 rounded-full ${step > i ? 'bg-brand-blue' : 'bg-gray-200'}`}></div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+          {/* Back Button */}
+          <Button
+            variant="ghost"
+            onClick={() => navigate(-1)}
+            className="mb-6 hover:bg-gray-100"
+          >
+            <ArrowLeft className="h-4 w-4 mr-2" />
+            Back
+          </Button>
 
-          <Card className="rounded-xl shadow-md border border-gray-200">
-            <CardHeader className="text-center p-5">
-              <div className="w-10 h-10 bg-brand-blue rounded-lg flex items-center justify-center mx-auto mb-3">
-                <User className="h-5 w-5 text-white" />
-              </div>
-              <CardTitle className="text-xl font-bold text-brand-charcoal-dark mb-1">
-                {step === 1 ? "Create Account" : "Set Password"}
+          <Card className="shadow-lg border-0">
+            <CardHeader className="text-center pb-6">
+              <CardTitle className="text-2xl font-bold text-gray-900">
+                Create Your Account
               </CardTitle>
-              <CardDescription className="text-brand-charcoal-light text-sm">
-                {step === 1 ? "Enter your information" : "Secure your account"}
+              <CardDescription className="text-gray-600">
+                Join Require.ng and start managing your finances securely
               </CardDescription>
             </CardHeader>
 
-            <CardContent className="p-5">
-              {step === 1 ? (
-                <form onSubmit={(e) => { e.preventDefault(); nextStep(); }} className="space-y-4">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <Label htmlFor="firstName" className="text-sm font-medium text-brand-charcoal-dark">
-                        First Name
-                      </Label>
+            <CardContent className="space-y-6">
+              <form onSubmit={handleSubmit} className="space-y-4">
+                {/* Name Fields */}
+                <div className="grid grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <Label htmlFor="firstName" className="text-sm font-medium text-gray-700">
+                      First Name *
+                    </Label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                       <Input
                         id="firstName"
                         type="text"
                         placeholder="John"
                         value={formData.firstName}
-                        onChange={(e) => handleInputChange("firstName", e.target.value)}
-                        className="h-10 mt-1"
-                        required
+                        onChange={(e) => handleInputChange('firstName', e.target.value)}
+                        className={`pl-10 ${formErrors.firstName ? 'border-red-500' : ''}`}
+                        disabled={isSubmitting}
                       />
                     </div>
-                    <div>
-                      <Label htmlFor="lastName" className="text-sm font-medium text-brand-charcoal-dark">
-                        Last Name
-                      </Label>
+                    {formErrors.firstName && (
+                      <p className="text-sm text-red-600 flex items-center">
+                        <AlertCircle className="h-3 w-3 mr-1" />
+                        {formErrors.firstName}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="lastName" className="text-sm font-medium text-gray-700">
+                      Last Name *
+                    </Label>
+                    <div className="relative">
+                      <User className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
                       <Input
                         id="lastName"
                         type="text"
                         placeholder="Doe"
                         value={formData.lastName}
-                        onChange={(e) => handleInputChange("lastName", e.target.value)}
-                        className="h-10 mt-1"
-                        required
+                        onChange={(e) => handleInputChange('lastName', e.target.value)}
+                        className={`pl-10 ${formErrors.lastName ? 'border-red-500' : ''}`}
+                        disabled={isSubmitting}
                       />
                     </div>
+                    {formErrors.lastName && (
+                      <p className="text-sm text-red-600 flex items-center">
+                        <AlertCircle className="h-3 w-3 mr-1" />
+                        {formErrors.lastName}
+                      </p>
+                    )}
                   </div>
+                </div>
 
-                  <div>
-                    <Label htmlFor="email" className="text-sm font-medium text-brand-charcoal-dark">
-                      Email Address
-                    </Label>
-                    <div className="relative mt-1">
-                      <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                      <Input
-                        id="email"
-                        type="email"
-                        placeholder="john@example.com"
-                        value={formData.email}
-                        onChange={(e) => handleInputChange("email", e.target.value)}
-                        className="h-10 pl-10"
-                        required
-                      />
-                    </div>
+                {/* Email Field */}
+                <div className="space-y-2">
+                  <Label htmlFor="email" className="text-sm font-medium text-gray-700">
+                    Email Address *
+                  </Label>
+                  <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Input
+                      id="email"
+                      type="email"
+                      placeholder="john.doe@example.com"
+                      value={formData.email}
+                      onChange={(e) => handleInputChange('email', e.target.value)}
+                      className={`pl-10 ${formErrors.email ? 'border-red-500' : ''}`}
+                      disabled={isSubmitting}
+                    />
                   </div>
+                  {formErrors.email && (
+                    <p className="text-sm text-red-600 flex items-center">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      {formErrors.email}
+                    </p>
+                  )}
+                </div>
 
-                  <div>
-                    <Label htmlFor="phone" className="text-sm font-medium text-brand-charcoal-dark">
-                      Phone Number
-                    </Label>
-                    <div className="relative mt-1">
-                      <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                      <Input
-                        id="phone"
-                        type="tel"
-                        placeholder="+234 801 234 5678"
-                        value={formData.phone}
-                        onChange={(e) => handleInputChange("phone", e.target.value)}
-                        className="h-10 pl-10"
-                        required
-                      />
-                    </div>
+                {/* Phone Field */}
+                <div className="space-y-2">
+                  <Label htmlFor="phone" className="text-sm font-medium text-gray-700">
+                    Phone Number (Optional)
+                  </Label>
+                  <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Input
+                      id="phone"
+                      type="tel"
+                      placeholder="+234 123 456 7890"
+                      value={formData.phone}
+                      onChange={(e) => handleInputChange('phone', e.target.value)}
+                      className={`pl-10 ${formErrors.phone ? 'border-red-500' : ''}`}
+                      disabled={isSubmitting}
+                    />
                   </div>
+                  {formErrors.phone && (
+                    <p className="text-sm text-red-600 flex items-center">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      {formErrors.phone}
+                    </p>
+                  )}
+                </div>
 
-                  <Button
-                    type="submit"
-                    disabled={!isStep1Valid}
-                    className="w-full h-10 bg-brand-blue hover:bg-brand-blue/90 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    Continue
-                  </Button>
-                </form>
-              ) : (
-                <form onSubmit={handleSignUp} className="space-y-4">
-                  <div>
-                    <Label htmlFor="password" className="text-sm font-medium text-brand-charcoal-dark">
-                      Password
-                    </Label>
-                    <div className="relative mt-1">
-                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                      <Input
-                        id="password"
-                        type={showPassword ? "text" : "password"}
-                        placeholder="Create a strong password"
-                        value={formData.password}
-                        onChange={(e) => handleInputChange("password", e.target.value)}
-                        className="h-10 pl-10 pr-10"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowPassword(!showPassword)}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                      >
-                        {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
+                {/* Password Field */}
+                <div className="space-y-2">
+                  <Label htmlFor="password" className="text-sm font-medium text-gray-700">
+                    Password *
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Input
+                      id="password"
+                      type={showPassword ? "text" : "password"}
+                      placeholder="Enter your password"
+                      value={formData.password}
+                      onChange={(e) => handleInputChange('password', e.target.value)}
+                      className={`pl-10 pr-10 ${formErrors.password ? 'border-red-500' : ''}`}
+                      disabled={isSubmitting}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword(!showPassword)}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
+                  {formErrors.password && (
+                    <p className="text-sm text-red-600 flex items-center">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      {formErrors.password}
+                    </p>
+                  )}
+                  <p className="text-xs text-gray-500">
+                    Password must be at least 6 characters long
+                  </p>
+                </div>
 
-                  <div>
-                    <Label htmlFor="confirmPassword" className="text-sm font-medium text-brand-charcoal-dark">
-                      Confirm Password
-                    </Label>
-                    <div className="relative mt-1">
-                      <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
-                      <Input
-                        id="confirmPassword"
-                        type={showConfirmPassword ? "text" : "password"}
-                        placeholder="Confirm your password"
-                        value={formData.confirmPassword}
-                        onChange={(e) => handleInputChange("confirmPassword", e.target.value)}
-                        className="h-10 pl-10 pr-10"
-                        required
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                        className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                      >
-                        {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                      </button>
-                    </div>
+                {/* Confirm Password Field */}
+                <div className="space-y-2">
+                  <Label htmlFor="confirmPassword" className="text-sm font-medium text-gray-700">
+                    Confirm Password *
+                  </Label>
+                  <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 h-4 w-4" />
+                    <Input
+                      id="confirmPassword"
+                      type={showConfirmPassword ? "text" : "password"}
+                      placeholder="Confirm your password"
+                      value={formData.confirmPassword}
+                      onChange={(e) => handleInputChange('confirmPassword', e.target.value)}
+                      className={`pl-10 pr-10 ${formErrors.confirmPassword ? 'border-red-500' : ''}`}
+                      disabled={isSubmitting}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirmPassword(!showConfirmPassword)}
+                      className="absolute right-3 top-1/2 transform -translate-y-1/2 text-gray-400 hover:text-gray-600"
+                    >
+                      {showConfirmPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                    </button>
                   </div>
+                  {formErrors.confirmPassword && (
+                    <p className="text-sm text-red-600 flex items-center">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      {formErrors.confirmPassword}
+                    </p>
+                  )}
+                </div>
 
-                  <div className="flex items-start space-x-2">
-                    <input
-                      type="checkbox"
+                {/* Terms and Conditions */}
+                <div className="space-y-2">
+                  <div className="flex items-start space-x-3">
+                    <Checkbox
                       id="agreeToTerms"
                       checked={formData.agreeToTerms}
-                      onChange={(e) => handleInputChange("agreeToTerms", e.target.checked)}
-                      className="mt-1 h-4 w-4 text-brand-blue border-gray-300 rounded focus:ring-brand-blue"
-                      required
+                      onCheckedChange={(checked) => handleInputChange('agreeToTerms', checked === true)}
+                      className={formErrors.agreeToTerms ? 'border-red-500' : ''}
+                      disabled={isSubmitting}
                     />
-                    <Label htmlFor="agreeToTerms" className="text-xs text-brand-charcoal-light">
-                      I agree to the{" "}
-                      <Link to="/terms" className="text-brand-blue hover:underline">
-                        Terms of Service
-                      </Link>{" "}
-                      and{" "}
-                      <Link to="/privacy" className="text-brand-blue hover:underline">
-                        Privacy Policy
-                      </Link>
-                    </Label>
+                    <div className="text-sm">
+                      <Label htmlFor="agreeToTerms" className="text-gray-700 cursor-pointer">
+                        I agree to the{' '}
+                        <Link to="/terms-of-service" className="text-blue-600 hover:underline">
+                          Terms of Service
+                        </Link>{' '}
+                        and{' '}
+                        <Link to="/privacy-policy" className="text-blue-600 hover:underline">
+                          Privacy Policy
+                        </Link>
+                      </Label>
+                    </div>
                   </div>
+                  {formErrors.agreeToTerms && (
+                    <p className="text-sm text-red-600 flex items-center">
+                      <AlertCircle className="h-3 w-3 mr-1" />
+                      {formErrors.agreeToTerms}
+                    </p>
+                  )}
+                </div>
 
-                  <div className="flex space-x-3">
-                    <Button
-                      type="button"
-                      onClick={prevStep}
-                      variant="outline"
-                      className="flex-1 h-10 border-gray-300 text-gray-700 hover:bg-gray-50"
-                    >
-                      Back
-                    </Button>
-                    <Button
-                      type="submit"
-                      disabled={!isStep2Valid || isLoading}
-                      className="flex-1 h-10 bg-brand-blue hover:bg-brand-blue/90 text-white font-medium rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                    >
-                      {isLoading ? "Creating Account..." : "Create Account"}
-                    </Button>
-                  </div>
-                </form>
-              )}
+                {/* Submit Button */}
+                <Button
+                  type="submit"
+                  className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3"
+                  disabled={isSubmitting || isLoading}
+                >
+                  {isSubmitting || isLoading ? (
+                    <>
+                      <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                      Creating Account...
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle className="h-4 w-4 mr-2" />
+                      Create Account
+                    </>
+                  )}
+                </Button>
+              </form>
 
-              <div className="mt-4 text-center">
-                <p className="text-sm text-brand-charcoal-light">
-                  Already have an account?{" "}
-                  <Link to="/signin" className="text-brand-blue hover:underline font-medium">
+              {/* Sign In Link */}
+              <div className="text-center pt-4">
+                <p className="text-sm text-gray-600">
+                  Already have an account?{' '}
+                  <Link to="/signin" className="text-blue-600 hover:underline font-medium">
                     Sign In
                   </Link>
                 </p>
@@ -293,7 +428,7 @@ const SignUp = () => {
           </Card>
         </div>
       </main>
-      
+
       <Footer />
     </div>
   );

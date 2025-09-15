@@ -4,6 +4,10 @@ import path from "path";
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  optimizeDeps: {
+    force: true, // Force re-optimization of dependencies
+    include: ['qrcode'] // Explicitly include new dependency
+  },
   server: {
     host: "::",
     port: 8080,

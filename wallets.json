@@ -1,0 +1,65 @@
+{
+  "wallets": [
+    {
+      "id": 1,
+      "userId": 4,
+      "currency": "BTC",
+      "name": "Bitcoin",
+      "network": "bitcoin",
+      "address": "172c10d9cbc7992e727f735bc0def66678",
+      "balance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-15T09:50:22.839Z",
+      "updatedAt": "2025-09-15T09:50:22.839Z"
+    },
+    {
+      "id": 2,
+      "userId": 4,
+      "currency": "ETH",
+      "name": "Ethereum",
+      "network": "ethereum",
+      "address": "0x45ede252c710f656fbb310268fb4543232fe04c2",
+      "balance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-15T09:50:22.843Z",
+      "updatedAt": "2025-09-15T09:50:22.843Z"
+    },
+    {
+      "id": 3,
+      "userId": 4,
+      "currency": "BNB",
+      "name": "BNB Smart Chain",
+      "network": "bsc",
+      "address": "0x424a20fe44719aa4a59dba20ee269d6d135e20bb",
+      "balance": 0.007182072501830269,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-15T09:50:22.845Z",
+      "updatedAt": "2025-09-15T10:30:48.805Z"
+    },
+    {
+      "id": 4,
+      "userId": 4,
+      "currency": "USDT",
+      "name": "Tether USD",
+      "network": "ethereum",
+      "address": "0xf1f9f8fd458635296bf63a973128267a45158217",
+      "balance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-15T09:50:22.846Z",
+      "updatedAt": "2025-09-15T09:50:22.846Z"
+    },
+    {
+      "id": 5,
+      "userId": 4,
+      "currency": "USDC",
+      "name": "USD Coin",
+      "network": "ethereum",
+      "address": "0x1de7f25ce56094869244cc65c1720a3a7a9ebba1",
+      "balance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-15T09:50:22.848Z",
+      "updatedAt": "2025-09-15T09:50:22.848Z"
+    }
+  ],
+  "nextId": 6
+}

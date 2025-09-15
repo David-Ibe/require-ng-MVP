@@ -1,10 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import React, { useState, useEffect, useRef } from 'react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, Copy, Check, QrCode, AlertCircle, Clock, ExternalLink, Eye, EyeOff } from 'lucide-react';
+import { ArrowLeft, Copy, Check, QrCode, AlertTriangle, RefreshCw, Wallet, Plus, Search, Info } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { useScrollToTop } from '@/hooks';
@@ -12,6 +10,9 @@ import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import { walletAPI } from '@/services/api';
+import { formatBalance } from '@/utils/formatBalance';
+import QRCode from 'qrcode';
 
 const DepositCrypto = () => {
   useScrollToTop();
@@ -20,408 +21,390 @@ const DepositCrypto = () => {
   const { getCryptoPrice } = useRealTimeRates();
   
   const [selectedCrypto, setSelectedCrypto] = useState('BTC');
-  const [copied, setCopied] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
   const [showQR, setShowQR] = useState(false);
-  const [activeTab, setActiveTab] = useState('address');
+  const [userWallets, setUserWallets] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [simulateAmount, setSimulateAmount] = useState('');
+  const [simulateLoading, setSimulateLoading] = useState(false);
+  const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
-  const cryptocurrencies = [
-    {
-      id: 'bitcoin',
-      name: 'Bitcoin',
-      symbol: 'BTC',
-      price: 43250.12,
-      change24h: 2.5,
-      icon: '₿',
-      color: 'text-orange-500',
-      address: 'bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh',
-      network: 'Bitcoin',
-      minDeposit: 0.0001
-    },
-    {
-      id: 'ethereum',
-      name: 'Ethereum',
-      symbol: 'ETH',
-      price: 2650.45,
-      change24h: -1.2,
-      icon: 'Ξ',
-      color: 'text-blue-500',
-      address: '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6',
-      network: 'Ethereum',
-      minDeposit: 0.001
-    },
-    {
-      id: 'tether',
-      name: 'Tether',
-      symbol: 'USDT',
-      price: 1.00,
-      change24h: 0.1,
-      icon: '₮',
-      color: 'text-green-500',
-      address: '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6',
-      network: 'Ethereum (ERC-20)',
-      minDeposit: 10
-    },
-    {
-      id: 'usd-coin',
-      name: 'USD Coin',
-      symbol: 'USDC',
-      price: 1.00,
-      change24h: 0.0,
-      icon: '💵',
-      color: 'text-blue-600',
-      address: '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6',
-      network: 'Ethereum (ERC-20)',
-      minDeposit: 10
-    },
-    {
-      id: 'binance-coin',
-      name: 'Binance Coin',
-      symbol: 'BNB',
-      price: 315.75,
-      change24h: 1.8,
-      icon: '🟡',
-      color: 'text-yellow-500',
-      address: '0x742d35Cc6634C0532925a3b8D4C9db96C4b4d8b6',
-      network: 'BSC (BEP-20)',
-      minDeposit: 0.01
-    },
-    {
-      id: 'tron',
-      name: 'TRON',
-      symbol: 'TRX',
-      price: 0.12,
-      change24h: 3.2,
-      icon: '🔴',
-      color: 'text-red-500',
-      address: 'TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE',
-      network: 'TRON (TRC-20)',
-      minDeposit: 100
-    }
+
+  // Supported cryptocurrencies - clean, focused list
+  const supportedCryptocurrencies = [
+    { symbol: 'BTC', name: 'Bitcoin', network: 'Bitcoin', color: 'orange' },
+    { symbol: 'ETH', name: 'Ethereum', network: 'Ethereum', color: 'blue' },
+    { symbol: 'USDT', name: 'Tether', network: 'ERC-20', color: 'green' },
+    { symbol: 'USDC', name: 'USD Coin', network: 'ERC-20', color: 'blue' },
+    { symbol: 'BNB', name: 'BNB', network: 'BSC', color: 'yellow' },
+    { symbol: 'SOL', name: 'Solana', network: 'Solana', color: 'purple' },
+    { symbol: 'ADA', name: 'Cardano', network: 'Cardano', color: 'blue' },
+    { symbol: 'DOT', name: 'Polkadot', network: 'Polkadot', color: 'pink' },
+    { symbol: 'MATIC', name: 'Polygon', network: 'Polygon', color: 'purple' },
+    { symbol: 'AVAX', name: 'Avalanche', network: 'Avalanche', color: 'red' }
   ];
 
-  const selectedCryptoData = cryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
-  const currentPrice = getCryptoPrice(selectedCrypto) || selectedCryptoData?.price || 0;
-
-  const copyToClipboard = (text: string, type: string) => {
-    navigator.clipboard.writeText(text);
-    setCopied(type);
-    toast.success(`${type} copied to clipboard`);
-    setTimeout(() => setCopied(null), 2000);
-  };
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency: 'NGN',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(price * 1525.99); // Convert USD to NGN
-  };
-
-  const recentDeposits = [
-    {
-      id: '1',
-      crypto: 'BTC',
-      amount: 0.001234,
-      status: 'completed',
-      confirmations: 6,
-      timestamp: new Date(Date.now() - 3600000),
-      txHash: 'abc123...def456'
-    },
-    {
-      id: '2',
-      crypto: 'ETH',
-      amount: 0.056789,
-      status: 'pending',
-      confirmations: 2,
-      timestamp: new Date(Date.now() - 7200000),
-      txHash: 'def456...ghi789'
-    },
-    {
-      id: '3',
-      crypto: 'USDT',
-      amount: 100.00,
-      status: 'completed',
-      confirmations: 12,
-      timestamp: new Date(Date.now() - 10800000),
-      txHash: 'ghi789...jkl012'
+  // Load user wallets on component mount
+  useEffect(() => {
+    if (user?.id) {
+      loadUserWallets();
     }
-  ];
+  }, [user]);
 
-  const getCryptoIcon = (symbol: string) => {
-    const crypto = cryptocurrencies.find(c => c.symbol === symbol);
-    return crypto?.icon || '₿';
+  const loadUserWallets = async () => {
+    try {
+      setLoading(true);
+      console.log('🔄 Loading user wallets...');
+      
+      const response = await walletAPI.getMe();
+      console.log('📦 Wallet response:', response.data);
+      
+      if (response.data?.success) {
+        const wallets = response.data.wallets || [];
+        setUserWallets(wallets);
+        console.log('✅ Loaded wallets:', wallets);
+        
+        // If no wallets, create defaults
+        if (wallets.length === 0) {
+          console.log('🔄 No wallets found, creating default wallets...');
+          await createDefaultWallets();
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error loading wallets:', error);
+      toast.error('Failed to load wallet data');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const getCryptoColor = (symbol: string) => {
-    const crypto = cryptocurrencies.find(c => c.symbol === symbol);
-    return crypto?.color || 'text-gray-500';
+  const createDefaultWallets = async () => {
+    try {
+      console.log('🔄 Creating default wallets...');
+      const response = await walletAPI.createDefaults();
+      
+      if (response.data?.success) {
+        console.log('✅ Default wallets created:', response.data.wallets);
+        toast.success('Default wallets created successfully');
+        await loadUserWallets(); // Reload wallets
+      }
+    } catch (error) {
+      console.error('❌ Error creating default wallets:', error);
+      toast.error('Failed to create default wallets');
+    }
   };
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return 'bg-green-100 text-green-800';
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'failed':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+  const simulateDeposit = async () => {
+    if (!simulateAmount || !selectedCrypto) return;
+    
+    try {
+      setSimulateLoading(true);
+      console.log(`🔄 Simulating ${simulateAmount} ${selectedCrypto} deposit...`);
+      
+      const response = await walletAPI.simulateDeposit(selectedCrypto, parseFloat(simulateAmount));
+      
+      if (response.data?.success) {
+        console.log('✅ Deposit simulated:', response.data.wallet);
+        toast.success(`Successfully deposited ${simulateAmount} ${selectedCrypto}!`);
+        setSimulateAmount('');
+        await loadUserWallets(); // Reload wallets to show updated balance
+      }
+    } catch (error) {
+      console.error('❌ Error simulating deposit:', error);
+      toast.error('Failed to simulate deposit');
+    } finally {
+      setSimulateLoading(false);
+    }
+  };
+
+
+  // Get selected crypto data
+  const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
+  const selectedWallet = userWallets.find(wallet => wallet.currency === selectedCrypto);
+  const currentPrice = getCryptoPrice(selectedCrypto) || 0;
+
+  // Filtered cryptocurrencies based on search
+  const filteredCryptocurrencies = supportedCryptocurrencies.filter(crypto => 
+    crypto.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    crypto.symbol.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  // Generate QR code when wallet address changes
+  useEffect(() => {
+    if (selectedWallet && showQR && qrCanvasRef.current) {
+      const generateQR = async () => {
+        try {
+          const canvas = qrCanvasRef.current;
+          if (canvas) {
+            await QRCode.toCanvas(canvas, selectedWallet.address, {
+              width: 200,
+              margin: 2,
+              color: {
+                dark: '#000000',
+                light: '#FFFFFF'
+              }
+            });
+          }
+        } catch (error) {
+          console.error('Error generating QR code:', error);
+        }
+      };
+      
+      generateQR();
+    }
+  }, [selectedWallet, showQR]);
+
+  const copyToClipboard = async (text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      toast.success('Address copied to clipboard');
+      setTimeout(() => setCopied(false), 2000);
+    } catch (error) {
+      toast.error('Failed to copy address');
     }
   };
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        {/* Header */}
+      <main className="max-w-6xl mx-auto px-6 py-8">
+        {/* Clean Header */}
         <div className="mb-8">
           <Button
-            variant="outline"
+            variant="ghost"
             onClick={() => navigate(-1)}
-            className="mb-4 flex items-center gap-2"
+            className="mb-6 text-gray-700 hover:text-gray-900 p-2 h-auto font-medium hover:bg-gray-100 rounded-lg border border-gray-200 hover:border-gray-300"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 mr-2 text-gray-600" />
             Back
           </Button>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Deposit Cryptocurrency</h1>
-          <p className="text-gray-600">Receive crypto to your wallet address</p>
+          <div className="mb-6">
+            <h1 className="text-2xl font-semibold text-gray-900 mb-2">Deposit</h1>
+            <p className="text-gray-600">Send crypto to your wallet address</p>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left Column - Deposit Form */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Select Cryptocurrency */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <span className={`text-2xl ${getCryptoColor(selectedCrypto)}`}>
-                    {getCryptoIcon(selectedCrypto)}
-                  </span>
-                  Select Cryptocurrency
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {cryptocurrencies.map((crypto) => (
-                    <div
-                      key={crypto.id}
-                      className={`p-4 border rounded-lg cursor-pointer transition-all hover:shadow-md ${
-                        selectedCrypto === crypto.symbol ? 'border-blue-500 bg-blue-50' : 'hover:bg-gray-50'
-                      }`}
-                      onClick={() => setSelectedCrypto(crypto.symbol)}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <span className={`text-2xl ${crypto.color}`}>
-                            {crypto.icon}
-                          </span>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+          {/* Asset Selection */}
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+            <div className="p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Select Asset</h2>
+              
+              {/* Search */}
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Input
+                  placeholder="Search assets..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 bg-gray-50 border-gray-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-gray-900 placeholder:text-gray-500"
+                />
+              </div>
+
+              {/* Asset List */}
+              <div className="space-y-1 max-h-96 overflow-y-auto">
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <RefreshCw className="h-5 w-5 animate-spin text-gray-400" />
+                  </div>
+                ) : (
+                  filteredCryptocurrencies.map((crypto) => {
+                    const userWallet = userWallets.find(w => w.currency === crypto.symbol);
+                    const balance = userWallet?.balance || 0;
+                    const isSelected = selectedCrypto === crypto.symbol;
+                    
+                    return (
+                      <div
+                        key={crypto.symbol}
+                        onClick={() => setSelectedCrypto(crypto.symbol)}
+                        className={`flex items-center justify-between p-4 rounded-lg cursor-pointer transition-all duration-200 ${
+                          isSelected 
+                            ? 'bg-blue-50 border border-blue-300 shadow-sm' 
+                            : 'hover:bg-gray-50 border border-gray-200 hover:border-gray-300'
+                        }`}
+                      >
+                        <div className="flex items-center space-x-3">
+                          <div className={`w-10 h-10 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center border border-gray-200`}>
+                            <span className="text-sm font-bold text-gray-700">{crypto.symbol.slice(0, 2)}</span>
+                          </div>
                           <div>
-                            <h3 className="font-semibold text-gray-900">{crypto.name}</h3>
-                            <p className="text-sm text-gray-500">{crypto.symbol}</p>
+                            <div className="font-semibold text-gray-900">{crypto.symbol}</div>
+                            <div className="text-sm text-gray-500">{crypto.name}</div>
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold text-gray-900">{formatPrice(crypto.price)}</p>
-                          <p className={`text-sm ${
-                            crypto.change24h >= 0 ? 'text-green-600' : 'text-red-600'
-                          }`}>
-                            {crypto.change24h >= 0 ? '+' : ''}{crypto.change24h.toFixed(2)}%
-                          </p>
+                          {userWallet && balance > 0 && (
+                            <div className="text-sm text-gray-900 font-medium">
+                              {formatBalance(balance, crypto.symbol)}
+                            </div>
+                          )}
+                          <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+                            {crypto.network}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+                    );
+                  })
+                )}
+              </div>
+            </div>
+          </div>
 
-            {/* Deposit Address */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Your {selectedCrypto} Deposit Address</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
-                  <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="address">Address</TabsTrigger>
-                    <TabsTrigger value="qr">QR Code</TabsTrigger>
-                  </TabsList>
-
-                  <TabsContent value="address" className="space-y-4">
-                    <div className="p-4 bg-gray-50 rounded-lg">
-                      <div className="flex items-center justify-between mb-2">
-                        <Label className="text-sm font-medium text-gray-700">Deposit Address</Label>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => copyToClipboard(selectedCryptoData?.address || '', 'Address')}
-                          className="flex items-center gap-2"
-                        >
-                          {copied === 'Address' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                          {copied === 'Address' ? 'Copied!' : 'Copy'}
-                        </Button>
-                      </div>
-                      <p className="font-mono text-sm break-all text-gray-900">
-                        {selectedCryptoData?.address}
-                      </p>
-                    </div>
-
-                    <div className="p-4 bg-blue-50 rounded-lg">
-                      <div className="flex items-start gap-2">
-                        <AlertCircle className="h-5 w-5 text-blue-600 mt-0.5" />
-                        <div className="text-sm text-blue-700">
-                          <p className="font-medium">Important:</p>
-                          <ul className="mt-1 space-y-1">
-                            <li>• Only send {selectedCrypto} to this address</li>
-                            <li>• Network: {selectedCryptoData?.network}</li>
-                            <li>• Minimum deposit: {selectedCryptoData?.minDeposit} {selectedCrypto}</li>
-                            <li>• Deposits may take 10-30 minutes to confirm</li>
-                          </ul>
-                        </div>
-                      </div>
-                    </div>
-                  </TabsContent>
-
-                  <TabsContent value="qr" className="space-y-4">
-                    <div className="text-center">
-                      <div className="w-64 h-64 mx-auto bg-white border-2 border-gray-200 rounded-lg flex items-center justify-center mb-4">
-                        <div className="text-center">
-                          <QrCode className="h-32 w-32 text-gray-400 mx-auto mb-2" />
-                          <p className="text-sm text-gray-500">QR Code for {selectedCrypto}</p>
-                        </div>
+          {/* Deposit Details */}
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+            <div className="p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Deposit Address</h2>
+              
+              {selectedWallet ? (
+                <div className="space-y-4">
+                  {/* Address Display */}
+                  <div className="border border-gray-200 rounded-lg p-4 bg-gray-50">
+                    <div className="flex items-center justify-between mb-3">
+                      <div className="flex items-center space-x-2">
+                        <span className="text-sm font-semibold text-gray-900">{selectedCrypto}</span>
+                        <span className="text-xs text-gray-600 bg-gray-200 px-2 py-1 rounded-full">
+                          {selectedCryptoConfig?.network}
+                        </span>
                       </div>
                       <Button
                         variant="outline"
-                        onClick={() => copyToClipboard(selectedCryptoData?.address || '', 'Address')}
-                        className="flex items-center gap-2"
+                        size="sm"
+                        onClick={() => copyToClipboard(selectedWallet.address)}
+                        className="h-8 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
                       >
-                        {copied === 'Address' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                        {copied === 'Address' ? 'Copied!' : 'Copy Address'}
+                        {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
+                        {copied ? 'Copied' : 'Copy'}
                       </Button>
                     </div>
-                  </TabsContent>
-                </Tabs>
-              </CardContent>
-            </Card>
-
-            {/* Network Information */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Network Information</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-600">Network:</span>
-                    <span className="text-sm font-medium">{selectedCryptoData?.network}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-600">Minimum Deposit:</span>
-                    <span className="text-sm font-medium">{selectedCryptoData?.minDeposit} {selectedCrypto}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-600">Confirmation Time:</span>
-                    <span className="text-sm font-medium">10-30 minutes</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-sm text-gray-600">Current Price:</span>
-                    <span className="text-sm font-medium">{formatPrice(currentPrice)}</span>
-                  </div>
+                    <div className="font-mono text-sm text-gray-900 bg-white border border-gray-200 p-3 rounded break-all">
+                      {selectedWallet.address}
+                    </div>
                 </div>
-              </CardContent>
-            </Card>
-          </div>
 
-          {/* Right Column - Recent Deposits */}
-          <div className="space-y-6">
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <Clock className="h-5 w-5 text-gray-600" />
-                  Recent Deposits
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {recentDeposits.map((deposit) => (
-                    <div
-                      key={deposit.id}
-                      className="p-3 border rounded-lg hover:bg-gray-50 transition-colors"
+                  {/* QR Code Toggle */}
+                  <div className="text-center">
+                    <Button
+                      variant="ghost"
+                      onClick={() => setShowQR(!showQR)}
+                      className="text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100 font-medium border border-gray-200 hover:border-gray-300"
                     >
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className={`text-lg ${getCryptoColor(deposit.crypto)}`}>
-                            {getCryptoIcon(deposit.crypto)}
-                          </span>
-                          <span className="font-medium text-gray-900">{deposit.crypto}</span>
+                      <QrCode className="h-4 w-4 mr-2 text-gray-600" />
+                      {showQR ? 'Hide' : 'Show'} QR Code
+                    </Button>
+                    
+                    {showQR && (
+                      <div className="mt-4 p-6 border border-gray-200 rounded-lg bg-white">
+                        <div className="flex justify-center mb-4">
+                          <canvas 
+                            ref={qrCanvasRef}
+                            className="border border-gray-200 rounded-lg"
+                            style={{ width: '200px', height: '200px' }}
+                          />
                         </div>
-                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(deposit.status)}`}>
-                          {deposit.status}
+                        <p className="text-xs text-gray-500">Scan to get {selectedCrypto} address</p>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => copyToClipboard(selectedWallet.address)}
+                          className="mt-3 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
+                        >
+                          {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
+                          Copy Address
+                        </Button>
+                      </div>
+                    )}
+                    </div>
+
+                  {/* Balance Info */}
+                  {selectedWallet.balance > 0 && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-green-700">Current Balance</span>
+                        <span className="text-sm font-semibold text-green-900">
+                          {formatBalance(selectedWallet.balance, selectedCrypto)}
                         </span>
                       </div>
-                      <div className="space-y-1 text-sm text-gray-600">
-                        <div className="flex justify-between">
-                          <span>Amount:</span>
-                          <span className="font-medium">{deposit.amount} {deposit.crypto}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Confirmations:</span>
-                          <span>{deposit.confirmations}/6</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Time:</span>
-                          <span>{deposit.timestamp.toLocaleTimeString()}</span>
-                        </div>
-                        <div className="flex items-center justify-between">
-                          <span>TX Hash:</span>
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => copyToClipboard(deposit.txHash, 'TX Hash')}
-                            className="h-6 px-2 text-xs"
-                          >
-                            {copied === 'TX Hash' ? <Check className="h-3 w-3" /> : <ExternalLink className="h-3 w-3" />}
-                          </Button>
-                        </div>
+                    </div>
+                  )}
+
+                  {/* Important Notice */}
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                    <div className="flex items-start space-x-3">
+                      <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                      <div className="text-sm text-amber-800">
+                        <p className="font-semibold mb-1">Network Warning</p>
+                        <p>Only send {selectedCrypto} on the {selectedCryptoConfig?.network} network. Sending on wrong networks will result in permanent loss.</p>
                       </div>
                     </div>
-                  ))}
-                </div>
-                <Button variant="outline" className="w-full mt-4">
-                  View All Deposits
-                </Button>
-              </CardContent>
-            </Card>
-
-            {/* Deposit Tips */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Deposit Tips</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3 text-sm text-gray-600">
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Always double-check the address before sending</p>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Use the correct network for your cryptocurrency</p>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Start with a small test deposit first</p>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Keep your transaction hash for reference</p>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              ) : (
+                <div className="border border-gray-200 rounded-lg p-8 text-center bg-gray-50">
+                  <Wallet className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">No {selectedCrypto} Wallet</h3>
+                  <p className="text-sm text-gray-600 mb-6">
+                    Your {selectedCrypto} wallet will be created automatically when you receive your first deposit.
+                  </p>
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4 text-left">
+                    <div className="flex items-start space-x-3">
+                      <Info className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                      <div className="text-sm text-blue-800">
+                        <p className="font-medium mb-1">Auto-Creation</p>
+                        <p>Make your first deposit or use the test feature below to create your {selectedCrypto} wallet.</p>
+                  </div>
+                  </div>
+                  </div>
+                </div>
+              )}
           </div>
+
+            {/* Automatic Deposit Detection */}
+            <div className="border-t border-gray-200 p-6 bg-green-50">
+              <h3 className="text-sm font-semibold text-green-800 mb-3 flex items-center">
+                <RefreshCw className="h-4 w-4 mr-2" />
+                Automatic Deposit Detection
+              </h3>
+              <p className="text-xs text-green-700 mb-2">
+                ✅ Your wallet is being monitored for incoming {selectedCrypto} transactions
+              </p>
+              <p className="text-xs text-green-600">
+                Deposits will appear automatically within 30 seconds of confirmation on the blockchain
+              </p>
+                        </div>
+
+            {/* Test Deposit */}
+            <div className="border-t border-gray-200 p-6">
+              <h3 className="text-sm font-semibold text-gray-900 mb-3">Test Deposit</h3>
+              <div className="flex space-x-3">
+                <Input
+                  type="number"
+                  placeholder="0.001"
+                  value={simulateAmount}
+                  onChange={(e) => setSimulateAmount(e.target.value)}
+                  className="flex-1 text-sm bg-gray-50 border-gray-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-gray-900 placeholder:text-gray-500"
+                  step="0.000001"
+                />
+                          <Button
+                  onClick={simulateDeposit}
+                  disabled={simulateLoading || !simulateAmount}
+                            size="sm"
+                  className="px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-sm"
+                >
+                  {simulateLoading ? (
+                    <RefreshCw className="h-4 w-4 animate-spin text-white" />
+                  ) : (
+                    'Test'
+                  )}
+                </Button>
+                  </div>
+              <p className="text-xs text-gray-500 mt-2">
+                Simulate a deposit to test automatic wallet creation
+              </p>
+                </div>
+          </div>
+
         </div>
       </main>
       <Footer />

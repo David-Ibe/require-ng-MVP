@@ -14,7 +14,7 @@ import AuthModal from "@/components/ui/auth-modal";
 import axios from "axios";
 import CryptoIcon from "@/components/ui/CryptoIcon";
 import { useAuth } from "@/contexts/AuthContext";
-import { tradeAPI, payAPI } from "@/services/api";
+import { paymentsAPI, swapAPI } from "@/services/api";
 
 // Flag component using react-world-flags with styled fallback
 const FlagIcon = ({ currency }: { currency: { country: string; code: string; color: string } }) => {

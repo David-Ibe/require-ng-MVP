@@ -11,6 +11,7 @@ import {
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import WalletActions from '@/components/WalletActions';
+import MyWallets from '@/components/MyWallets';
 import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScrollToTop } from '@/hooks';
@@ -46,8 +47,17 @@ const Wallet = () => {
       console.log('📦 Wallet response:', walletResponse);
       
       if (walletResponse.data?.success) {
-        console.log('✅ Wallet data loaded successfully:', walletResponse.data.data);
-        setWalletData(walletResponse.data.data);
+        const walletData = walletResponse.data;
+        console.log('✅ Wallet data loaded successfully:', walletData);
+        
+        // If user has no wallets, automatically create default wallets
+        if (!walletData.wallets || walletData.wallets.length === 0) {
+          console.log('🔄 No wallets found, creating default wallets automatically...');
+          await createDefaultWallets();
+          return; // createDefaultWallets will call initializeWallet again
+        }
+        
+        setWalletData(walletData);
       } else {
         console.log('❌ Wallet response not successful:', walletResponse.data);
       }
@@ -71,7 +81,7 @@ const Wallet = () => {
       if (authUser?.id) {
         const walletResponse = await walletAPI.getMe();
         if (walletResponse.data?.success) {
-          setWalletData(walletResponse.data.data);
+          setWalletData(walletResponse.data);
         }
       }
       
@@ -129,6 +139,31 @@ const Wallet = () => {
     return getTotalBalanceUSD() * getRate('USD', 'NGN');
   };
 
+  const createDefaultWallets = async () => {
+    try {
+      setLoading(true);
+      console.log('🔄 Creating default wallets...');
+      
+      const response = await walletAPI.createDefaultWallets();
+      
+      if (response.data?.success) {
+        console.log('✅ Default wallets created:', response.data);
+        const createdCount = response.data.wallets?.length || 0;
+        toast.success(`Created ${createdCount} wallets successfully!`);
+        
+        // Refresh wallet data
+        await initializeWallet();
+      } else {
+        toast.error('Failed to create wallets');
+      }
+    } catch (error) {
+      console.error('❌ Error creating default wallets:', error);
+      toast.error('Failed to create default wallets');
+    } finally {
+      setLoading(false);
+    }
+  };
+
   return (
     <div className="h-screen bg-gray-50 flex flex-col">
       <Header />
@@ -183,6 +218,17 @@ const Wallet = () => {
               {showBalance ? 'Hide' : 'Show'} Balance
             </Button>
           </div>
+        </div>
+
+        {/* My Wallets Section */}
+        <div className="mb-6">
+          <MyWallets 
+            wallets={walletData?.wallets || []}
+            showBalance={showBalance}
+            onToggleBalance={() => setShowBalance(!showBalance)}
+            onCreateWallets={createDefaultWallets}
+            loading={loading}
+          />
         </div>
 
         {/* Main Content - Wallet Actions */}

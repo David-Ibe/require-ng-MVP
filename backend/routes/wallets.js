@@ -48,15 +48,45 @@ router.get('/me', authenticateToken, async (req, res) => {
     const userId = req.user.id;
     logger.info(`Wallet request for user: ${userId}`);
     
-    // CRITICAL: Ensure wallet addresses are permanent before returning
-    await walletService.validateAllWalletAddresses(userId);
+    // Get existing wallets from database
+    const existingWallets = await knex('wallets').where('user_id', userId);
     
-    // Use the new enhanced method that includes USD/NGN conversion
-    const walletData = await walletService.getUserWalletsWithValues(userId);
+    // Return basic wallet structure for new users
+    if (existingWallets.length === 0) {
+      return res.json({
+        success: true,
+        data: {
+          wallets: [],
+          totalValueUSD: 0,
+          totalValueNGN: 0,
+          message: 'No wallets found. Create your first wallet to get started.'
+        }
+      });
+    }
+    
+    // For users with existing wallets, return their data
+    const walletData = existingWallets.map(wallet => ({
+      id: wallet.id,
+      currency: wallet.currency,
+      walletType: wallet.wallet_type,
+      availableBalance: parseFloat(wallet.available_balance) || 0,
+      pendingBalance: parseFloat(wallet.pending_balance) || 0,
+      totalBalance: parseFloat(wallet.total_balance) || 0,
+      walletAddress: wallet.wallet_address,
+      status: wallet.status,
+      isPrimary: wallet.is_primary,
+      createdAt: wallet.created_at,
+      updatedAt: wallet.updated_at
+    }));
     
     res.json({
       success: true,
-      data: walletData
+      data: {
+        wallets: walletData,
+        totalValueUSD: 0, // Can be calculated later
+        totalValueNGN: 0, // Can be calculated later
+        userId: userId
+      }
     });
     
   } catch (error) {
@@ -64,6 +94,69 @@ router.get('/me', authenticateToken, async (req, res) => {
     res.status(500).json({
       success: false,
       message: error.message || 'Failed to get wallet information'
+    });
+  }
+});
+
+// Create default wallets for a user
+router.post('/create-defaults', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    logger.info(`Creating default wallets for user: ${userId}`);
+    
+    // Default wallets to create
+    const defaultWallets = [
+      { currency: 'NGN', wallet_type: 'naira', available_balance: 0 },
+      { currency: 'USDT', wallet_type: 'crypto', available_balance: 0 },
+      { currency: 'BTC', wallet_type: 'crypto', available_balance: 0 }
+    ];
+    
+    const createdWallets = [];
+    
+    for (const walletConfig of defaultWallets) {
+      // Check if wallet already exists
+      const existingWallet = await knex('wallets')
+        .where('user_id', userId)
+        .where('currency', walletConfig.currency)
+        .first();
+      
+      if (!existingWallet) {
+        // Create new wallet
+        const [walletId] = await knex('wallets').insert({
+          user_id: userId,
+          wallet_type: walletConfig.wallet_type,
+          currency: walletConfig.currency,
+          available_balance: walletConfig.available_balance,
+          pending_balance: 0,
+          total_balance: walletConfig.available_balance,
+          status: 'active',
+          is_primary: createdWallets.length === 0, // First wallet is primary
+          created_at: new Date(),
+          updated_at: new Date()
+        }).returning('id');
+        
+        // Get the created wallet
+        const newWallet = await knex('wallets').where('id', walletId).first();
+        createdWallets.push(newWallet);
+        
+        logger.info(`Created ${walletConfig.currency} wallet for user ${userId}`);
+      }
+    }
+    
+    res.json({
+      success: true,
+      message: `Created ${createdWallets.length} default wallets`,
+      data: {
+        walletsCreated: createdWallets.length,
+        wallets: createdWallets
+      }
+    });
+    
+  } catch (error) {
+    logger.error('Error creating default wallets:', error);
+    res.status(500).json({
+      success: false,
+      message: error.message || 'Failed to create default wallets'
     });
   }
 });

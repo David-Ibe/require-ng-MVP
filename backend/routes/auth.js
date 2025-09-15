@@ -83,6 +83,40 @@ router.post('/register', async (req, res) => {
       { expiresIn: '24h' }
     );
 
+    // Create default wallets automatically for new user
+    const defaultWallets = [
+      { currency: 'NGN', wallet_type: 'naira', available_balance: 0 },
+      { currency: 'USDT', wallet_type: 'crypto', available_balance: 0 },
+      { currency: 'BTC', wallet_type: 'crypto', available_balance: 0 },
+      { currency: 'ETH', wallet_type: 'crypto', available_balance: 0 },
+      { currency: 'BNB', wallet_type: 'crypto', available_balance: 0 },
+      { currency: 'ADA', wallet_type: 'crypto', available_balance: 0 },
+      { currency: 'SOL', wallet_type: 'crypto', available_balance: 0 },
+      { currency: 'DOT', wallet_type: 'crypto', available_balance: 0 }
+    ];
+
+    try {
+      for (let i = 0; i < defaultWallets.length; i++) {
+        const walletConfig = defaultWallets[i];
+        await knex('wallets').insert({
+          user_id: userId.id,
+          wallet_type: walletConfig.wallet_type,
+          currency: walletConfig.currency,
+          available_balance: walletConfig.available_balance,
+          pending_balance: 0,
+          total_balance: walletConfig.available_balance,
+          status: 'active',
+          is_primary: i === 0, // First wallet (NGN) is primary
+          created_at: new Date(),
+          updated_at: new Date()
+        });
+      }
+      secureLogger.info(`Created ${defaultWallets.length} default wallets for new user ${userId.id}`);
+    } catch (walletError) {
+      secureLogger.error('Failed to create default wallets for new user:', walletError);
+      // Continue with registration even if wallet creation fails
+    }
+
     // Return user data (without password)
     const user = await knex('users')
       .select('id', 'email', 'first_name', 'last_name', 'phone_number', 'kyc_status', 'status', 'email_verified', 'phone_verified', 'created_at')

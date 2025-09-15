@@ -45,6 +45,8 @@ import Wallets from "./pages/Wallets";
 import BuyCrypto from "./pages/BuyCrypto";
 import DepositCrypto from "./pages/DepositCrypto";
 import SellCrypto from "./pages/SellCrypto";
+import SendCrypto from "./pages/SendCrypto";
+import SwapCrypto from "./pages/SwapCrypto";
 import PaymentCallback from "./pages/PaymentCallback";
 import NotFound from "./pages/NotFound";
 
@@ -150,6 +152,16 @@ const App = () => (
                 <Route path="/sell-crypto" element={
                   <ProtectedRoute>
                     <SellCrypto />
+                  </ProtectedRoute>
+                } />
+                <Route path="/send-crypto" element={
+                  <ProtectedRoute>
+                    <SendCrypto />
+                  </ProtectedRoute>
+                } />
+                <Route path="/swap-crypto" element={
+                  <ProtectedRoute>
+                    <SwapCrypto />
                   </ProtectedRoute>
                 } />
                 <Route path="/payment/callback" element={<PaymentCallback />} />

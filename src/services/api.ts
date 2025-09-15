@@ -1,8 +1,8 @@
 import axios from 'axios';
 
-// Create axios instance with same-origin base URL (goes through Vite proxy)
+// Create axios instance pointing directly to backend server
 const api = axios.create({
-  baseURL: '/api',
+  baseURL: 'http://localhost:5000/api',
   timeout: 30000,
 });
 
@@ -122,13 +122,15 @@ export const walletAPI = {
   },
   createWallet: (cryptoType: string) => api.post('/wallets/create', { cryptoType }),
   getBalance: (cryptoType: string) => api.get(`/wallets/balance/${cryptoType}`),
-  send: (data: { amount: number; currency: string; recipientAddress: string }) =>
-    api.post('/wallets/send', data),
+  send: (fromCurrency: string, toAddress: string, amount: number) => 
+    api.post('/wallets/send', { fromCurrency, toAddress, amount }),
   swap: (data: { fromCurrency: string; toCurrency: string; amount: number; rate: number }) =>
     api.post('/wallets/swap', data),
   getSupportedCryptos: () => api.get('/wallets/supported-cryptos'),
   validateAddress: (address: string, cryptoType: string) =>
     api.post('/wallets/validate-address', { address, cryptoType }),
+  confirmDeposit: (currency: string, amount: number, txHash?: string) => 
+    api.post('/wallets/confirm-deposit', { currency, amount, txHash }),
   getTransactions: async (userId: string, limit = 50, filters?: any) => {
     console.log('🔄 Fetching transactions from API...');
     const params = new URLSearchParams({ limit: limit.toString() });
@@ -174,7 +176,11 @@ export const walletAPI = {
     if (fromCurrency) params.append('from', fromCurrency);
     if (toCurrency) params.append('to', toCurrency);
     return api.get(`/wallets/exchange-rates?${params.toString()}`);
-  }
+  },
+  createDefaultWallets: () => api.post('/wallets/create-defaults'),
+  createDefaults: () => api.post('/wallets/create-defaults'),
+  simulateDeposit: (currency: string, amount: number) => 
+    api.post('/wallets/simulate-deposit', { currency, amount })
 };
 
 // Deposits API
@@ -202,6 +208,12 @@ export const cryptoAPI = {
   getMarketData: () => api.get('/crypto/market-data'),
   getPriceHistory: (symbol: string, days: number) =>
     api.get(`/crypto/price-history/${symbol}?days=${days}`),
+  buy: (currency: string, amount: number, paymentMethod: string) => 
+    api.post('/crypto/buy', { currency, amount, paymentMethod }),
+  sell: (currency: string, amount: number, bankAccount?: string) => 
+    api.post('/crypto/sell', { currency, amount, bankAccount }),
+  swap: (fromCurrency: string, toCurrency: string, amount: number) => 
+    api.post('/crypto/swap', { fromCurrency, toCurrency, amount })
 };
 
 // Payments API

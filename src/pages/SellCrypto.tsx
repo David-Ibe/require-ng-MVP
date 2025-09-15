@@ -1,11 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { ArrowLeft, TrendingDown, TrendingUp, Calculator, AlertCircle, Clock, CreditCard, Banknote, ArrowRight } from 'lucide-react';
+import { ArrowLeft, DollarSign, Check, AlertTriangle, RefreshCw, Wallet, Search, TrendingDown } from 'lucide-react';
 import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import { useScrollToTop } from '@/hooks';
@@ -13,518 +10,316 @@ import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { toast } from 'sonner';
 import { useNavigate } from 'react-router-dom';
+import { walletAPI, cryptoAPI } from '@/services/api';
+import { formatBalance } from '@/utils/formatBalance';
 
 const SellCrypto = () => {
   useScrollToTop();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { getCryptoPrice, getRate } = useRealTimeRates();
+  const { getCryptoPrice } = useRealTimeRates();
   
   const [selectedCrypto, setSelectedCrypto] = useState('BTC');
+  const [userWallets, setUserWallets] = useState<any[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [searchTerm, setSearchTerm] = useState('');
   const [sellAmount, setSellAmount] = useState('');
-  const [paymentMethod, setPaymentMethod] = useState('bank');
-  const [loading, setLoading] = useState(false);
-  const [activeTab, setActiveTab] = useState('instant');
+  const [sellLoading, setSellLoading] = useState(false);
 
-  const cryptocurrencies = [
-    {
-      id: 'bitcoin',
-      name: 'Bitcoin',
-      symbol: 'BTC',
-      price: 43250.12,
-      change24h: 2.5,
-      icon: '₿',
-      color: 'text-orange-500',
-      balance: 0.001234,
-      minSell: 0.0001
-    },
-    {
-      id: 'ethereum',
-      name: 'Ethereum',
-      symbol: 'ETH',
-      price: 2650.45,
-      change24h: -1.2,
-      icon: 'Ξ',
-      color: 'text-blue-500',
-      balance: 0.056789,
-      minSell: 0.001
-    },
-    {
-      id: 'tether',
-      name: 'Tether',
-      symbol: 'USDT',
-      price: 1.00,
-      change24h: 0.1,
-      icon: '₮',
-      color: 'text-green-500',
-      balance: 1250.75,
-      minSell: 10
-    },
-    {
-      id: 'usd-coin',
-      name: 'USD Coin',
-      symbol: 'USDC',
-      price: 1.00,
-      change24h: 0.0,
-      icon: '💵',
-      color: 'text-blue-600',
-      balance: 850.25,
-      minSell: 10
-    },
-    {
-      id: 'binance-coin',
-      name: 'Binance Coin',
-      symbol: 'BNB',
-      price: 315.75,
-      change24h: 1.8,
-      icon: '🟡',
-      color: 'text-yellow-500',
-      balance: 2.345,
-      minSell: 0.01
-    },
-    {
-      id: 'tron',
-      name: 'TRON',
-      symbol: 'TRX',
-      price: 0.12,
-      change24h: 3.2,
-      icon: '🔴',
-      color: 'text-red-500',
-      balance: 1500.00,
-      minSell: 100
-    }
+  // Supported cryptocurrencies - clean, focused list
+  const supportedCryptocurrencies = [
+    { symbol: 'BTC', name: 'Bitcoin', network: 'Bitcoin', color: 'orange' },
+    { symbol: 'ETH', name: 'Ethereum', network: 'Ethereum', color: 'blue' },
+    { symbol: 'USDT', name: 'Tether', network: 'ERC-20', color: 'green' },
+    { symbol: 'USDC', name: 'USD Coin', network: 'ERC-20', color: 'blue' },
+    { symbol: 'BNB', name: 'BNB', network: 'BSC', color: 'yellow' },
+    { symbol: 'SOL', name: 'Solana', network: 'Solana', color: 'purple' },
+    { symbol: 'ADA', name: 'Cardano', network: 'Cardano', color: 'blue' },
+    { symbol: 'DOT', name: 'Polkadot', network: 'Polkadot', color: 'pink' },
+    { symbol: 'MATIC', name: 'Polygon', network: 'Polygon', color: 'purple' },
+    { symbol: 'AVAX', name: 'Avalanche', network: 'Avalanche', color: 'red' }
   ];
 
-  const paymentMethods = [
-    { id: 'bank', name: 'Bank Transfer', icon: Banknote, description: 'Direct to your bank account', fee: '1.5%', time: '1-3 business days' },
-    { id: 'card', name: 'Credit/Debit Card', icon: CreditCard, description: 'Instant to your card', fee: '2.5%', time: 'Instant' },
-    { id: 'wallet', name: 'Digital Wallet', icon: ArrowRight, description: 'To your digital wallet', fee: '1.0%', time: '5-15 minutes' }
-  ];
+  // Filtered cryptocurrencies based on search
+  const filteredCryptocurrencies = supportedCryptocurrencies.filter(crypto => 
+    crypto.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    crypto.symbol.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
-  const selectedCryptoData = cryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
-  const selectedPaymentMethod = paymentMethods.find(method => method.id === paymentMethod);
-  const currentPrice = getCryptoPrice(selectedCrypto) || selectedCryptoData?.price || 0;
-  const usdToNgnRate = getRate('USD', 'NGN') || 1525.99;
-  
-  const sellValueUSD = parseFloat(sellAmount) * currentPrice;
-  const sellValueNGN = sellValueUSD * usdToNgnRate;
-  const feeAmount = sellValueUSD * (parseFloat(selectedPaymentMethod?.fee || '0') / 100);
-  const netAmount = sellValueUSD - feeAmount;
-  const netAmountNGN = netAmount * usdToNgnRate;
-
-  const formatPrice = (price: number) => {
-    return new Intl.NumberFormat('en-NG', {
-      style: 'currency',
-      currency: 'NGN',
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2
-    }).format(price);
-  };
-
-  const handleSell = async () => {
-    if (!sellAmount || parseFloat(sellAmount) <= 0) {
-      toast.error('Please enter a valid amount to sell');
-      return;
-    }
-
-    if (parseFloat(sellAmount) > (selectedCryptoData?.balance || 0)) {
-      toast.error('Insufficient balance');
-      return;
-    }
-
-    if (parseFloat(sellAmount) < (selectedCryptoData?.minSell || 0)) {
-      toast.error(`Minimum sell amount is ${selectedCryptoData?.minSell} ${selectedCrypto}`);
-      return;
-    }
-
-    setLoading(true);
+  // Load user wallets
+  const loadUserWallets = async () => {
     try {
-      // Mock sell transaction
-      await new Promise(resolve => setTimeout(resolve, 2000));
-      
-      toast.success(`Successfully sold ${sellAmount} ${selectedCrypto} for ${formatPrice(netAmountNGN)}!`);
-      
-      // Reset form
-      setSellAmount('');
+      setLoading(true);
+      const response = await walletAPI.getMe();
+      if (response.data?.wallets) {
+        setUserWallets(response.data.wallets);
+      }
     } catch (error) {
-      toast.error('Sell transaction failed. Please try again.');
+      console.error('❌ Error loading wallets:', error);
+      toast.error('Failed to load wallets');
     } finally {
       setLoading(false);
     }
   };
 
-  const getCryptoIcon = (symbol: string) => {
-    const crypto = cryptocurrencies.find(c => c.symbol === symbol);
-    return crypto?.icon || '₿';
-  };
-
-  const getCryptoColor = (symbol: string) => {
-    const crypto = cryptocurrencies.find(c => c.symbol === symbol);
-    return crypto?.color || 'text-gray-500';
-  };
-
-  const recentSells = [
-    {
-      id: '1',
-      crypto: 'BTC',
-      amount: 0.0005,
-      value: 21.63,
-      method: 'Bank Transfer',
-      status: 'completed',
-      timestamp: new Date(Date.now() - 3600000)
-    },
-    {
-      id: '2',
-      crypto: 'ETH',
-      amount: 0.01,
-      value: 26.50,
-      method: 'Card',
-      status: 'pending',
-      timestamp: new Date(Date.now() - 7200000)
-    },
-    {
-      id: '3',
-      crypto: 'USDT',
-      amount: 50.00,
-      value: 50.00,
-      method: 'Wallet',
-      status: 'completed',
-      timestamp: new Date(Date.now() - 10800000)
+  useEffect(() => {
+    if (user) {
+      loadUserWallets();
     }
-  ];
+  }, [user]);
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'completed':
-        return 'bg-green-100 text-green-800';
-      case 'pending':
-        return 'bg-yellow-100 text-yellow-800';
-      case 'failed':
-        return 'bg-red-100 text-red-800';
-      default:
-        return 'bg-gray-100 text-gray-800';
+  // Sell crypto function
+  const sellCrypto = async () => {
+    if (!sellAmount || !selectedCrypto) return;
+    
+    const selectedWallet = userWallets.find(w => w.currency === selectedCrypto);
+    if (!selectedWallet || selectedWallet.balance < parseFloat(sellAmount)) {
+      toast.error('Insufficient balance');
+      return;
+    }
+    
+    try {
+      setSellLoading(true);
+      console.log(`🔄 Selling ${sellAmount} ${selectedCrypto}...`);
+      
+      const response = await cryptoAPI.sell(selectedCrypto, parseFloat(sellAmount));
+      
+      if (response.data?.success) {
+        console.log('✅ Sell successful:', response.data);
+        toast.success(`Successfully sold ${sellAmount} ${selectedCrypto}!`);
+        setSellAmount('');
+        await loadUserWallets(); // Reload wallets to show updated balance
+      }
+      
+    } catch (error) {
+      console.error('❌ Error selling crypto:', error);
+      toast.error('Failed to sell crypto');
+    } finally {
+      setSellLoading(false);
     }
   };
+
+  // Get selected crypto data
+  const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
+  const selectedWallet = userWallets.find(wallet => wallet.currency === selectedCrypto);
+  const currentPrice = getCryptoPrice(selectedCrypto) || 0;
+  const usdValue = sellAmount && currentPrice ? (parseFloat(sellAmount) * currentPrice).toFixed(2) : '0.00';
+  const fee = usdValue ? (parseFloat(usdValue) * 0.015).toFixed(2) : '0.00'; // 1.5% fee
+  const netAmount = usdValue ? (parseFloat(usdValue) - parseFloat(fee)).toFixed(2) : '0.00';
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
-      <main className="max-w-4xl mx-auto px-4 py-8">
-        {/* Header */}
+      <main className="max-w-6xl mx-auto px-6 py-8">
+        {/* Clean Header */}
         <div className="mb-8">
           <Button
-            variant="outline"
+            variant="ghost"
             onClick={() => navigate(-1)}
-            className="mb-4 flex items-center gap-2"
+            className="mb-6 text-gray-700 hover:text-gray-900 p-2 h-auto font-medium hover:bg-gray-100 rounded-lg border border-gray-200 hover:border-gray-300"
           >
-            <ArrowLeft className="h-4 w-4" />
+            <ArrowLeft className="h-4 w-4 mr-2 text-gray-600" />
             Back
           </Button>
-          <h1 className="text-3xl font-bold text-gray-900 mb-2">Sell Cryptocurrency</h1>
-          <p className="text-gray-600">Convert your crypto to fiat currency</p>
+          <div className="mb-6">
+            <h1 className="text-2xl font-semibold text-gray-900 mb-2">Sell</h1>
+            <p className="text-gray-600">Convert crypto to fiat currency</p>
+          </div>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Left Column - Sell Form */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Select Cryptocurrency */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <span className={`text-2xl ${getCryptoColor(selectedCrypto)}`}>
-                    {getCryptoIcon(selectedCrypto)}
-                  </span>
-                  Select Cryptocurrency to Sell
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {cryptocurrencies.map((crypto) => (
-                    <div
-                      key={crypto.id}
-                      className={`p-4 border rounded-lg cursor-pointer transition-all hover:shadow-md ${
-                        selectedCrypto === crypto.symbol ? 'border-blue-500 bg-blue-50' : 'hover:bg-gray-50'
-                      }`}
-                      onClick={() => setSelectedCrypto(crypto.symbol)}
-                    >
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <span className={`text-2xl ${crypto.color}`}>
-                            {crypto.icon}
-                          </span>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
+          {/* Asset Selection */}
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+            <div className="p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Select Asset to Sell</h2>
+              
+              {/* Search */}
+              <div className="relative mb-4">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+                <Input
+                  placeholder="Search assets..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 bg-gray-50 border-gray-200 focus:border-red-500 focus:ring-1 focus:ring-red-500 text-gray-900 placeholder:text-gray-500"
+                />
+              </div>
+
+              {/* Asset List */}
+              <div className="space-y-1 max-h-96 overflow-y-auto">
+                {loading ? (
+                  <div className="flex items-center justify-center py-8">
+                    <RefreshCw className="h-5 w-5 animate-spin text-gray-400" />
+                  </div>
+                ) : (
+                  filteredCryptocurrencies.map((crypto) => {
+                    const userWallet = userWallets.find(w => w.currency === crypto.symbol);
+                    const balance = userWallet?.balance || 0;
+                    const isSelected = selectedCrypto === crypto.symbol;
+                    const price = getCryptoPrice(crypto.symbol) || 0;
+                    const portfolioValue = balance * price;
+                    
+                    return (
+                      <div
+                        key={crypto.symbol}
+                        onClick={() => setSelectedCrypto(crypto.symbol)}
+                        className={`flex items-center justify-between p-4 rounded-lg cursor-pointer transition-all duration-200 ${
+                          isSelected 
+                            ? 'bg-red-50 border border-red-300 shadow-sm' 
+                            : 'hover:bg-gray-50 border border-gray-200 hover:border-gray-300'
+                        } ${balance === 0 ? 'opacity-50' : ''}`}
+                      >
+                        <div className="flex items-center space-x-3">
+                          <div className={`w-10 h-10 rounded-full bg-gradient-to-br from-gray-100 to-gray-200 flex items-center justify-center border border-gray-200`}>
+                            <span className="text-sm font-bold text-gray-700">{crypto.symbol.slice(0, 2)}</span>
+                          </div>
                           <div>
-                            <h3 className="font-semibold text-gray-900">{crypto.name}</h3>
-                            <p className="text-sm text-gray-500">{crypto.symbol}</p>
+                            <div className="font-semibold text-gray-900">{crypto.symbol}</div>
+                            <div className="text-sm text-gray-500">{crypto.name}</div>
                           </div>
                         </div>
                         <div className="text-right">
-                          <p className="font-semibold text-gray-900">{formatPrice(crypto.price * usdToNgnRate)}</p>
-                          <p className={`text-sm ${
-                            crypto.change24h >= 0 ? 'text-green-600' : 'text-red-600'
-                          }`}>
-                            {crypto.change24h >= 0 ? '+' : ''}{crypto.change24h.toFixed(2)}%
-                          </p>
-                          <p className="text-xs text-gray-500">Balance: {crypto.balance.toFixed(6)}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Sell Amount */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Sell Amount</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="space-y-2">
-                  <Label htmlFor="sellAmount">Amount ({selectedCrypto})</Label>
-                  <div className="relative">
-                    <Input
-                      id="sellAmount"
-                      type="number"
-                      placeholder="0.00"
-                      value={sellAmount}
-                      onChange={(e) => setSellAmount(e.target.value)}
-                      className="pr-20"
-                    />
-                    <div className="absolute right-3 top-1/2 transform -translate-y-1/2 flex items-center gap-1">
-                      <span className={`text-sm font-medium ${getCryptoColor(selectedCrypto)}`}>
-                        {selectedCrypto}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSellAmount((selectedCryptoData?.balance || 0).toString())}
-                    >
-                      Max
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSellAmount(((selectedCryptoData?.balance || 0) * 0.5).toString())}
-                    >
-                      50%
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setSellAmount(((selectedCryptoData?.balance || 0) * 0.25).toString())}
-                    >
-                      25%
-                    </Button>
-                  </div>
-                </div>
-
-                {sellAmount && (
-                  <div className="p-4 bg-blue-50 rounded-lg">
-                    <div className="flex items-center gap-2 text-sm text-blue-700 mb-2">
-                      <Calculator className="h-4 w-4" />
-                      <span>Sell Preview</span>
-                    </div>
-                    <div className="space-y-1 text-sm">
-                      <div className="flex justify-between">
-                        <span>Sell Value:</span>
-                        <span>{formatPrice(sellValueNGN)}</span>
-                      </div>
-                      <div className="flex justify-between">
-                        <span>Processing Fee ({selectedPaymentMethod?.fee}):</span>
-                        <span>{formatPrice(feeAmount * usdToNgnRate)}</span>
-                      </div>
-                      <div className="flex justify-between font-semibold border-t pt-1">
-                        <span>You'll Receive:</span>
-                        <span className="text-green-600">{formatPrice(netAmountNGN)}</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            {/* Payment Method */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Payment Method</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {paymentMethods.map((method) => {
-                    const IconComponent = method.icon;
-                    return (
-                      <div
-                        key={method.id}
-                        className={`p-4 border rounded-lg cursor-pointer transition-colors ${
-                          paymentMethod === method.id ? 'border-blue-500 bg-blue-50' : 'hover:bg-gray-50'
-                        }`}
-                        onClick={() => setPaymentMethod(method.id)}
-                      >
-                        <div className="flex items-center gap-3">
-                          <div className={`p-2 rounded-full ${
-                            paymentMethod === method.id ? 'bg-blue-100' : 'bg-gray-100'
-                          }`}>
-                            <IconComponent className={`h-5 w-5 ${
-                              paymentMethod === method.id ? 'text-blue-600' : 'text-gray-600'
-                            }`} />
-                          </div>
-                          <div className="flex-1">
-                            <h3 className="font-semibold text-gray-900">{method.name}</h3>
-                            <p className="text-sm text-gray-500">{method.description}</p>
-                          </div>
-                          <div className="text-right text-sm">
-                            <p className="font-medium text-gray-900">Fee: {method.fee}</p>
-                            <p className="text-gray-500">{method.time}</p>
-                          </div>
+                          {balance > 0 ? (
+                            <>
+                              <div className="text-sm text-gray-900 font-medium">
+                                {formatBalance(balance, crypto.symbol)}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                ≈ ${portfolioValue.toFixed(2)}
+                              </div>
+                            </>
+                          ) : (
+                            <div className="text-xs text-gray-400">
+                              No balance
+                            </div>
+                          )}
                         </div>
                       </div>
                     );
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Sell Button */}
-            <Button
-              onClick={handleSell}
-              disabled={!sellAmount || loading}
-              className="w-full h-12 text-lg"
-            >
-              {loading ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2"></div>
-                  Processing...
-                </>
-              ) : (
-                `Sell ${sellAmount || '0.00'} ${selectedCrypto}`
-              )}
-            </Button>
-
-            {/* Warning */}
-            <div className="flex items-start gap-2 p-3 bg-yellow-50 rounded-lg">
-              <AlertCircle className="h-5 w-5 text-yellow-600 mt-0.5" />
-              <div className="text-sm text-yellow-700">
-                <p className="font-medium">Important:</p>
-                <p>This is a demo interface. No actual sell transactions will be processed.</p>
+                  })
+                )}
               </div>
             </div>
           </div>
 
-          {/* Right Column - Recent Sells & Info */}
-          <div className="space-y-6">
-            {/* Recent Sells */}
-            <Card>
-              <CardHeader>
-                <CardTitle className="flex items-center gap-2">
-                  <TrendingDown className="h-5 w-5 text-gray-600" />
-                  Recent Sells
-                </CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  {recentSells.map((sell) => (
-                    <div
-                      key={sell.id}
-                      className="p-3 border rounded-lg hover:bg-gray-50 transition-colors"
-                    >
-                      <div className="flex items-center justify-between mb-2">
-                        <div className="flex items-center gap-2">
-                          <span className={`text-lg ${getCryptoColor(sell.crypto)}`}>
-                            {getCryptoIcon(sell.crypto)}
-                          </span>
-                          <span className="font-medium text-gray-900">{sell.crypto}</span>
-                        </div>
-                        <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(sell.status)}`}>
-                          {sell.status}
-                        </span>
+          {/* Sell Details */}
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
+            <div className="p-6">
+              <h2 className="text-lg font-semibold text-gray-900 mb-4">Sell Details</h2>
+              
+              {selectedWallet && selectedWallet.balance > 0 ? (
+                <div className="space-y-4">
+                  {/* Available Balance */}
+                  <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-red-700">Available to Sell</span>
+                      <span className="text-sm font-semibold text-red-900">
+                        {formatBalance(selectedWallet.balance, selectedCrypto)}
+                      </span>
+                    </div>
+                    <div className="text-xs text-red-600 mt-1">
+                      Current price: ${currentPrice.toLocaleString()}
+                    </div>
+                  </div>
+
+                  {/* Amount to Sell */}
+                  <div>
+                    <label className="text-sm font-medium text-gray-900 mb-2 block">
+                      Amount to Sell
+                    </label>
+                    <div className="relative">
+                      <Input
+                        type="number"
+                        placeholder="0.00"
+                        value={sellAmount}
+                        onChange={(e) => setSellAmount(e.target.value)}
+                        className="bg-gray-50 border-gray-200 focus:border-red-500 focus:ring-1 focus:ring-red-500 text-gray-900 placeholder:text-gray-500 pr-16"
+                        step="0.000001"
+                      />
+                      <div className="absolute right-3 top-1/2 transform -translate-y-1/2 text-sm text-gray-500">
+                        {selectedCrypto}
                       </div>
-                      <div className="space-y-1 text-sm text-gray-600">
+                    </div>
+                    {sellAmount && (
+                      <div className="text-xs text-gray-500 mt-1">
+                        ≈ ${usdValue} USD
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Max Button */}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setSellAmount(selectedWallet.balance.toString())}
+                    className="text-xs border-red-200 text-red-700 hover:bg-red-50"
+                  >
+                    Sell Max
+                  </Button>
+
+                  {/* Sale Summary */}
+                  {sellAmount && (
+                    <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+                      <h3 className="font-semibold text-gray-900 mb-3">Sale Summary</h3>
+                      <div className="space-y-2 text-sm">
                         <div className="flex justify-between">
-                          <span>Amount:</span>
-                          <span className="font-medium">{sell.amount} {sell.crypto}</span>
+                          <span className="text-gray-600">Gross Amount</span>
+                          <span className="text-gray-900">${usdValue}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span>Value:</span>
-                          <span>${sell.value.toFixed(2)}</span>
+                          <span className="text-gray-600">Fee (1.5%)</span>
+                          <span className="text-gray-900">${fee}</span>
                         </div>
-                        <div className="flex justify-between">
-                          <span>Method:</span>
-                          <span>{sell.method}</span>
-                        </div>
-                        <div className="flex justify-between">
-                          <span>Time:</span>
-                          <span>{sell.timestamp.toLocaleTimeString()}</span>
+                        <div className="border-t border-gray-200 pt-2 flex justify-between font-semibold">
+                          <span className="text-gray-900">You Receive</span>
+                          <span className="text-green-600">${netAmount}</span>
                         </div>
                       </div>
                     </div>
-                  ))}
-                </div>
-                <Button variant="outline" className="w-full mt-4">
-                  View All Sells
-                </Button>
-              </CardContent>
-            </Card>
+                  )}
 
-            {/* Sell Tips */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Sell Tips</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3 text-sm text-gray-600">
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Check current market prices before selling</p>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Consider transaction fees when calculating profits</p>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Bank transfers have lower fees but take longer</p>
-                  </div>
-                  <div className="flex items-start gap-2">
-                    <div className="w-2 h-2 bg-blue-500 rounded-full mt-2"></div>
-                    <p>Keep records of your transactions for tax purposes</p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
+                  {/* Sell Button */}
+                  <Button
+                    onClick={sellCrypto}
+                    disabled={sellLoading || !sellAmount || parseFloat(sellAmount) > selectedWallet.balance}
+                    className="w-full bg-red-600 hover:bg-red-700 text-white font-medium shadow-sm"
+                  >
+                    {sellLoading ? (
+                      <RefreshCw className="h-4 w-4 animate-spin mr-2" />
+                    ) : (
+                      <DollarSign className="h-4 w-4 mr-2" />
+                    )}
+                    {sellLoading ? 'Processing...' : `Sell ${selectedCrypto}`}
+                  </Button>
 
-            {/* Market Info */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Market Information</CardTitle>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Current Price:</span>
-                    <span className="font-medium">{formatPrice(currentPrice * usdToNgnRate)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">24h Change:</span>
-                    <span className={`font-medium ${
-                      (selectedCryptoData?.change24h || 0) >= 0 ? 'text-green-600' : 'text-red-600'
-                    }`}>
-                      {(selectedCryptoData?.change24h || 0) >= 0 ? '+' : ''}{selectedCryptoData?.change24h.toFixed(2)}%
-                    </span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Your Balance:</span>
-                    <span className="font-medium">{selectedCryptoData?.balance.toFixed(6)} {selectedCrypto}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-600">Min Sell:</span>
-                    <span className="font-medium">{selectedCryptoData?.minSell} {selectedCrypto}</span>
+                  {/* Notice */}
+                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                    <div className="flex items-start space-x-3">
+                      <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
+                      <div className="text-sm text-amber-800">
+                        <p className="font-semibold mb-1">Important</p>
+                        <p>Funds will be deposited to your linked bank account within 1-3 business days.</p>
+                      </div>
+                    </div>
                   </div>
                 </div>
-              </CardContent>
-            </Card>
+              ) : (
+                <div className="border border-gray-200 rounded-lg p-8 text-center bg-gray-50">
+                  <Wallet className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">No {selectedCrypto} to Sell</h3>
+                  <p className="text-sm text-gray-600 mb-6">
+                    You don't have any {selectedCrypto} in your wallet to sell.
+                  </p>
+                  <Button
+                    onClick={() => navigate('/buy-crypto')}
+                    variant="outline"
+                    className="border-gray-300 hover:border-gray-400"
+                  >
+                    <TrendingDown className="h-4 w-4 mr-2" />
+                    Buy {selectedCrypto} First
+                  </Button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </main>
@@ -534,8 +329,3 @@ const SellCrypto = () => {
 };
 
 export default SellCrypto;
-
-
-
-
-
