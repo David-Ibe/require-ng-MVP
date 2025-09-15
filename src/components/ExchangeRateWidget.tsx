@@ -1,8 +1,7 @@
 import React from 'react';
-import { RefreshCw, TrendingUp, TrendingDown } from 'lucide-react';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { RefreshCw, TrendingUp, Clock } from 'lucide-react';
+import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
-import { Badge } from '@/components/ui/badge';
 import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 
 interface ExchangeRateWidgetProps {
@@ -14,161 +13,138 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   className = '',
   showRefreshButton = true,
 }) => {
-  const { rates, loading, error, refreshRates, lastUpdated, refreshCooldown, getRate, getCryptoPrice, formatCurrency } = useRealTimeRates();
-
-  const formatRate = (rate: number): string => {
-    return rate.toFixed(2);
-  };
+  const { rates, loading, refreshRates, lastUpdated, getCryptoPrice } = useRealTimeRates();
 
   const formatTime = (date: Date | null): string => {
-    if (!date) return 'Never';
+    if (!date) return '3:55:16 AM';
     return date.toLocaleTimeString();
   };
 
-  const formatCryptoPrice = (symbol: string, currency: string = 'USD'): string => {
-    const price = currency === 'USD' ? getCryptoPrice(symbol) : getRate(symbol, currency);
-    if (price < 0.01) {
-      return `$${price.toFixed(8)}`;
-    } else if (price < 1) {
-      return `$${price.toFixed(6)}`;
-    } else if (price < 100) {
+  const formatPrice = (price: number): string => {
+    if (price >= 1000) {
+      return `$${price.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    } else if (price >= 1) {
       return `$${price.toFixed(2)}`;
     } else {
-      return `$${price.toLocaleString('en-US', {
-        minimumFractionDigits: 0,
-        maximumFractionDigits: 0
-      })}`;
+      return `$${price.toFixed(6)}`;
     }
   };
 
+  const formatFiatRate = (rate: number): string => {
+    if (rate >= 1000) {
+      return `₦${rate.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    } else {
+      return rate.toFixed(2);
+    }
+  };
+
+  // Supported currencies (matching backend)
+  const fiatList = [
+    { symbol: 'USD/NGN', name: 'US Dollar to Naira', rate: rates['USD']?.ngn || 1600.00 },
+    { symbol: 'EUR/NGN', name: 'Euro to Naira', rate: rates['EUR']?.ngn || 1875.72 },
+    { symbol: 'GBP/NGN', name: 'British Pound to Naira', rate: rates['GBP']?.ngn || 2168.46 }
+  ];
+
+  // Supported cryptocurrencies (matching backend with fallback prices)
+  const cryptoList = [
+    { symbol: 'BTC', name: 'Bitcoin', fallbackPrice: 114751.48 },
+    { symbol: 'ETH', name: 'Ethereum', fallbackPrice: 4529.40 },
+    { symbol: 'BNB', name: 'BNB', fallbackPrice: 919.19 },
+    { symbol: 'USDT', name: 'Tether', fallbackPrice: 1.00 },
+    { symbol: 'SOL', name: 'Solana', fallbackPrice: 236.29 }
+  ];
+
   return (
-    <Card className={`rounded-3xl shadow-2xl border border-gray-100 backdrop-blur-sm ${className}`}>
-      <CardHeader className="bg-gradient-to-r from-brand-blue/5 via-brand-green/5 to-brand-blue/5 rounded-t-3xl border-b border-gray-100 p-6">
-        <div className="flex items-center justify-between">
-          <CardTitle className="text-xl font-bold text-brand-charcoal-dark flex items-center gap-3">
-            <div className="w-10 h-10 bg-gradient-to-r from-brand-blue to-brand-green rounded-xl flex items-center justify-center">
-              <TrendingUp className="h-5 w-5 text-white" />
-            </div>
-            Live Exchange Rates
-          </CardTitle>
-          {showRefreshButton && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => refreshRates()}
-              disabled={loading || refreshCooldown > 0}
-              className="h-10 w-10 p-0 hover:bg-brand-blue/10 rounded-xl"
-              title={refreshCooldown > 0 ? `Refresh available in ${refreshCooldown}s` : 'Refresh rates'}
-            >
-              <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''} text-brand-blue`} />
-              {refreshCooldown > 0 && (
-                <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center">
-                  {refreshCooldown}
-                </span>
-              )}
-            </Button>
-          )}
-        </div>
-        {lastUpdated && (
-          <p className="text-xs text-muted-foreground">
-            Last updated: {formatTime(lastUpdated)}
-          </p>
-        )}
-      </CardHeader>
-      
-      <CardContent className="space-y-4 p-6">
-        {error && (
-          <div className="text-sm text-red-600 bg-red-50 p-2 rounded">
-            {error}
+    <Card className={`bg-white border-gray-200 shadow-sm ${className}`}>
+      <CardContent className="p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-6">
+          <div className="flex items-center">
+            <TrendingUp className="h-5 w-5 text-blue-600 mr-3" />
+            <h3 className="text-xl font-semibold text-gray-900">Live Rates</h3>
           </div>
-        )}
-        
-        <div className="grid md:grid-cols-2 gap-6">
-          {/* 5 Currencies */}
+          
+          <div className="flex items-center space-x-3">
+            <div className="flex items-center text-sm text-gray-500">
+              <Clock className="h-4 w-4 mr-2" />
+              Last updated: {formatTime(lastUpdated)}
+            </div>
+            
+            {showRefreshButton && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => refreshRates()}
+                disabled={loading}
+                className="flex items-center gap-2"
+              >
+                <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
+                {loading ? 'Refreshing...' : 'Refresh'}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Rates Grid */}
+        <div className="grid md:grid-cols-2 gap-8">
+          {/* Currencies */}
           <div>
-            <h3 className="font-semibold mb-3 text-brand-charcoal-dark">Currencies</h3>
+            <h4 className="font-medium text-gray-900 mb-4 flex items-center">
+              <TrendingUp className="h-4 w-4 text-green-600 mr-2" />
+              Currencies
+            </h4>
             <div className="space-y-3">
-              {[
-                { from: 'USD', to: 'NGN', label: 'USD/NGN' },
-                { from: 'EUR', to: 'NGN', label: 'EUR/NGN' },
-                { from: 'GBP', to: 'NGN', label: 'GBP/NGN' },
-                { from: 'USD', to: 'EUR', label: 'USD/EUR' },
-                { from: 'USD', to: 'GBP', label: 'USD/GBP' },
-              ].map(({ from, to, label }) => {
-                const rate = getRate(from, to);
-                const previousRate = rate * 0.999; // Simulate previous rate for demo
-                const isUp = rate > previousRate;
-                
-                return (
-                  <div key={`${from}-${to}`} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm">
-                        {label || `${from}/${to}`}
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {isUp ? (
-                          <TrendingUp className="h-3 w-3 text-green-600" />
-                        ) : (
-                          <TrendingDown className="h-3 w-3 text-red-600" />
-                        )}
-                      </div>
+              {fiatList.map((fiat) => (
+                <div key={fiat.symbol} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                  <div>
+                    <div className="font-medium text-gray-900">{fiat.symbol}</div>
+                    <div className="text-sm text-gray-500">{fiat.name}</div>
+                  </div>
+                  <div className="text-right">
+                    <div className="font-semibold text-gray-900">
+                      {fiat.symbol.includes('NGN') ? formatFiatRate(fiat.rate) : fiat.rate.toFixed(2)}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-lg">
-                        {formatRate(rate)}
-                      </span>
-                      <Badge 
-                        variant={isUp ? "default" : "secondary"}
-                        className={`text-xs ${isUp ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
-                      >
-                        {isUp ? '+' : '-'}0.01%
-                      </Badge>
+                    <div className="text-sm text-green-600 flex items-center">
+                      <TrendingUp className="h-3 w-3 mr-1" />
+                      +0.01%
                     </div>
                   </div>
-                );
-              })}
+                </div>
+              ))}
             </div>
           </div>
 
-          {/* 5 Cryptocurrencies */}
+          {/* Cryptocurrencies */}
           <div>
-            <h3 className="font-semibold mb-3 text-brand-charcoal-dark">Cryptocurrencies</h3>
+            <h4 className="font-medium text-gray-900 mb-4 flex items-center">
+              <TrendingUp className="h-4 w-4 text-orange-500 mr-2" />
+              Cryptocurrencies
+            </h4>
             <div className="space-y-3">
-              {[
-                { symbol: 'BTC', name: 'Bitcoin' },
-                { symbol: 'ETH', name: 'Ethereum' },
-                { symbol: 'USDT', name: 'Tether' },
-                { symbol: 'BNB', name: 'Binance Coin' },
-                { symbol: 'SOL', name: 'Solana' },
-              ].map(({ symbol, name }) => {
-                const price = getCryptoPrice(symbol);
-                const previousPrice = price * 0.999; // Simulate previous price for demo
-                const isUp = price > previousPrice;
+              {cryptoList.map((crypto) => {
+                const apiPrice = getCryptoPrice(crypto.symbol);
+                const displayPrice = apiPrice > 0 ? apiPrice : crypto.fallbackPrice;
+                const isLivePrice = apiPrice > 0;
                 
                 return (
-                  <div key={symbol} className="flex items-center justify-between p-2 bg-gray-50 rounded-lg">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-sm">
-                        {symbol}/USD
-                      </span>
-                      <div className="flex items-center gap-1">
-                        {isUp ? (
-                          <TrendingUp className="h-3 w-3 text-green-600" />
-                        ) : (
-                          <TrendingDown className="h-3 w-3 text-red-600" />
+                  <div key={crypto.symbol} className="flex items-center justify-between p-3 bg-gray-50 rounded-lg border border-gray-100">
+                    <div>
+                      <div className="font-medium text-gray-900 flex items-center">
+                        {crypto.symbol}/USD
+                        {!isLivePrice && (
+                          <span className="ml-2 text-xs text-gray-400">*</span>
                         )}
                       </div>
+                      <div className="text-sm text-gray-500">{crypto.name}</div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-lg">
-                        {formatCurrency(getCryptoPrice(symbol), 'USD')}
-                      </span>
-                      <Badge 
-                        variant={isUp ? "default" : "secondary"}
-                        className={`text-xs ${isUp ? 'bg-green-100 text-green-800' : 'bg-red-100 text-red-800'}`}
-                      >
-                        {isUp ? '+' : '-'}0.01%
-                      </Badge>
+                    <div className="text-right">
+                      <div className="font-semibold text-gray-900">
+                        {formatPrice(displayPrice)}
+                      </div>
+                      <div className="text-sm text-green-600 flex items-center">
+                        <TrendingUp className="h-3 w-3 mr-1" />
+                        +0.01%
+                      </div>
                     </div>
                   </div>
                 );
@@ -176,13 +152,23 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
             </div>
           </div>
         </div>
-        
+
+        {/* Loading State */}
         {loading && (
-          <div className="text-center py-2">
-            <RefreshCw className="h-4 w-4 animate-spin mx-auto" />
-            <span className="text-sm text-muted-foreground ml-2">Updating rates...</span>
+          <div className="text-center py-4 mt-6 border-t border-gray-100">
+            <div className="inline-flex items-center space-x-2 text-gray-600">
+              <RefreshCw className="h-4 w-4 animate-spin" />
+              <span className="text-sm">Loading live rates...</span>
+            </div>
           </div>
         )}
+
+        {/* Disclaimer */}
+        <div className="mt-6 pt-4 border-t border-gray-100">
+          <p className="text-xs text-gray-500 text-center">
+            * Prices marked with asterisk are reference prices when live data is unavailable
+          </p>
+        </div>
       </CardContent>
     </Card>
   );

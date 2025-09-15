@@ -96,40 +96,49 @@ const Wallet = () => {
   };
 
   const getTotalBalanceUSD = () => {
-    if (!walletData) return 0;
+    if (!walletData) {
+      console.log('🔍 DEBUG: No wallet data available');
+      return 0;
+    }
+    
+    console.log('🔍 DEBUG: Wallet data received:', walletData);
     
     let total = 0;
     
-    // Add USD Account balance
-    if (typeof walletData.usdBalance === 'number') {
-      total += Number(walletData.usdBalance) || 0;
-    }
-    
-    // Add NGN Account balance converted to USD
-    if (typeof walletData.ngnBalance === 'number') {
-      const ngnInUSD = (Number(walletData.ngnBalance) || 0) / getRate('USD', 'NGN');
-      total += ngnInUSD;
-    }
-    
-    // Add all crypto assets USD values using backend-provided usdValue
+    // Calculate total from crypto wallets
     if (Array.isArray(walletData.wallets)) {
+      console.log('🔍 DEBUG: Processing', walletData.wallets.length, 'wallets');
+      
       const cryptoTotal = walletData.wallets.reduce((sum: number, wallet: any) => {
-        // Use backend usdValue if available, otherwise calculate from balance and live rate
-        if (typeof wallet.usdValue === 'number' && wallet.usdValue > 0) {
-          return sum + wallet.usdValue;
+        console.log(`🔍 DEBUG: ${wallet.currency} wallet:`, {
+          balance: wallet.balance,
+          balanceUSD: wallet.balanceUSD,
+          type: typeof wallet.balance
+        });
+        
+        // Use backend balanceUSD if available
+        if (typeof wallet.balanceUSD === 'number' && wallet.balanceUSD > 0) {
+          console.log(`🔍 DEBUG: Using balanceUSD: ${wallet.balanceUSD} for ${wallet.currency}`);
+          return sum + wallet.balanceUSD;
         }
         
         // Fallback: calculate from balance and live rate
-        const balance = parseFloat(wallet.cryptoBalance || wallet.balance || 0);
+        const balance = parseFloat(wallet.balance || 0);
         if (balance > 0) {
-          const livePrice = getCryptoPrice((wallet.cryptoType || '').toUpperCase());
+          const livePrice = getCryptoPrice(wallet.currency);
           const calculatedValue = balance * livePrice;
+          console.log(`🔍 DEBUG: ${wallet.currency}: ${balance} × $${livePrice} = $${calculatedValue}`);
           return sum + (calculatedValue || 0);
+        } else {
+          console.log(`🔍 DEBUG: ${wallet.currency} has zero balance: ${wallet.balance}`);
         }
         
         return sum;
       }, 0);
       total += cryptoTotal;
+      console.log('🔍 DEBUG: Total calculated USD value:', total);
+    } else {
+      console.log('🔍 DEBUG: No wallets array found');
     }
     
     return total;

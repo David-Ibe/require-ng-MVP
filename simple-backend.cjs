@@ -4,6 +4,7 @@ const axios = require('axios');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const fs = require('fs').promises;
+const { MultiBlockchainWallet, BLOCKCHAIN_NETWORKS, CURRENCY_NETWORKS } = require('./multi-blockchain-integration.cjs');
 
 const app = express();
 const PORT = 5000;
@@ -19,6 +20,9 @@ let userIdCounter = 1;
 // In-memory wallet storage with persistent file storage
 let wallets = [];
 let walletIdCounter = 1;
+
+// Initialize multi-blockchain wallet manager
+const blockchainWallet = new MultiBlockchainWallet();
 
 // File paths for persistent storage
 const USERS_FILE = 'users.json';
@@ -111,62 +115,15 @@ const cron = require('node-cron');
 // Wallet management functions - DETERMINISTIC ADDRESS GENERATION
 function generateWalletAddress(currency, userId) {
   try {
-    // Create a deterministic seed based on userId and currency
-    // This ensures the same address is always generated for the same user+currency combination
-    const seed = crypto.createHash('sha256')
-      .update(`${userId}-${currency}-require-ng-wallet-seed`)
-      .digest();
+    console.log(`🔑 Generating REAL ${currency} wallet for user ${userId}...`);
     
-    switch (currency.toUpperCase()) {
-      case 'BTC':
-        // Generate deterministic Bitcoin address
-        const btcSeed = crypto.createHash('sha256').update(seed + 'btc').digest('hex');
-        return '1' + btcSeed.substring(0, 33); // P2PKH format starting with '1'
-        
-      case 'ETH':
-      case 'USDT':
-      case 'USDC':
-        // Generate deterministic Ethereum address (ERC-20 tokens use same address format)
-        const ethWallet = new ethers.Wallet(seed);
-        return ethWallet.address;
-        
-      case 'BNB':
-        // BNB uses same format as Ethereum for BSC
-        const bnbWallet = new ethers.Wallet(seed);
-        return bnbWallet.address;
-        
-      case 'SOL':
-        // Generate deterministic Solana address
-        const solanaKeypair = Keypair.fromSeed(seed.slice(0, 32));
-        return solanaKeypair.publicKey.toString();
-        
-      case 'ADA':
-        // Generate deterministic Cardano address
-        const adaHash = crypto.createHash('sha256').update(seed + 'ada').digest('hex');
-        return 'addr1' + adaHash.substring(0, 98);
-        
-      case 'DOT':
-        // Generate deterministic Polkadot address
-        const dotHash = crypto.createHash('sha256').update(seed + 'dot').digest('hex');
-        return '1' + dotHash.substring(0, 46);
-        
-      case 'MATIC':
-        // Polygon uses Ethereum address format - same as ETH for consistency
-        const maticWallet = new ethers.Wallet(seed);
-        return maticWallet.address;
-        
-      case 'AVAX':
-        // Avalanche C-Chain uses Ethereum address format - same as ETH for consistency
-        const avaxWallet = new ethers.Wallet(seed);
-        return avaxWallet.address;
-        
-      default:
-        // Fallback to Ethereum-style address for unknown currencies
-        const defaultWallet = new ethers.Wallet(seed);
-        return defaultWallet.address;
-    }
+    // Use the blockchain wallet manager to generate real addresses with private keys
+    const walletInfo = blockchainWallet.generateWallet(userId, currency.toUpperCase());
+    
+    return walletInfo.address;
+    
   } catch (error) {
-    console.error(`❌ Error generating ${currency} address:`, error);
+    console.error(`❌ Error generating REAL ${currency} address for user ${userId}:`, error);
     // Fallback with deterministic mock address
     const fallbackSeed = crypto.createHash('sha256')
       .update(`${userId}-${currency}-fallback`)
@@ -1031,40 +988,212 @@ app.post('/api/wallets/send', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check sufficient balance
-    if (senderWallet.balance < parseFloat(amount)) {
+    // Get real balance from blockchain
+    console.log(`🔍 Checking REAL blockchain balance for ${fromCurrency} wallet: ${senderWallet.address}`);
+    const realBalance = await blockchainWallet.getRealBalance(senderWallet.address, fromCurrency.toUpperCase());
+    
+    console.log(`💰 Real ${fromCurrency} balance: ${realBalance}, Requested amount: ${amount}`);
+    
+    // Check sufficient balance on blockchain
+    if (realBalance < parseFloat(amount)) {
       return res.status(400).json({ 
         success: false, 
-        error: 'Insufficient balance' 
+        error: `Insufficient balance. Available: ${realBalance} ${fromCurrency}, Requested: ${amount} ${fromCurrency}`,
+        availableBalance: realBalance,
+        requestedAmount: parseFloat(amount)
       });
     }
 
-    // Simulate sending (deduct from sender's balance)
-    senderWallet.balance -= parseFloat(amount);
+    console.log(`🚀 Initiating REAL blockchain transaction: ${amount} ${fromCurrency} to ${toAddress}`);
+
+    // Send REAL blockchain transaction
+    const transactionResult = await blockchainWallet.sendTransaction(
+      userId, 
+      fromCurrency.toUpperCase(), 
+      toAddress, 
+      parseFloat(amount)
+    );
+
+    if (!transactionResult.success) {
+      throw new Error('Blockchain transaction failed');
+    }
+
+    // Update local wallet balance after successful transaction
+    senderWallet.balance = realBalance - parseFloat(amount);
     senderWallet.updatedAt = new Date().toISOString();
     
     await saveWallets();
 
-    console.log(`📤 Sent ${amount} ${fromCurrency} from user ${userId} to ${toAddress}`);
+    console.log(`✅ REAL transaction completed! Hash: ${transactionResult.txHash}`);
 
     res.json({
       success: true,
-      message: `Successfully sent ${amount} ${fromCurrency}`,
+      message: `Successfully sent ${amount} ${fromCurrency} on ${transactionResult.network} network`,
       transaction: {
-        from: senderWallet.address,
-        to: toAddress,
-        amount: parseFloat(amount),
-        currency: fromCurrency.toUpperCase(),
-        txHash: `0x${crypto.randomBytes(32).toString('hex')}`, // Simulated transaction hash
+        from: transactionResult.from,
+        to: transactionResult.to,
+        amount: transactionResult.amount,
+        currency: transactionResult.currency,
+        txHash: transactionResult.txHash,
+        blockNumber: transactionResult.blockNumber,
+        gasUsed: transactionResult.gasUsed,
+        network: transactionResult.network,
+        explorerUrl: transactionResult.explorerUrl,
         timestamp: new Date().toISOString(),
-        status: 'completed'
+        status: 'confirmed'
       },
-      wallet: senderWallet
+      wallet: senderWallet,
+      realTransaction: true
     });
 
   } catch (error) {
     console.error('❌ Send crypto error:', error);
-    res.status(500).json({ success: false, error: 'Failed to send cryptocurrency' });
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to send cryptocurrency',
+      details: error.message,
+      realTransaction: true
+    });
+  }
+});
+
+// ===== TRANSACTION STATUS ENDPOINT =====
+app.get('/api/transactions/status/:txHash/:currency', authenticateToken, async (req, res) => {
+  try {
+    const { txHash, currency } = req.params;
+    
+    console.log(`🔍 Checking transaction status: ${txHash} (${currency})`);
+    
+    const status = await blockchainWallet.getTransactionStatus(txHash, currency.toUpperCase());
+    
+    res.json({
+      success: true,
+      transaction: {
+        hash: txHash,
+        currency: currency.toUpperCase(),
+        status: status.status,
+        confirmations: status.confirmations,
+        blockNumber: status.blockNumber,
+        gasUsed: status.gasUsed
+      }
+    });
+    
+  } catch (error) {
+    console.error('❌ Transaction status error:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to get transaction status',
+      details: error.message
+    });
+  }
+});
+
+// ===== GAS FEE ESTIMATION ENDPOINT =====
+app.get('/api/wallets/gas-estimate/:currency/:to/:amount', authenticateToken, async (req, res) => {
+  try {
+    const { currency, to, amount } = req.params;
+    const userId = req.user.id;
+    
+    // Find sender's wallet
+    const senderWallet = getWalletByUserAndCurrency(userId, currency.toUpperCase());
+    if (!senderWallet) {
+      return res.status(404).json({ 
+        success: false, 
+        error: `${currency} wallet not found` 
+      });
+    }
+    
+    console.log(`⛽ Estimating gas fees for ${amount} ${currency} transaction`);
+    
+    // Get gas estimation for all cryptocurrencies
+    let gasEstimate = {
+      currency: currency.toUpperCase(),
+      network: CURRENCY_NETWORKS[currency.toUpperCase()],
+      estimatedGas: '21000', // Standard transfer
+      gasPrice: '5000000000', // 5 gwei
+      estimatedFee: '0.000105',
+      estimatedFeeUSD: 0.25
+    };
+    
+    // Currency-specific gas fee adjustments
+    switch (currency.toUpperCase()) {
+      case 'BTC':
+        gasEstimate.estimatedGas = 'N/A'; // Bitcoin uses different fee structure
+        gasEstimate.gasPrice = 'N/A';
+        gasEstimate.estimatedFee = '0.0001'; // BTC (typical fee)
+        gasEstimate.estimatedFeeUSD = 4.50;
+        gasEstimate.feeType = 'sat/vB';
+        break;
+      
+      case 'ETH':
+        gasEstimate.estimatedFee = '0.003'; // ETH
+        gasEstimate.estimatedFeeUSD = 7.50;
+        gasEstimate.gasPrice = '20000000000'; // 20 gwei
+        break;
+      
+      case 'BNB':
+        gasEstimate.estimatedFee = '0.0005'; // BNB
+        gasEstimate.estimatedFeeUSD = 0.15;
+        gasEstimate.gasPrice = '5000000000'; // 5 gwei
+        break;
+      
+      case 'SOL':
+        gasEstimate.estimatedGas = 'N/A'; // Solana uses different fee structure
+        gasEstimate.gasPrice = 'N/A';
+        gasEstimate.estimatedFee = '0.000005'; // SOL (typical fee)
+        gasEstimate.estimatedFeeUSD = 0.0002;
+        gasEstimate.feeType = 'lamports';
+        break;
+      
+      case 'MATIC':
+        gasEstimate.estimatedFee = '0.001'; // MATIC
+        gasEstimate.estimatedFeeUSD = 0.0008;
+        gasEstimate.gasPrice = '30000000000'; // 30 gwei
+        break;
+      
+      case 'USDT':
+      case 'USDC':
+        gasEstimate.estimatedGas = '65000'; // ERC-20 transfer
+        gasEstimate.estimatedFee = '0.013'; // ETH (for gas)
+        gasEstimate.estimatedFeeUSD = 32.50;
+        gasEstimate.gasPrice = '20000000000'; // 20 gwei
+        break;
+      
+      case 'ADA':
+        gasEstimate.estimatedGas = 'N/A';
+        gasEstimate.gasPrice = 'N/A';
+        gasEstimate.estimatedFee = '0.17'; // ADA (typical fee)
+        gasEstimate.estimatedFeeUSD = 0.07;
+        gasEstimate.feeType = 'ADA';
+        break;
+      
+      case 'DOT':
+        gasEstimate.estimatedGas = 'N/A';
+        gasEstimate.gasPrice = 'N/A';
+        gasEstimate.estimatedFee = '0.01'; // DOT (typical fee)
+        gasEstimate.estimatedFeeUSD = 0.05;
+        gasEstimate.feeType = 'DOT';
+        break;
+      
+      case 'AVAX':
+        gasEstimate.estimatedFee = '0.001'; // AVAX
+        gasEstimate.estimatedFeeUSD = 0.025;
+        gasEstimate.gasPrice = '25000000000'; // 25 gwei
+        break;
+    }
+    
+    res.json({
+      success: true,
+      gasEstimate: gasEstimate
+    });
+    
+  } catch (error) {
+    console.error('❌ Gas estimation error:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to estimate gas fees',
+      details: error.message
+    });
   }
 });
 

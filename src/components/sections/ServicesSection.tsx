@@ -382,15 +382,15 @@ const ServicesSection = () => {
 
 
 
-      {/* Section 4: Live Exchange Rates */}
-      <section className="py-8 bg-gray-50 relative">
+      {/* Section 4: Live Rates */}
+      <section className="py-12 bg-white relative">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="text-center mb-6">
-            <h2 className="text-2xl lg:text-3xl font-bold text-brand-charcoal-dark mb-3 font-inter">
-              Live Exchange Rates
+          <div className="text-center mb-8">
+            <h2 className="text-2xl lg:text-3xl font-bold text-gray-900 mb-3 font-inter">
+              Live Rates
             </h2>
-            <p className="text-lg text-brand-charcoal-light max-w-2xl mx-auto">
-              Real-time rates for all supported currencies
+            <p className="text-gray-600 max-w-2xl mx-auto">
+              Real-time exchange rates for currencies and cryptocurrencies
             </p>
           </div>
 

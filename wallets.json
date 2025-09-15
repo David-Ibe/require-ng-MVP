@@ -6,11 +6,11 @@
       "currency": "BTC",
       "name": "Bitcoin",
       "network": "bitcoin",
-      "address": "172c10d9cbc7992e727f735bc0def66678",
+      "address": "13f4c27b20430b71dbeda58c39a2631c0f",
       "balance": 0,
       "balanceUSD": 0,
       "createdAt": "2025-09-15T09:50:22.839Z",
-      "updatedAt": "2025-09-15T09:50:22.839Z"
+      "updatedAt": "2025-09-15T12:54:06.542Z"
     },
     {
       "id": 2,
@@ -31,10 +31,10 @@
       "name": "BNB Smart Chain",
       "network": "bsc",
       "address": "0x424a20fe44719aa4a59dba20ee269d6d135e20bb",
-      "balance": 0.007182072501830269,
+      "balance": 0.000147,
       "balanceUSD": 0,
       "createdAt": "2025-09-15T09:50:22.845Z",
-      "updatedAt": "2025-09-15T10:30:48.805Z"
+      "updatedAt": "2025-09-15T12:10:53.416Z"
     },
     {
       "id": 4,

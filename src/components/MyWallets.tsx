@@ -3,9 +3,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { 
   Wallet,
-  TrendingUp,
-  TrendingDown,
-  Plus,
   Eye,
   EyeOff,
   RefreshCw
@@ -189,12 +186,6 @@ const MyWallets: React.FC<MyWalletsProps> = ({
                   )}
                 </div>
 
-                {/* Mock performance indicator */}
-                <div className="flex items-center gap-1 mt-3 pt-3 border-t border-gray-100">
-                  <TrendingUp className="h-3 w-3 text-green-500" />
-                  <span className="text-xs text-green-600">+0.01%</span>
-                  <span className="text-xs text-gray-400 ml-auto">24h</span>
-                </div>
               </CardContent>
             </Card>
           ))}

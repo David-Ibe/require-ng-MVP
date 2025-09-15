@@ -15,7 +15,7 @@ const WalletActions: React.FC<WalletActionsProps> = ({ className }) => {
   const handleActionClick = (action: string) => {
     switch (action) {
       case 'send':
-        navigate('/send-money');
+        navigate('/send-crypto');
         break;
       case 'receive':
         navigate('/deposit-crypto');
@@ -27,7 +27,7 @@ const WalletActions: React.FC<WalletActionsProps> = ({ className }) => {
         navigate('/sell-crypto');
         break;
       case 'swap':
-        navigate('/swap');
+        navigate('/swap-crypto');
         break;
       default:
         toast.info(`${action.charAt(0).toUpperCase() + action.slice(1)} functionality coming soon!`);
@@ -40,7 +40,7 @@ const WalletActions: React.FC<WalletActionsProps> = ({ className }) => {
       label: 'Send',
       icon: Send,
       color: 'bg-blue-600 hover:bg-blue-700',
-      description: 'Send money to anyone'
+      description: 'Send crypto to any wallet'
     },
     {
       id: 'receive',
