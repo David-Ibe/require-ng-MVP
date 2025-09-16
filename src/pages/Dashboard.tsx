@@ -229,8 +229,13 @@ const Wallet = () => {
           </div>
         </div>
 
-        {/* My Wallets Section */}
+        {/* Quick Actions - Primary CTA */}
         <div className="mb-6">
+          <WalletActions />
+        </div>
+
+        {/* My Wallets Section */}
+        <div className="flex-1">
           <MyWallets 
             wallets={walletData?.wallets || []}
             showBalance={showBalance}
@@ -238,11 +243,6 @@ const Wallet = () => {
             onCreateWallets={createDefaultWallets}
             loading={loading}
           />
-        </div>
-
-        {/* Main Content - Wallet Actions */}
-        <div className="flex-1">
-          <WalletActions />
         </div>
       </main>
       

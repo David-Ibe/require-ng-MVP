@@ -28,20 +28,21 @@ const blockchainWallet = new MultiBlockchainWallet();
 const USERS_FILE = 'users.json';
 const WALLETS_FILE = 'wallets.json';
 
-// Supported cryptocurrencies and their configurations
+// Supported currencies and their configurations (crypto + fiat)
 const SUPPORTED_CRYPTOCURRENCIES = {
-  'BTC': { name: 'Bitcoin', network: 'bitcoin', decimals: 8 },
-  'ETH': { name: 'Ethereum', network: 'ethereum', decimals: 18 },
-  'BNB': { name: 'BNB Smart Chain', network: 'bsc', decimals: 18 },
-  'USDT': { name: 'Tether USD', network: 'ethereum', decimals: 6 },
-  'USDC': { name: 'USD Coin', network: 'ethereum', decimals: 6 },
-  'XRP': { name: 'XRP', network: 'xrpl', decimals: 6 },
-  'DOGE': { name: 'Dogecoin', network: 'dogecoin', decimals: 8 },
-  'ADA': { name: 'Cardano', network: 'cardano', decimals: 6 },
-  'SOL': { name: 'Solana', network: 'solana', decimals: 9 },
-  'MATIC': { name: 'Polygon', network: 'polygon', decimals: 18 },
-  'AVAX': { name: 'Avalanche', network: 'avalanche', decimals: 18 },
-  'DOT': { name: 'Polkadot', network: 'polkadot', decimals: 10 }
+  'NGN': { name: 'Nigerian Naira', network: 'fiat', decimals: 2, type: 'fiat' },
+  'BTC': { name: 'Bitcoin', network: 'bitcoin', decimals: 8, type: 'crypto' },
+  'ETH': { name: 'Ethereum', network: 'ethereum', decimals: 18, type: 'crypto' },
+  'BNB': { name: 'BNB Smart Chain', network: 'bsc', decimals: 18, type: 'crypto' },
+  'USDT': { name: 'Tether USD', network: 'ethereum', decimals: 6, type: 'crypto' },
+  'USDC': { name: 'USD Coin', network: 'ethereum', decimals: 6, type: 'crypto' },
+  'XRP': { name: 'XRP', network: 'xrpl', decimals: 6, type: 'crypto' },
+  'DOGE': { name: 'Dogecoin', network: 'dogecoin', decimals: 8, type: 'crypto' },
+  'ADA': { name: 'Cardano', network: 'cardano', decimals: 6, type: 'crypto' },
+  'SOL': { name: 'Solana', network: 'solana', decimals: 9, type: 'crypto' },
+  'MATIC': { name: 'Polygon', network: 'polygon', decimals: 18, type: 'crypto' },
+  'AVAX': { name: 'Avalanche', network: 'avalanche', decimals: 18, type: 'crypto' },
+  'DOT': { name: 'Polkadot', network: 'polkadot', decimals: 10, type: 'crypto' }
 };
 
 // Load users from file if exists
@@ -117,6 +118,23 @@ const cron = require('node-cron');
 // Wallet management functions - DETERMINISTIC ADDRESS GENERATION
 function generateWalletAddress(currency, userId) {
   try {
+    // Handle fiat currencies differently
+    if (SUPPORTED_CRYPTOCURRENCIES[currency]?.type === 'fiat') {
+      console.log(`🏦 Generating ${currency} fiat wallet for user ${userId}...`);
+      
+      // Generate a unique account number for fiat wallets
+      const hash = crypto.createHash('sha256')
+        .update(`${userId}-${currency}-${process.env.MASTER_ENCRYPTION_KEY || 'fallback-key'}`)
+        .digest('hex');
+      
+      if (currency === 'NGN') {
+        // Generate a Nigerian bank account-style number
+        return `30${hash.substring(0, 8).toUpperCase()}`;
+      }
+      
+      return `FIAT-${hash.substring(0, 10).toUpperCase()}`;
+    }
+    
     console.log(`🔑 Generating REAL ${currency} wallet for user ${userId}...`);
     
     // Use the blockchain wallet manager to generate real addresses with private keys
@@ -270,13 +288,15 @@ function getWalletByUserAndCurrency(userId, currency) {
 }
 
 function createDefaultWallets(userId) {
-  const defaultCurrencies = ['BTC', 'ETH', 'BNB', 'USDT', 'USDC'];
+  const defaultCurrencies = ['NGN', 'BTC', 'ETH', 'BNB', 'USDT', 'USDC'];
   const createdWallets = [];
   
   for (const currency of defaultCurrencies) {
     const existingWallet = getWalletByUserAndCurrency(userId, currency);
     if (!existingWallet) {
-      const wallet = createWallet(userId, currency);
+      // Give NGN wallets an initial balance for demo purposes
+      const initialBalance = currency === 'NGN' ? 50000 : 0;
+      const wallet = createWallet(userId, currency, initialBalance);
       createdWallets.push(wallet);
     }
   }

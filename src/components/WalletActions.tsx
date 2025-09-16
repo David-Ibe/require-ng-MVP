@@ -1,7 +1,7 @@
 import React from 'react';
 import { Button } from '@/components/ui/Button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Send, ArrowDownLeft, Plus, Minus, ArrowRight, Wallet } from 'lucide-react';
+import { Send, ArrowDownLeft, Plus, Minus, ArrowRight, Wallet, Globe } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -14,6 +14,9 @@ const WalletActions: React.FC<WalletActionsProps> = ({ className }) => {
 
   const handleActionClick = (action: string) => {
     switch (action) {
+      case 'require-pay':
+        navigate('/send-money');
+        break;
       case 'send':
         navigate('/send-crypto');
         break;
@@ -35,6 +38,13 @@ const WalletActions: React.FC<WalletActionsProps> = ({ className }) => {
   };
 
   const actions = [
+    {
+      id: 'require-pay',
+      label: 'Require Pay',
+      icon: Globe,
+      color: 'bg-brand-blue hover:bg-brand-blue-dark',
+      description: 'Cross-border remittance service'
+    },
     {
       id: 'send',
       label: 'Send',
@@ -81,7 +91,7 @@ const WalletActions: React.FC<WalletActionsProps> = ({ className }) => {
         </CardTitle>
       </CardHeader>
       <CardContent>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
           {actions.map((action) => {
             const IconComponent = action.icon;
             return (

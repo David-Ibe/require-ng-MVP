@@ -3,6 +3,18 @@
 
 export const demoWallets = [
   {
+    id: 0,
+    userId: 'demo-user-123',
+    currency: 'NGN',
+    name: 'Nigerian Naira',
+    network: 'fiat',
+    address: '30A1B2C3D4',
+    balance: 125750.50,
+    balanceUSD: 0,
+    createdAt: '2024-01-15T10:30:00Z',
+    updatedAt: new Date().toISOString()
+  },
+  {
     id: 1,
     userId: 'demo-user-123',
     currency: 'BTC',
