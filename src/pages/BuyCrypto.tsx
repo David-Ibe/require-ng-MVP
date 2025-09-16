@@ -25,7 +25,7 @@ const BuyCrypto = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [buyAmount, setBuyAmount] = useState('');
   const [buyLoading, setBuyLoading] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState('card');
+  const [paymentMethod, setPaymentMethod] = useState('wallet');
 
   // Supported cryptocurrencies - clean, focused list
   const supportedCryptocurrencies = [
@@ -43,6 +43,7 @@ const BuyCrypto = () => {
 
   // Payment methods
   const paymentMethods = [
+    { id: 'wallet', name: 'NGN Wallet', icon: TrendingUp, fee: '0.5%', balance: userWallets.find(w => w.currency === 'NGN')?.balance || 0 },
     { id: 'card', name: 'Credit/Debit Card', icon: CreditCard, fee: '3.99%' },
     { id: 'bank', name: 'Bank Transfer', icon: TrendingUp, fee: '1.49%' }
   ];
@@ -81,16 +82,18 @@ const BuyCrypto = () => {
     
     try {
       setBuyLoading(true);
-      console.log(`🔄 Buying $${buyAmount} worth of ${selectedCrypto}...`);
+      console.log(`🔄 Buying ₦${buyAmount} of ${selectedCrypto} from NGN balance...`);
       
-      const currentPrice = getCryptoPrice(selectedCrypto) || 0;
-      const cryptoAmount = parseFloat(buyAmount) / currentPrice;
+      const currentPrice = getCryptoPrice(selectedCrypto) || 0; // USD
+      const usdToNgnRate = 1600; // keep in sync with backend fallback
+      const cryptoAmount = (parseFloat(buyAmount) / usdToNgnRate) / currentPrice;
       
       const response = await cryptoAPI.buy(selectedCrypto, cryptoAmount, paymentMethod);
       
       if (response.data?.success) {
         console.log('✅ Buy successful:', response.data);
-        toast.success(`Successfully purchased ${cryptoAmount.toFixed(6)} ${selectedCrypto}!`);
+        const tx = response.data.transaction;
+        toast.success(`Purchased ${tx.cryptoAmount.toFixed(6)} ${selectedCrypto}. Debited ₦${tx.totalNgnDebit.toLocaleString()} (Fee ₦${tx.platformFee.toFixed(2)})`);
         setBuyAmount('');
         await loadUserWallets(); // Reload wallets to show updated balance
       }
@@ -106,11 +109,16 @@ const BuyCrypto = () => {
   // Get selected crypto data
   const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
   const selectedWallet = userWallets.find(wallet => wallet.currency === selectedCrypto);
+  const ngnWallet = userWallets.find(wallet => wallet.currency === 'NGN');
   const currentPrice = getCryptoPrice(selectedCrypto) || 0;
-  const cryptoAmount = buyAmount && currentPrice ? (parseFloat(buyAmount) / currentPrice).toFixed(8) : '0';
+  const usdToNgnRatePreview = 1600;
+  const cryptoAmount = buyAmount && currentPrice ? ((parseFloat(buyAmount) / usdToNgnRatePreview) / currentPrice).toFixed(8) : '0';
   const selectedPaymentMethod = paymentMethods.find(method => method.id === paymentMethod);
-  const fee = buyAmount && selectedPaymentMethod ? (parseFloat(buyAmount) * parseFloat(selectedPaymentMethod.fee.replace('%', '')) / 100).toFixed(2) : '0.00';
+  const feeRate = paymentMethod === 'wallet' ? 0.005 : (paymentMethod === 'card' ? 0.0399 : 0.0149);
+  const fee = buyAmount ? (parseFloat(buyAmount) * feeRate).toFixed(2) : '0.00';
   const total = buyAmount ? (parseFloat(buyAmount) + parseFloat(fee)).toFixed(2) : '0.00';
+  const ngnAvailable = ngnWallet?.balance ?? 0;
+  const insufficientFunds = paymentMethod === 'wallet' && parseFloat(total || '0') > ngnAvailable;
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -208,7 +216,7 @@ const BuyCrypto = () => {
                 {/* Amount to Spend */}
                 <div>
                   <label className="text-sm font-medium text-gray-900 mb-2 block">
-                    Amount to Spend (USD)
+                    Amount to Spend (NGN)
                   </label>
                   <div className="relative">
                     <Input
@@ -220,12 +228,22 @@ const BuyCrypto = () => {
                       step="0.01"
                     />
                     <div className="absolute left-3 top-1/2 transform -translate-y-1/2 text-sm text-gray-500">
-                      $
+                      ₦
                     </div>
                   </div>
                   {buyAmount && currentPrice > 0 && (
                     <div className="text-xs text-gray-500 mt-1">
                       ≈ {cryptoAmount} {selectedCrypto}
+                    </div>
+                  )}
+                  {paymentMethod === 'wallet' && (
+                    <div className="text-xs text-gray-500 mt-1">
+                      Available: ₦{formatBalance(ngnAvailable, 'NGN')}
+                    </div>
+                  )}
+                  {insufficientFunds && (
+                    <div className="text-xs mt-2 text-red-600">
+                      Insufficient NGN balance. Total ₦{parseFloat(total).toLocaleString()} exceeds available ₦{formatBalance(ngnAvailable, 'NGN')}.
                     </div>
                   )}
                 </div>
@@ -250,7 +268,14 @@ const BuyCrypto = () => {
                         >
                           <div className="flex items-center space-x-3">
                             <Icon className="h-5 w-5 text-gray-600" />
-                            <span className="font-medium text-gray-900">{method.name}</span>
+                            <div>
+                              <span className="font-medium text-gray-900">{method.name}</span>
+                              {method.balance !== undefined && (
+                                <div className="text-xs text-gray-500">
+                                  Balance: ₦{formatBalance(method.balance, 'NGN')}
+                                </div>
+                              )}
+                            </div>
                           </div>
                           <span className="text-sm text-gray-500">Fee: {method.fee}</span>
                         </div>
@@ -266,15 +291,15 @@ const BuyCrypto = () => {
                     <div className="space-y-2 text-sm">
                       <div className="flex justify-between">
                         <span className="text-gray-600">Subtotal</span>
-                        <span className="text-gray-900">${buyAmount}</span>
+                        <span className="text-gray-900">₦{buyAmount}</span>
                       </div>
                       <div className="flex justify-between">
                         <span className="text-gray-600">Fee ({selectedPaymentMethod?.fee})</span>
-                        <span className="text-gray-900">${fee}</span>
+                        <span className="text-gray-900">₦{fee}</span>
                       </div>
                       <div className="border-t border-gray-200 pt-2 flex justify-between font-semibold">
                         <span className="text-gray-900">Total</span>
-                        <span className="text-gray-900">${total}</span>
+                        <span className="text-gray-900">₦{total}</span>
                       </div>
                       <div className="text-xs text-gray-500 pt-1">
                         You will receive ≈ {cryptoAmount} {selectedCrypto}
@@ -286,7 +311,7 @@ const BuyCrypto = () => {
                 {/* Buy Button */}
                 <Button
                   onClick={buyCrypto}
-                  disabled={buyLoading || !buyAmount}
+                  disabled={buyLoading || !buyAmount || insufficientFunds}
                   className="w-full bg-green-600 hover:bg-green-700 text-white font-medium shadow-sm"
                 >
                   {buyLoading ? (
@@ -297,16 +322,7 @@ const BuyCrypto = () => {
                   {buyLoading ? 'Processing...' : `Buy ${selectedCrypto}`}
                 </Button>
 
-                {/* Notice */}
-                <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
-                  <div className="flex items-start space-x-3">
-                    <AlertTriangle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
-                    <div className="text-sm text-blue-800">
-                      <p className="font-semibold mb-1">Demo Mode</p>
-                      <p>This is a simulation. No real transactions will be processed.</p>
-                    </div>
-                  </div>
-                </div>
+                {/* Real transactions enabled: no demo notice */}
               </div>
             </div>
           </div>

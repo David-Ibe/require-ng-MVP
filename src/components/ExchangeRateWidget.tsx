@@ -55,6 +55,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
     { symbol: 'ETH', name: 'Ethereum', fallbackPrice: 4529.40 },
     { symbol: 'BNB', name: 'BNB', fallbackPrice: 919.19 },
     { symbol: 'USDT', name: 'Tether', fallbackPrice: 1.00 },
+    { symbol: 'USDC', name: 'USD Coin', fallbackPrice: 1.00 },
     { symbol: 'XRP', name: 'XRP', fallbackPrice: 2.15 },
     { symbol: 'DOGE', name: 'Dogecoin', fallbackPrice: 0.38 },
     { symbol: 'SOL', name: 'Solana', fallbackPrice: 236.29 }

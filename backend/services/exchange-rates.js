@@ -177,6 +177,13 @@ class ExchangeRateService {
             volume_24h: 0,
             market_cap: 0
           },
+          USDC: {
+            USD: 1.0,
+            NGN: 1600,
+            change_24h: 0,
+            volume_24h: 0,
+            market_cap: 0
+          },
           BNB: {
             USD: 300,
             NGN: 300 * 1600,

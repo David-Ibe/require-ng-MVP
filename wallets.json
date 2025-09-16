@@ -1,6 +1,19 @@
 {
   "wallets": [
     {
+      "id": 0,
+      "userId": 4,
+      "currency": "NGN",
+      "name": "Nigerian Naira",
+      "network": "fiat",
+      "address": "30A1B2C3D4",
+      "balance": 820.8,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T08:00:00.000Z",
+      "updatedAt": "2025-09-16T20:12:59.380Z",
+      "availableBalance": 909.6700000000001
+    },
+    {
       "id": 1,
       "userId": 4,
       "currency": "BTC",
@@ -10,7 +23,8 @@
       "balance": 0,
       "balanceUSD": 0,
       "createdAt": "2025-09-15T09:50:22.839Z",
-      "updatedAt": "2025-09-15T12:54:06.542Z"
+      "updatedAt": "2025-09-15T12:54:06.542Z",
+      "availableBalance": 0
     },
     {
       "id": 2,
@@ -22,7 +36,9 @@
       "balance": 0,
       "balanceUSD": 0,
       "createdAt": "2025-09-15T09:50:22.843Z",
-      "updatedAt": "2025-09-15T09:50:22.843Z"
+      "updatedAt": "2025-09-16T20:12:59.380Z",
+      "availableBalance": 0,
+      "skipIncreaseUntil": 1758139979380
     },
     {
       "id": 3,
@@ -31,10 +47,12 @@
       "name": "BNB Smart Chain",
       "network": "bsc",
       "address": "0x424a20fe44719aa4a59dba20ee269d6d135e20bb",
-      "balance": 0.000147,
+      "balance": 0.000545,
       "balanceUSD": 0,
       "createdAt": "2025-09-15T09:50:22.845Z",
-      "updatedAt": "2025-09-15T12:10:53.416Z"
+      "updatedAt": "2025-09-16T16:34:06.903Z",
+      "availableBalance": 0.00004000000000000004,
+      "skipIncreaseUntil": 1758126846903
     },
     {
       "id": 4,
@@ -46,7 +64,9 @@
       "balance": 0,
       "balanceUSD": 0,
       "createdAt": "2025-09-15T09:50:22.846Z",
-      "updatedAt": "2025-09-15T09:50:22.846Z"
+      "updatedAt": "2025-09-16T20:12:28.962Z",
+      "availableBalance": 0,
+      "skipIncreaseUntil": 1758139948962
     },
     {
       "id": 5,
@@ -58,8 +78,165 @@
       "balance": 0,
       "balanceUSD": 0,
       "createdAt": "2025-09-15T09:50:22.848Z",
-      "updatedAt": "2025-09-15T09:50:22.848Z"
+      "updatedAt": "2025-09-15T09:50:22.848Z",
+      "availableBalance": 0
+    },
+    {
+      "id": 7,
+      "userId": 5,
+      "currency": "NGN",
+      "name": "Nigerian Naira",
+      "network": "fiat",
+      "address": "306A3F065E",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T19:21:24.633Z",
+      "updatedAt": "2025-09-16T19:21:24.633Z"
+    },
+    {
+      "id": 8,
+      "userId": 5,
+      "currency": "BTC",
+      "name": "Bitcoin",
+      "network": "bitcoin",
+      "address": "12a453e1afd474070d626f5598d565423f",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T19:21:24.720Z",
+      "updatedAt": "2025-09-16T19:21:24.720Z"
+    },
+    {
+      "id": 9,
+      "userId": 5,
+      "currency": "ETH",
+      "name": "Ethereum",
+      "network": "ethereum",
+      "address": "0x4c3d51A0Ff3666034F6405D2A1d8aA01Ee8Ce6e0",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T19:21:24.851Z",
+      "updatedAt": "2025-09-16T19:21:24.851Z"
+    },
+    {
+      "id": 10,
+      "userId": 5,
+      "currency": "BNB",
+      "name": "BNB Smart Chain",
+      "network": "bsc",
+      "address": "0x6Ee1952296cB5d099D4196b8bE0Ed0d92295366c",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T19:21:24.877Z",
+      "updatedAt": "2025-09-16T19:21:24.877Z"
+    },
+    {
+      "id": 11,
+      "userId": 5,
+      "currency": "USDT",
+      "name": "Tether USD",
+      "network": "ethereum",
+      "address": "0x858Eac0eB528FcEE46B2d5393f1dd3E392568337",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T19:21:24.902Z",
+      "updatedAt": "2025-09-16T19:21:24.902Z"
+    },
+    {
+      "id": 12,
+      "userId": 5,
+      "currency": "USDC",
+      "name": "USD Coin",
+      "network": "ethereum",
+      "address": "0x100ecE38542A04fc9a60DEE00Ae48e637c27c5Bf",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T19:21:24.929Z",
+      "updatedAt": "2025-09-16T19:21:24.929Z"
+    },
+    {
+      "id": 13,
+      "userId": 1,
+      "currency": "NGN",
+      "name": "Nigerian Naira",
+      "network": "fiat",
+      "address": "307A282411",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T23:30:58.819Z",
+      "updatedAt": "2025-09-16T23:30:58.819Z"
+    },
+    {
+      "id": 14,
+      "userId": 1,
+      "currency": "BTC",
+      "name": "Bitcoin",
+      "network": "bitcoin",
+      "address": "14a9bbc96a691e0519ea53d4bd1921353c",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T23:30:58.884Z",
+      "updatedAt": "2025-09-16T23:30:58.884Z"
+    },
+    {
+      "id": 15,
+      "userId": 1,
+      "currency": "ETH",
+      "name": "Ethereum",
+      "network": "ethereum",
+      "address": "0xa0FB5f58b60921a0530A6dC0993e502f7F8e461B",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T23:30:58.965Z",
+      "updatedAt": "2025-09-16T23:30:58.965Z"
+    },
+    {
+      "id": 16,
+      "userId": 1,
+      "currency": "BNB",
+      "name": "BNB Smart Chain",
+      "network": "bsc",
+      "address": "0xe2Ef7e0Ad798219F3B5820A8E1Fc65bd6463060B",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T23:30:58.981Z",
+      "updatedAt": "2025-09-16T23:30:58.981Z"
+    },
+    {
+      "id": 17,
+      "userId": 1,
+      "currency": "USDT",
+      "name": "Tether USD",
+      "network": "ethereum",
+      "address": "0x09bCD40149e403D5058be451fc96F5b4DE74F9Ad",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T23:30:58.995Z",
+      "updatedAt": "2025-09-16T23:30:58.995Z"
+    },
+    {
+      "id": 18,
+      "userId": 1,
+      "currency": "USDC",
+      "name": "USD Coin",
+      "network": "ethereum",
+      "address": "0xC1d72dc10B5c8da0Fc2BdBc67Cead96f9CC27553",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-16T23:30:59.012Z",
+      "updatedAt": "2025-09-16T23:30:59.012Z"
     }
   ],
-  "nextId": 6
+  "nextId": 19
 }

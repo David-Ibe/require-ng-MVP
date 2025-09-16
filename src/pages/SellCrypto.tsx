@@ -73,8 +73,9 @@ const SellCrypto = () => {
     if (!sellAmount || !selectedCrypto) return;
     
     const selectedWallet = userWallets.find(w => w.currency === selectedCrypto);
-    if (!selectedWallet || selectedWallet.balance < parseFloat(sellAmount)) {
-      toast.error('Insufficient balance');
+    const availableBalance = selectedWallet?.availableBalance ?? selectedWallet?.balance ?? 0;
+    if (!selectedWallet || availableBalance < parseFloat(sellAmount)) {
+      toast.error(`Insufficient balance. Available: ${availableBalance} ${selectedCrypto}`);
       return;
     }
     
@@ -85,10 +86,17 @@ const SellCrypto = () => {
       const response = await cryptoAPI.sell(selectedCrypto, parseFloat(sellAmount));
       
       if (response.data?.success) {
-        console.log('✅ Sell successful:', response.data);
-        toast.success(`Successfully sold ${sellAmount} ${selectedCrypto}!`);
+        console.log('✅ Crypto-to-NGN conversion successful:', response.data);
+        const transaction = response.data.transaction;
+        const ngnReceived = transaction?.ngnAmount || 0;
+        const platformFee = transaction?.platformFee || 0;
+        const grossAmount = transaction?.grossNgnAmount || ngnReceived;
+        
+        toast.success(
+          `Successfully converted ${sellAmount} ${selectedCrypto} to ₦${ngnReceived.toLocaleString()}! (Fee: ₦${platformFee.toFixed(2)})`
+        );
         setSellAmount('');
-        await loadUserWallets(); // Reload wallets to show updated balance
+        await loadUserWallets(); // Reload wallets to show updated balances
       }
       
     } catch (error) {
@@ -102,10 +110,12 @@ const SellCrypto = () => {
   // Get selected crypto data
   const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
   const selectedWallet = userWallets.find(wallet => wallet.currency === selectedCrypto);
+  const ngnWallet = userWallets.find(wallet => wallet.currency === 'NGN');
   const currentPrice = getCryptoPrice(selectedCrypto) || 0;
-  const usdValue = sellAmount && currentPrice ? (parseFloat(sellAmount) * currentPrice).toFixed(2) : '0.00';
-  const fee = usdValue ? (parseFloat(usdValue) * 0.015).toFixed(2) : '0.00'; // 1.5% fee
-  const netAmount = usdValue ? (parseFloat(usdValue) - parseFloat(fee)).toFixed(2) : '0.00';
+  const usdToNgnRate = 1600; // This should come from live rates - simplified for now
+  const grossNgnValue = sellAmount && currentPrice ? (parseFloat(sellAmount) * currentPrice * usdToNgnRate).toFixed(2) : '0.00';
+  const platformFee = grossNgnValue ? (parseFloat(grossNgnValue) * 0.005).toFixed(2) : '0.00'; // 0.5% platform fee
+  const netNgnAmount = grossNgnValue ? (parseFloat(grossNgnValue) - parseFloat(platformFee)).toFixed(2) : '0.00';
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -122,8 +132,8 @@ const SellCrypto = () => {
             Back
           </Button>
           <div className="mb-6">
-            <h1 className="text-2xl font-semibold text-gray-900 mb-2">Sell</h1>
-            <p className="text-gray-600">Convert crypto to fiat currency</p>
+            <h1 className="text-2xl font-semibold text-gray-900 mb-2">Sell Crypto</h1>
+            <p className="text-gray-600">Convert cryptocurrency to Nigerian Naira (₦)</p>
           </div>
         </div>
 
@@ -240,11 +250,26 @@ const SellCrypto = () => {
                       </div>
                     </div>
                     {sellAmount && (
-                      <div className="text-xs text-gray-500 mt-1">
-                        ≈ ${usdValue} USD
+                      <div className="text-xs text-green-600 mt-1">
+                        ≈ ₦{parseFloat(netNgnAmount).toLocaleString()} NGN
                       </div>
                     )}
                   </div>
+
+                  {/* NGN Wallet Info */}
+                  {ngnWallet && (
+                    <div className="bg-green-50 border border-green-200 rounded-lg p-4">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-green-700">Your NGN Wallet</span>
+                        <span className="text-sm font-semibold text-green-900">
+                          ₦{formatBalance(ngnWallet.balance, 'NGN')}
+                        </span>
+                      </div>
+                      <div className="text-xs text-green-600 mt-1">
+                        Sold crypto will be added to this wallet
+                      </div>
+                    </div>
+                  )}
 
                   {/* Max Button */}
                   <Button
@@ -259,19 +284,30 @@ const SellCrypto = () => {
                   {/* Sale Summary */}
                   {sellAmount && (
                     <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-                      <h3 className="font-semibold text-gray-900 mb-3">Sale Summary</h3>
+                      <h3 className="font-semibold text-gray-900 mb-3">Crypto-to-NGN Conversion</h3>
                       <div className="space-y-2 text-sm">
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Gross Amount</span>
-                          <span className="text-gray-900">${usdValue}</span>
+                          <span className="text-gray-600">Crypto Amount</span>
+                          <span className="text-gray-900">{sellAmount} {selectedCrypto}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-gray-600">Fee (1.5%)</span>
-                          <span className="text-gray-900">${fee}</span>
+                          <span className="text-gray-600">Rate</span>
+                          <span className="text-gray-900">₦{(currentPrice * usdToNgnRate).toLocaleString()}/{selectedCrypto}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Gross NGN Amount</span>
+                          <span className="text-gray-900">₦{parseFloat(grossNgnValue).toLocaleString()}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-gray-600">Platform Fee (0.5%)</span>
+                          <span className="text-red-600">-₦{parseFloat(platformFee).toLocaleString()}</span>
                         </div>
                         <div className="border-t border-gray-200 pt-2 flex justify-between font-semibold">
-                          <span className="text-gray-900">You Receive</span>
-                          <span className="text-green-600">${netAmount}</span>
+                          <span className="text-gray-900">NGN to Receive</span>
+                          <span className="text-green-600">₦{parseFloat(netNgnAmount).toLocaleString()}</span>
+                        </div>
+                        <div className="text-xs text-gray-500 mt-2">
+                          Funds will be added to your NGN wallet instantly
                         </div>
                       </div>
                     </div>
@@ -281,23 +317,25 @@ const SellCrypto = () => {
                   <Button
                     onClick={sellCrypto}
                     disabled={sellLoading || !sellAmount || parseFloat(sellAmount) > selectedWallet.balance}
-                    className="w-full bg-red-600 hover:bg-red-700 text-white font-medium shadow-sm"
+                    className="w-full bg-green-600 hover:bg-green-700 text-white font-medium shadow-sm"
                   >
                     {sellLoading ? (
                       <RefreshCw className="h-4 w-4 animate-spin mr-2" />
                     ) : (
                       <DollarSign className="h-4 w-4 mr-2" />
                     )}
-                    {sellLoading ? 'Processing...' : `Sell ${selectedCrypto}`}
+                    {sellLoading ? 'Converting...' : `Convert to NGN`}
                   </Button>
 
                   {/* Notice */}
-                  <div className="bg-amber-50 border border-amber-200 rounded-lg p-4">
+                  <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
                     <div className="flex items-start space-x-3">
-                      <AlertTriangle className="h-5 w-5 text-amber-600 mt-0.5 flex-shrink-0" />
-                      <div className="text-sm text-amber-800">
-                        <p className="font-semibold mb-1">Important</p>
-                        <p>Funds will be deposited to your linked bank account within 1-3 business days.</p>
+                      <AlertTriangle className="h-5 w-5 text-blue-600 mt-0.5 flex-shrink-0" />
+                      <div className="text-sm text-blue-800">
+                        <p className="font-semibold mb-1">How it works</p>
+                        <p>• Crypto is instantly converted to NGN at market rates</p>
+                        <p>• NGN is added to your NGN wallet immediately</p>
+                        <p>• Withdraw NGN to your bank account anytime</p>
                       </div>
                     </div>
                   </div>

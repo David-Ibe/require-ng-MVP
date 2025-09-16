@@ -220,6 +220,11 @@ export const walletAPI = {
   }
 };
 
+// Transactions API
+export const transactionsAPI = {
+  getMyTransactions: (limit = 20) => api.get(`/transactions/me?limit=${limit}`),
+};
+
 // Deposits API
 export const depositsAPI = {
   getRecent: (limit = 20) => api.get(`/deposits/recent?limit=${limit}`),

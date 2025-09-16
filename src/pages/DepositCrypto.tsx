@@ -201,7 +201,7 @@ const DepositCrypto = () => {
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 bg-gray-50 border-gray-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-gray-900 placeholder:text-gray-500"
                 />
-              </div>
+        </div>
 
               {/* Asset List */}
               <div className="space-y-1 max-h-96 overflow-y-auto">
@@ -242,15 +242,15 @@ const DepositCrypto = () => {
                           )}
                           <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
                             {crypto.network}
-                          </div>
                         </div>
                       </div>
+                    </div>
                     );
                   })
                 )}
               </div>
             </div>
-          </div>
+                </div>
 
           {/* Deposit Details */}
           <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
@@ -268,23 +268,23 @@ const DepositCrypto = () => {
                           {selectedCryptoConfig?.network}
                         </span>
                       </div>
-                      <Button
-                        variant="outline"
-                        size="sm"
+                        <Button
+                          variant="outline"
+                          size="sm"
                         onClick={() => copyToClipboard(selectedWallet.address)}
                         className="h-8 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
-                      >
+                        >
                         {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
                         {copied ? 'Copied' : 'Copy'}
-                      </Button>
-                    </div>
+                        </Button>
+                      </div>
                     <div className="font-mono text-sm text-gray-900 bg-white border border-gray-200 p-3 rounded break-all">
                       {selectedWallet.address}
+                      </div>
                     </div>
-                </div>
 
                   {/* QR Code Toggle */}
-                  <div className="text-center">
+                    <div className="text-center">
                     <Button
                       variant="ghost"
                       onClick={() => setShowQR(!showQR)}
@@ -304,16 +304,16 @@ const DepositCrypto = () => {
                           />
                         </div>
                         <p className="text-xs text-gray-500">Scan to get {selectedCrypto} address</p>
-                        <Button
-                          variant="outline"
+                      <Button
+                        variant="outline"
                           size="sm"
                           onClick={() => copyToClipboard(selectedWallet.address)}
                           className="mt-3 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
-                        >
+                      >
                           {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
                           Copy Address
-                        </Button>
-                      </div>
+                      </Button>
+                    </div>
                     )}
                     </div>
 
@@ -325,8 +325,8 @@ const DepositCrypto = () => {
                         <span className="text-sm font-semibold text-green-900">
                           {formatBalance(selectedWallet.balance, selectedCrypto)}
                         </span>
-                      </div>
-                    </div>
+                  </div>
+                </div>
                   )}
 
                   {/* Important Notice */}
@@ -336,10 +336,10 @@ const DepositCrypto = () => {
                       <div className="text-sm text-amber-800">
                         <p className="font-semibold mb-1">Network Warning</p>
                         <p>Only send {selectedCrypto} on the {selectedCryptoConfig?.network} network. Sending on wrong networks will result in permanent loss.</p>
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                </div>
+                        </div>
+                        </div>
               ) : (
                 <div className="border border-gray-200 rounded-lg p-8 text-center bg-gray-50">
                   <Wallet className="h-16 w-16 text-gray-400 mx-auto mb-4" />
@@ -353,12 +353,12 @@ const DepositCrypto = () => {
                       <div className="text-sm text-blue-800">
                         <p className="font-medium mb-1">Auto-Creation</p>
                         <p>Make your first deposit or use the test feature below to create your {selectedCrypto} wallet.</p>
-                  </div>
-                  </div>
-                  </div>
-                </div>
+                        </div>
+                        </div>
+                      </div>
+                    </div>
               )}
-          </div>
+                </div>
 
             {/* Automatic Deposit Detection */}
             <div className="border-t border-gray-200 p-6 bg-green-50">
@@ -372,7 +372,7 @@ const DepositCrypto = () => {
               <p className="text-xs text-green-600">
                 Deposits will appear automatically within 30 seconds of confirmation on the blockchain
               </p>
-                        </div>
+                  </div>
 
             {/* Test Deposit */}
             <div className="border-t border-gray-200 p-6">
@@ -402,8 +402,8 @@ const DepositCrypto = () => {
               <p className="text-xs text-gray-500 mt-2">
                 Simulate a deposit to test automatic wallet creation
               </p>
+                  </div>
                 </div>
-          </div>
 
         </div>
       </main>

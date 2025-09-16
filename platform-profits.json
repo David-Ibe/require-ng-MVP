@@ -1,0 +1,15 @@
+{
+  "platformProfits": {
+    "totalProfitNGN": 7.13,
+    "totalProfitUSD": 0,
+    "profitWallet": {
+      "ngnBalance": 7.13,
+      "usdBalance": 0.00445625,
+      "lastUpdated": "2025-09-16T19:39:53.829Z"
+    },
+    "withdrawals": [],
+    "withdrawalIdCounter": 1,
+    "lastUpdated": "2025-09-16T20:12:59.382Z"
+  },
+  "lastSaved": "2025-09-16T20:12:59.382Z"
+}

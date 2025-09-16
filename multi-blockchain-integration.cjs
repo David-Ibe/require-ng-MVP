@@ -121,7 +121,7 @@ const CURRENCY_NETWORKS = {
 // ERC-20 Token Contracts
 const ERC20_CONTRACTS = {
   'USDT': '0xdAC17F958D2ee523a2206206994597C13D831ec7', // Ethereum USDT
-  'USDC': '0xA0b86a33E6441b8e8b0F8A8A4e0b0e5B9F0b0e5B'  // Ethereum USDC (placeholder)
+  'USDC': '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48'  // Ethereum USDC
 };
 
 class MultiBlockchainWallet {

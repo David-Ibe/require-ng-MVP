@@ -15,7 +15,7 @@ import MyWallets from '@/components/MyWallets';
 import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScrollToTop } from '@/hooks';
-import { walletAPI } from '@/services/api';
+import { walletAPI, transactionsAPI } from '@/services/api';
 import { toast } from 'sonner';
 
 const Wallet = () => {
@@ -24,6 +24,7 @@ const Wallet = () => {
   const [showBalance, setShowBalance] = useState(true);
   const [loading, setLoading] = useState(false);
   const [walletData, setWalletData] = useState<any>(null);
+  const [transactions, setTransactions] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshTime, setLastRefreshTime] = useState<Date>(new Date());
 
@@ -58,6 +59,16 @@ const Wallet = () => {
         }
         
         setWalletData(walletData);
+
+        // Load recent transactions
+        try {
+          const txRes = await transactionsAPI.getMyTransactions(10);
+          if (txRes.data?.success) {
+            setTransactions(txRes.data.transactions || []);
+          }
+        } catch (e) {
+          console.warn('⚠️ Failed to load recent transactions');
+        }
       } else {
         console.log('❌ Wallet response not successful:', walletResponse.data);
       }
@@ -83,6 +94,8 @@ const Wallet = () => {
         if (walletResponse.data?.success) {
           setWalletData(walletResponse.data);
         }
+        const txRes = await transactionsAPI.getMyTransactions(10);
+        if (txRes.data?.success) setTransactions(txRes.data.transactions || []);
       }
       
       setLastRefreshTime(new Date());
@@ -96,56 +109,39 @@ const Wallet = () => {
   };
 
   const getTotalBalanceUSD = () => {
-    if (!walletData) {
-      console.log('🔍 DEBUG: No wallet data available');
-      return 0;
+    if (!walletData || !Array.isArray(walletData.wallets)) return 0;
+
+    let totalUsd = 0;
+
+    for (const wallet of walletData.wallets) {
+      const rawBalance = wallet?.balance ?? 0;
+      const balance = typeof rawBalance === 'number' ? rawBalance : parseFloat(rawBalance);
+      if (!balance || balance <= 0) continue;
+
+      // Prefer backend-provided USD if present
+      if (typeof wallet.balanceUSD === 'number' && wallet.balanceUSD > 0) {
+        totalUsd += wallet.balanceUSD;
+        continue;
+      }
+
+      // Fiat: NGN -> USD using rates
+      if (wallet.currency === 'NGN') {
+        const usdPerNgn = getRate('NGN', 'USD') || (1 / (getRate('USD', 'NGN') || 1));
+        totalUsd += balance * usdPerNgn;
+        continue;
+      }
+
+      // Crypto: use live crypto price in USD
+      const priceUsd = getCryptoPrice(wallet.currency) || 0;
+      totalUsd += balance * priceUsd;
     }
-    
-    console.log('🔍 DEBUG: Wallet data received:', walletData);
-    
-    let total = 0;
-    
-    // Calculate total from crypto wallets
-    if (Array.isArray(walletData.wallets)) {
-      console.log('🔍 DEBUG: Processing', walletData.wallets.length, 'wallets');
-      
-      const cryptoTotal = walletData.wallets.reduce((sum: number, wallet: any) => {
-        console.log(`🔍 DEBUG: ${wallet.currency} wallet:`, {
-          balance: wallet.balance,
-          balanceUSD: wallet.balanceUSD,
-          type: typeof wallet.balance
-        });
-        
-        // Use backend balanceUSD if available
-        if (typeof wallet.balanceUSD === 'number' && wallet.balanceUSD > 0) {
-          console.log(`🔍 DEBUG: Using balanceUSD: ${wallet.balanceUSD} for ${wallet.currency}`);
-          return sum + wallet.balanceUSD;
-        }
-        
-        // Fallback: calculate from balance and live rate
-        const balance = parseFloat(wallet.balance || 0);
-        if (balance > 0) {
-          const livePrice = getCryptoPrice(wallet.currency);
-          const calculatedValue = balance * livePrice;
-          console.log(`🔍 DEBUG: ${wallet.currency}: ${balance} × $${livePrice} = $${calculatedValue}`);
-          return sum + (calculatedValue || 0);
-        } else {
-          console.log(`🔍 DEBUG: ${wallet.currency} has zero balance: ${wallet.balance}`);
-        }
-        
-        return sum;
-      }, 0);
-      total += cryptoTotal;
-      console.log('🔍 DEBUG: Total calculated USD value:', total);
-    } else {
-      console.log('🔍 DEBUG: No wallets array found');
-    }
-    
-    return total;
+
+    return totalUsd;
   };
 
   const getTotalBalanceNGN = () => {
-    return getTotalBalanceUSD() * getRate('USD', 'NGN');
+    const usdToNgn = getRate('USD', 'NGN') || 0;
+    return getTotalBalanceUSD() * usdToNgn;
   };
 
   const createDefaultWallets = async () => {
@@ -243,6 +239,43 @@ const Wallet = () => {
             onCreateWallets={createDefaultWallets}
             loading={loading}
           />
+        </div>
+
+        {/* Recent Transactions */}
+        <div className="mt-6">
+          <Card className="border-gray-200 shadow-sm">
+            <CardContent className="p-4">
+              <div className="flex items-center justify-between mb-3">
+                <h3 className="text-sm font-semibold text-gray-900">Recent Transactions</h3>
+                <span className="text-xs text-gray-500">Last 10</span>
+              </div>
+              {transactions.length === 0 ? (
+                <div className="text-sm text-gray-500">No recent transactions</div>
+              ) : (
+                <div className="divide-y divide-gray-100">
+                  {transactions.map((tx) => (
+                    <div key={tx.id} className="py-2 flex items-center justify-between text-sm">
+                      <div className="flex items-center gap-3">
+                        <div className={`w-2 h-2 rounded-full ${tx.type === 'crypto_sell' ? 'bg-green-500' : 'bg-gray-400'}`} />
+                        <div>
+                          <div className="font-medium text-gray-900">
+                            {tx.type === 'crypto_sell' ? `Sold ${tx.cryptoAmount} ${tx.fromCurrency}` : tx.type}
+                          </div>
+                          <div className="text-xs text-gray-500">{new Date(tx.createdAt).toLocaleString()}</div>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        {tx.toCurrency === 'NGN' && typeof tx.ngnAmount === 'number' ? (
+                          <div className="font-semibold text-green-600">+₦{tx.ngnAmount.toLocaleString()}</div>
+                        ) : null}
+                        <div className="text-xs text-gray-500 uppercase">{tx.status || 'completed'}</div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
         </div>
       </main>
       

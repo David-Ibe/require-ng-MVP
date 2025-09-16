@@ -6,6 +6,9 @@ const jwt = require('jsonwebtoken');
 const fs = require('fs').promises;
 const { MultiBlockchainWallet, BLOCKCHAIN_NETWORKS, CURRENCY_NETWORKS } = require('./multi-blockchain-integration.cjs');
 
+// Import exchange rate service for direct access
+const exchangeRateService = require('./backend/services/exchange-rates.js');
+
 const app = express();
 const PORT = 5000;
 
@@ -21,12 +24,57 @@ let userIdCounter = 1;
 let wallets = [];
 let walletIdCounter = 1;
 
+// In-memory transaction storage with persistent file storage
+let transactions = [];
+let transactionIdCounter = 1;
+
+// Revenue tracking
+let revenue = {
+  totalFees: 0,
+  transactionCount: 0,
+  feesByType: {
+    crypto_sell: 0,
+    crypto_buy: 0,
+    crypto_send: 0,
+    crypto_swap: 0,
+    fiat_withdrawal: 0
+  },
+  lastUpdated: new Date().toISOString()
+};
+
+// Platform profit accounting
+let platformProfits = {
+  totalProfitNGN: 0,
+  totalProfitUSD: 0,
+  profitWallet: {
+    ngnBalance: 0,
+    usdBalance: 0,
+    lastUpdated: new Date().toISOString()
+  },
+  withdrawals: [],
+  withdrawalIdCounter: 1,
+  lastUpdated: new Date().toISOString()
+};
+
+// Fee configuration
+const FEE_CONFIG = {
+  crypto_sell: { percentage: 0.5, min: 0.01, max: 10 }, // 0.5% with min/max
+  crypto_buy: { percentage: 0.3, min: 0.01, max: 5 },
+  crypto_send: { percentage: 0.1, min: 0.001, max: 2 },
+  crypto_swap: { percentage: 0.4, min: 0.01, max: 8 },
+  fiat_withdrawal: { fixed: 50 }, // Fixed NGN fee
+  gas_markup: 0.1 // 10% markup on gas fees
+};
+
 // Initialize multi-blockchain wallet manager
 const blockchainWallet = new MultiBlockchainWallet();
 
 // File paths for persistent storage
 const USERS_FILE = 'users.json';
 const WALLETS_FILE = 'wallets.json';
+const TRANSACTIONS_FILE = 'transactions.json';
+const REVENUE_FILE = 'revenue.json';
+const PROFITS_FILE = 'platform-profits.json';
 
 // Supported currencies and their configurations (crypto + fiat)
 const SUPPORTED_CRYPTOCURRENCIES = {
@@ -94,7 +142,10 @@ async function loadWallets() {
     if (await fs.access(WALLETS_FILE).then(() => true).catch(() => false)) {
       const data = await fs.readFile(WALLETS_FILE, 'utf8');
       const walletData = JSON.parse(data);
-      wallets = walletData.wallets || [];
+      wallets = (walletData.wallets || []).map(w => ({
+        ...w,
+        availableBalance: (typeof w.availableBalance === 'number') ? w.availableBalance : (w.balance || 0)
+      }));
       walletIdCounter = walletData.nextId || 1;
       console.log(`🏦 Loaded ${wallets.length} wallets from storage`);
     } else {
@@ -104,6 +155,211 @@ async function loadWallets() {
     console.error('❌ Error loading wallets:', error.message);
     wallets = []; // Reset to empty array on error
   }
+}
+
+// Load transactions from persistent storage
+async function loadTransactions() {
+  try {
+    const data = await fs.readFile(TRANSACTIONS_FILE, 'utf8');
+    const parsed = JSON.parse(data);
+    transactions = parsed.transactions || [];
+    transactionIdCounter = parsed.nextId || 1;
+    console.log(`📜 Loaded ${transactions.length} transactions from storage`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.error('❌ Error loading transactions:', error);
+    }
+    transactions = [];
+    transactionIdCounter = 1;
+  }
+}
+
+// Load revenue from persistent storage
+async function loadRevenue() {
+  try {
+    const data = await fs.readFile(REVENUE_FILE, 'utf8');
+    const parsed = JSON.parse(data);
+    revenue = parsed.revenue || revenue;
+    console.log(`💰 Loaded revenue data: ₦${revenue.totalFees.toFixed(2)} total fees`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.error('❌ Error loading revenue:', error);
+    }
+    // Keep default revenue object
+  }
+}
+
+// Save transactions to persistent storage
+async function saveTransactions() {
+  try {
+    const data = {
+      transactions: transactions,
+      nextId: transactionIdCounter
+    };
+    await fs.writeFile(TRANSACTIONS_FILE, JSON.stringify(data, null, 2));
+    console.log(`📜 Saved ${transactions.length} transactions to storage`);
+  } catch (error) {
+    console.error('❌ Error saving transactions:', error);
+  }
+}
+
+// Save revenue to persistent storage
+async function saveRevenue() {
+  try {
+    revenue.lastUpdated = new Date().toISOString();
+    const data = {
+      revenue,
+      lastSaved: new Date().toISOString()
+    };
+    await fs.writeFile(REVENUE_FILE, JSON.stringify(data, null, 2));
+  } catch (error) {
+    console.error('❌ Error saving revenue:', error);
+  }
+}
+
+// Load platform profits from persistent storage
+async function loadPlatformProfits() {
+  try {
+    const data = await fs.readFile(PROFITS_FILE, 'utf8');
+    const parsed = JSON.parse(data);
+    platformProfits = parsed.platformProfits || platformProfits;
+    console.log(`🏦 Loaded platform profits: ₦${platformProfits.totalProfitNGN.toFixed(2)} total, ₦${platformProfits.profitWallet.ngnBalance.toFixed(2)} available`);
+  } catch (error) {
+    if (error.code !== 'ENOENT') {
+      console.error('❌ Error loading platform profits:', error);
+    }
+    // Keep default platform profits object
+  }
+}
+
+// Save platform profits to persistent storage
+async function savePlatformProfits() {
+  try {
+    platformProfits.lastUpdated = new Date().toISOString();
+    const data = {
+      platformProfits,
+      lastSaved: new Date().toISOString()
+    };
+    await fs.writeFile(PROFITS_FILE, JSON.stringify(data, null, 2));
+  } catch (error) {
+    console.error('❌ Error saving platform profits:', error);
+  }
+}
+
+// Platform profit withdrawal functions
+function createProfitWithdrawal(amount, currency, destination, description) {
+  const withdrawal = {
+    id: platformProfits.withdrawalIdCounter++,
+    amount: parseFloat(amount),
+    currency: currency.toUpperCase(),
+    destination,
+    description,
+    status: 'pending',
+    createdAt: new Date().toISOString(),
+    processedAt: null
+  };
+  
+  platformProfits.withdrawals.push(withdrawal);
+  platformProfits.lastUpdated = new Date().toISOString();
+  
+  console.log(`💸 Profit withdrawal created: ${currency} ${amount} to ${destination}`);
+  return withdrawal;
+}
+
+function processProfitWithdrawal(withdrawalId) {
+  const withdrawal = platformProfits.withdrawals.find(w => w.id === withdrawalId);
+  if (!withdrawal) {
+    throw new Error('Withdrawal not found');
+  }
+  
+  if (withdrawal.status !== 'pending') {
+    throw new Error('Withdrawal already processed');
+  }
+  
+  // Check sufficient balance
+  if (withdrawal.currency === 'NGN' && withdrawal.amount > platformProfits.profitWallet.ngnBalance) {
+    throw new Error('Insufficient NGN balance in profit wallet');
+  }
+  
+  if (withdrawal.currency === 'USD' && withdrawal.amount > platformProfits.profitWallet.usdBalance) {
+    throw new Error('Insufficient USD balance in profit wallet');
+  }
+  
+  // Process withdrawal
+  if (withdrawal.currency === 'NGN') {
+    platformProfits.profitWallet.ngnBalance -= withdrawal.amount;
+  } else if (withdrawal.currency === 'USD') {
+    platformProfits.profitWallet.usdBalance -= withdrawal.amount;
+  }
+  
+  withdrawal.status = 'completed';
+  withdrawal.processedAt = new Date().toISOString();
+  platformProfits.lastUpdated = new Date().toISOString();
+  
+  console.log(`✅ Profit withdrawal processed: ${withdrawal.currency} ${withdrawal.amount} to ${withdrawal.destination}`);
+  return withdrawal;
+}
+
+// Fee calculation functions
+function calculateFee(transactionType, amount, currency = 'USD') {
+  const config = FEE_CONFIG[transactionType];
+  if (!config) return 0;
+
+  let fee = 0;
+  
+  if (config.percentage) {
+    // Percentage-based fee
+    fee = amount * (config.percentage / 100);
+    // Apply min/max limits
+    if (config.min) fee = Math.max(fee, config.min);
+    if (config.max) fee = Math.min(fee, config.max);
+  } else if (config.fixed) {
+    // Fixed fee
+    fee = config.fixed;
+  }
+
+  return Math.round(fee * 100) / 100; // Round to 2 decimal places
+}
+
+function addRevenue(transactionType, feeAmount) {
+  revenue.totalFees += feeAmount;
+  revenue.transactionCount += 1;
+  revenue.feesByType[transactionType] = (revenue.feesByType[transactionType] || 0) + feeAmount;
+  revenue.lastUpdated = new Date().toISOString();
+  
+  // Add to platform profits
+  platformProfits.totalProfitNGN += feeAmount;
+  platformProfits.profitWallet.ngnBalance += feeAmount;
+  platformProfits.profitWallet.usdBalance += feeAmount / 1600; // Convert to USD
+  platformProfits.lastUpdated = new Date().toISOString();
+  
+  console.log(`💰 Revenue added: ${transactionType} fee ₦${feeAmount.toFixed(2)} (Total: ₦${revenue.totalFees.toFixed(2)})`);
+  console.log(`🏦 Platform profit: ₦${platformProfits.totalProfitNGN.toFixed(2)} (₦${platformProfits.profitWallet.ngnBalance.toFixed(2)} available)`);
+}
+
+// Create a new transaction record
+function createTransaction(userId, type, data) {
+  const transaction = {
+    id: transactionIdCounter++,
+    userId: userId,
+    type: type,
+    ...data,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  };
+  
+  transactions.push(transaction);
+  saveTransactions().catch(err => console.error('Error saving transactions:', err));
+  
+  return transaction;
+}
+
+// Get transactions for a user
+function getUserTransactions(userId, limit = 50) {
+  return transactions
+    .filter(tx => tx.userId === userId)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt))
+    .slice(0, limit);
 }
 
 // Import crypto libraries for real address generation
@@ -171,7 +427,8 @@ function createWallet(userId, currency, balance = 0) {
     name: SUPPORTED_CRYPTOCURRENCIES[currency]?.name || currency,
     network: SUPPORTED_CRYPTOCURRENCIES[currency]?.network || 'unknown',
     address: generateWalletAddress(currency, userId),
-    balance: balance,
+    balance: balance, // on-chain observed balance
+    availableBalance: balance, // platform ledger balance used for UI/operations
     balanceUSD: 0, // Will be calculated based on exchange rates
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()
@@ -223,9 +480,8 @@ async function getRealBalance(address, currency) {
         
       case 'USDT':
       case 'USDC':
-        // For ERC-20 tokens, we'd need contract addresses and ABI
-        // For now, return 0 (would need token contract integration)
-        return 0;
+        // Use multi-blockchain integration for ERC-20 tokens
+        return await blockchainWallet.getRealBalance(address, currency);
         
       default:
         return 0;
@@ -244,8 +500,15 @@ async function syncWalletBalances() {
     try {
       const realBalance = await getRealBalance(wallet.address, wallet.currency);
       
-      if (realBalance > 0 && realBalance !== wallet.balance) {
-        const oldBalance = wallet.balance;
+      // Only treat INCREASES as deposits; do not overwrite local decrements
+      // If a recent local deduction happened (e.g., sell), honor it for a cooldown period
+      if (wallet.skipIncreaseUntil && Date.now() < wallet.skipIncreaseUntil) {
+        console.log(`⏸️ Skipping increase for ${wallet.currency} due to recent local update until ${new Date(wallet.skipIncreaseUntil).toISOString()}`);
+        continue;
+      }
+
+      if (realBalance > (wallet.balance ?? 0)) {
+        const oldBalance = wallet.balance ?? 0;
         wallet.balance = realBalance;
         wallet.updatedAt = new Date().toISOString();
         
@@ -294,9 +557,8 @@ function createDefaultWallets(userId) {
   for (const currency of defaultCurrencies) {
     const existingWallet = getWalletByUserAndCurrency(userId, currency);
     if (!existingWallet) {
-      // Give NGN wallets an initial balance for demo purposes
-      const initialBalance = currency === 'NGN' ? 50000 : 0;
-      const wallet = createWallet(userId, currency, initialBalance);
+      // All wallets start with 0 balance - real amounts only
+      const wallet = createWallet(userId, currency, 0);
       createdWallets.push(wallet);
     }
   }
@@ -354,7 +616,11 @@ function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
   const token = authHeader && authHeader.split(' ')[1]; // Bearer TOKEN
 
+  console.log('🔍 DEBUG: Auth header:', authHeader);
+  console.log('🔍 DEBUG: Extracted token:', token ? 'Present' : 'Missing');
+
   if (!token) {
+    console.log('❌ No token provided');
     return res.status(401).json({ 
       success: false, 
       message: 'Access token required' 
@@ -363,11 +629,15 @@ function authenticateToken(req, res, next) {
 
   jwt.verify(token, JWT_SECRET, (err, user) => {
     if (err) {
+      console.log('❌ JWT verification failed:', err.message);
+      console.log('🔍 DEBUG: JWT_SECRET:', JWT_SECRET.substring(0, 10) + '...');
       return res.status(403).json({ 
         success: false, 
-        message: 'Invalid or expired token' 
+        message: 'Invalid or expired token',
+        debug: err.message
       });
     }
+    console.log('✅ JWT verified successfully for user:', user.email);
     req.user = user;
     next();
   });
@@ -440,7 +710,7 @@ async function fetchCryptoRates() {
   try {
     console.log('🔄 Fetching live crypto rates from CoinGecko...');
     const cryptoIds = [
-      'bitcoin', 'ethereum', 'binancecoin', 'cardano', 'solana', 
+      'bitcoin', 'ethereum', 'tether', 'usd-coin', 'binancecoin', 'cardano', 'solana', 
       'polkadot', 'polygon', 'chainlink', 'litecoin'
     ];
     
@@ -458,7 +728,9 @@ async function fetchCryptoRates() {
     // Map CoinGecko IDs to our currency codes
     const cryptoMapping = {
       'bitcoin': 'BTC',
-      'ethereum': 'ETH', 
+      'ethereum': 'ETH',
+      'tether': 'USDT',
+      'usd-coin': 'USDC',
       'binancecoin': 'BNB',
       'cardano': 'ADA',
       'solana': 'SOL',
@@ -859,7 +1131,20 @@ app.post('/api/wallets/confirm-deposit', authenticateToken, (req, res) => {
 // Get user's wallets
 app.get('/api/wallets/me', authenticateToken, (req, res) => {
   try {
-    const userWallets = getUserWallets(req.user.id);
+    const userWallets = getUserWallets(req.user.id).map(w => ({
+      id: w.id,
+      userId: w.userId,
+      currency: w.currency,
+      name: w.name,
+      network: w.network,
+      address: w.address,
+      // Expose both for clarity; UI will use availableBalance
+      onChainBalance: w.balance ?? 0,
+      balance: (w.availableBalance ?? w.balance ?? 0),
+      availableBalance: (w.availableBalance ?? w.balance ?? 0),
+      createdAt: w.createdAt,
+      updatedAt: w.updatedAt
+    }));
     res.json({
       success: true,
       wallets: userWallets
@@ -867,6 +1152,83 @@ app.get('/api/wallets/me', authenticateToken, (req, res) => {
   } catch (error) {
     console.error('Get wallets error:', error);
     res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// Get user transactions
+app.get('/api/transactions/me', authenticateToken, (req, res) => {
+  try {
+    const limit = parseInt(req.query.limit) || 50;
+    const userTransactions = getUserTransactions(req.user.id, limit);
+    res.json({
+      success: true,
+      transactions: userTransactions
+    });
+  } catch (error) {
+    console.error('Get transactions error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// ===== ADMIN ACCOUNTING ENDPOINTS =====
+// NOTE: In production, restrict to admin users only
+app.get('/api/admin/revenue', authenticateToken, (req, res) => {
+  try {
+    return res.json({
+      success: true,
+      revenue: {
+        ...revenue,
+        totalFeesNGN: revenue.totalFees,
+        totalFeesUSD: Math.round((revenue.totalFees / 1600) * 100) / 100,
+        averageFeePerTransaction: revenue.transactionCount > 0 
+          ? Math.round((revenue.totalFees / revenue.transactionCount) * 100) / 100 
+          : 0
+      },
+      profits: platformProfits
+    });
+  } catch (error) {
+    console.error('❌ Error fetching revenue/profits:', error);
+    return res.status(500).json({ success: false, error: 'Failed to fetch accounting data' });
+  }
+});
+
+app.post('/api/admin/profits/withdraw', authenticateToken, async (req, res) => {
+  try {
+    const { amount, currency = 'NGN', destination, description } = req.body || {};
+    if (!amount || amount <= 0 || !destination) {
+      return res.status(400).json({ success: false, error: 'amount>0 and destination are required' });
+    }
+
+    const withdrawal = createProfitWithdrawal(amount, currency, destination, description || 'Owner withdrawal');
+    const processed = processProfitWithdrawal(withdrawal.id);
+    await savePlatformProfits();
+
+    return res.json({ success: true, withdrawal: processed, profits: platformProfits });
+  } catch (error) {
+    console.error('❌ Profit withdrawal error:', error);
+    return res.status(400).json({ success: false, error: error.message || 'Withdrawal failed' });
+  }
+});
+
+// Get platform revenue (admin endpoint)
+app.get('/api/admin/revenue', authenticateToken, (req, res) => {
+  try {
+    // In a real app, you'd check if user is admin
+    res.json({
+      success: true,
+      revenue: {
+        ...revenue,
+        totalFeesNGN: revenue.totalFees,
+        totalFeesUSD: revenue.totalFees / 1600, // Convert to USD
+        averageFeePerTransaction: revenue.transactionCount > 0 ? revenue.totalFees / revenue.transactionCount : 0
+      }
+    });
+  } catch (error) {
+    console.error('❌ Error fetching revenue:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to fetch revenue data' 
+    });
   }
 });
 
@@ -937,6 +1299,103 @@ app.post('/api/wallets/simulate-deposit', authenticateToken, (req, res) => {
     });
   } catch (error) {
     console.error('Simulate deposit error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+// NGN Wallet Operations - Fiat deposit/withdrawal
+app.post('/api/wallets/ngn/deposit', authenticateToken, (req, res) => {
+  try {
+    const { amount, paymentMethod, reference } = req.body;
+    
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ error: 'Valid amount is required' });
+    }
+    
+    // Find or create NGN wallet
+    let wallet = getWalletByUserAndCurrency(req.user.id, 'NGN');
+    if (!wallet) {
+      wallet = createWallet(req.user.id, 'NGN');
+    }
+    
+    // Add the deposit amount
+    wallet.balance += parseFloat(amount);
+    wallet.updatedAt = new Date().toISOString();
+    
+    // Save wallets to persistent storage
+    saveWallets().catch(err => console.error('Error saving wallets:', err));
+    
+    console.log(`💰 NGN Deposit: ₦${amount} added to user ${req.user.id} wallet`);
+    
+    res.json({
+      success: true,
+      message: `Successfully deposited ₦${amount} to your NGN wallet`,
+      wallet: wallet,
+      transaction: {
+        type: 'deposit',
+        amount: parseFloat(amount),
+        currency: 'NGN',
+        paymentMethod: paymentMethod || 'bank_transfer',
+        reference: reference || `DEP-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        status: 'completed'
+      }
+    });
+  } catch (error) {
+    console.error('NGN deposit error:', error);
+    res.status(500).json({ error: 'Internal server error' });
+  }
+});
+
+app.post('/api/wallets/ngn/withdraw', authenticateToken, (req, res) => {
+  try {
+    const { amount, bankAccount, accountNumber } = req.body;
+    
+    if (!amount || amount <= 0) {
+      return res.status(400).json({ error: 'Valid amount is required' });
+    }
+    
+    // Find NGN wallet
+    const wallet = getWalletByUserAndCurrency(req.user.id, 'NGN');
+    if (!wallet) {
+      return res.status(404).json({ error: 'NGN wallet not found' });
+    }
+    
+    // Check sufficient balance
+    if (wallet.balance < parseFloat(amount)) {
+      return res.status(400).json({ 
+        error: 'Insufficient balance',
+        availableBalance: wallet.balance,
+        requestedAmount: parseFloat(amount)
+      });
+    }
+    
+    // Deduct the withdrawal amount
+    wallet.balance -= parseFloat(amount);
+    wallet.updatedAt = new Date().toISOString();
+    
+    // Save wallets to persistent storage
+    saveWallets().catch(err => console.error('Error saving wallets:', err));
+    
+    console.log(`🏦 NGN Withdrawal: ₦${amount} withdrawn from user ${req.user.id} wallet`);
+    
+    res.json({
+      success: true,
+      message: `Successfully withdrew ₦${amount} from your NGN wallet`,
+      wallet: wallet,
+      transaction: {
+        type: 'withdrawal',
+        amount: parseFloat(amount),
+        currency: 'NGN',
+        bankAccount: bankAccount || 'Default Account',
+        accountNumber: accountNumber || 'XXXX-XXXX-XXXX',
+        reference: `WTH-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        status: 'processing'
+      }
+    });
+  } catch (error) {
+    console.error('NGN withdrawal error:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -1232,35 +1691,123 @@ app.post('/api/crypto/buy', authenticateToken, async (req, res) => {
       });
     }
 
-    // Find or create wallet
-    let wallet = getWalletByUserAndCurrency(userId, currency.toUpperCase());
-    if (!wallet) {
-      wallet = createWallet(userId, currency.toUpperCase());
+    // Find or create crypto wallet
+    let cryptoWallet = getWalletByUserAndCurrency(userId, currency.toUpperCase());
+    if (!cryptoWallet) {
+      cryptoWallet = createWallet(userId, currency.toUpperCase());
     }
 
-    // Simulate buying (add to wallet balance)
-    const purchaseAmount = parseFloat(amount);
-    wallet.balance += purchaseAmount;
-    wallet.updatedAt = new Date().toISOString();
-    
-    await saveWallets();
+    // Handle different payment methods
+    if (paymentMethod === 'wallet') {
+      // Ensure NGN wallet exists and has sufficient balance
+      let ngnWallet = getWalletByUserAndCurrency(userId, 'NGN');
+      if (!ngnWallet) {
+        ngnWallet = createWallet(userId, 'NGN');
+      }
 
-    console.log(`🛒 Bought ${amount} ${currency} for user ${userId} via ${paymentMethod}`);
+      // Pricing (fallback for now)
+      const fallbackRates = {
+        'BTC': 95000,
+        'ETH': 3500,
+        'BNB': 600,
+        'USDT': 1,
+        'USDC': 1,
+        'SOL': 200
+      };
+      const cryptoPriceUSD = fallbackRates[currency.toUpperCase()] || 600; // default BNB
+      const usdToNgnRate = 1600;
 
-    res.json({
-      success: true,
-      message: `Successfully purchased ${amount} ${currency}`,
-      transaction: {
-        type: 'buy',
-        amount: purchaseAmount,
-        currency: currency.toUpperCase(),
-        paymentMethod: paymentMethod || 'card',
-        txHash: `0x${crypto.randomBytes(32).toString('hex')}`,
-        timestamp: new Date().toISOString(),
-        status: 'completed'
-      },
-      wallet: wallet
-    });
+      const purchaseAmount = parseFloat(amount); // crypto amount the user wants to buy
+      const grossNgnCost = purchaseAmount * cryptoPriceUSD * usdToNgnRate;
+      const feeAmount = calculateFee('crypto_buy', grossNgnCost, 'NGN');
+      const totalNgnDebit = grossNgnCost + feeAmount;
+
+      const availableNgn = (ngnWallet.availableBalance ?? ngnWallet.balance) || 0;
+      if (availableNgn < totalNgnDebit) {
+        return res.status(400).json({
+          success: false,
+          error: `Insufficient NGN balance. Need ₦${Math.ceil(totalNgnDebit)}; Available ₦${availableNgn}`,
+          required: Math.round(totalNgnDebit * 100) / 100,
+          available: Math.round(availableNgn * 100) / 100
+        });
+      }
+
+      // Apply ledger updates
+      const oldNgn = availableNgn;
+      ngnWallet.availableBalance = availableNgn - totalNgnDebit;
+      ngnWallet.updatedAt = new Date().toISOString();
+
+      const oldCrypto = (cryptoWallet.availableBalance ?? cryptoWallet.balance) || 0;
+      cryptoWallet.availableBalance = oldCrypto + purchaseAmount;
+      cryptoWallet.updatedAt = new Date().toISOString();
+
+      // Record platform revenue from fee
+      addRevenue('crypto_buy', feeAmount);
+
+      await saveWallets();
+      await saveRevenue();
+      await savePlatformProfits();
+
+      // Create transaction
+      const transaction = createTransaction(userId, 'crypto_buy', {
+        fromCurrency: 'NGN',
+        toCurrency: currency.toUpperCase(),
+        cryptoAmount: purchaseAmount,
+        grossNgnCost: Math.round(grossNgnCost * 100) / 100,
+        platformFee: feeAmount,
+        totalNgnDebit: Math.round(totalNgnDebit * 100) / 100,
+        exchangeRate: cryptoPriceUSD,
+        usdToNgnRate: usdToNgnRate,
+        paymentMethod: 'wallet',
+        txHash: `BUY-${Date.now()}`,
+        status: 'completed',
+        description: `Bought ${purchaseAmount} ${currency.toUpperCase()} for ₦${Math.round(totalNgnDebit)} (incl. fee ₦${feeAmount.toFixed(2)})`
+      });
+
+      console.log(`🛒 Bought ${purchaseAmount} ${currency} for user ${userId} using NGN wallet`);
+
+      return res.json({
+        success: true,
+        message: `Successfully purchased ${purchaseAmount} ${currency} using NGN wallet`,
+        transaction,
+        ngnWallet: { balance: ngnWallet.availableBalance },
+        cryptoWallet: { currency: cryptoWallet.currency, balance: cryptoWallet.availableBalance },
+        pricing: {
+          cryptoPriceUSD,
+          usdToNgnRate,
+          grossNgnCost,
+          feeAmount,
+          totalNgnDebit
+        }
+      });
+    } else {
+      // For card/bank payments, simulate the purchase (in real app, integrate with payment processor)
+      const purchaseAmount = parseFloat(amount);
+      const oldCrypto = (cryptoWallet.availableBalance ?? cryptoWallet.balance) || 0;
+      cryptoWallet.availableBalance = oldCrypto + purchaseAmount;
+      cryptoWallet.updatedAt = new Date().toISOString();
+      
+      await saveWallets();
+
+      const transaction = createTransaction(userId, 'crypto_buy', {
+        fromCurrency: paymentMethod.toUpperCase(),
+        toCurrency: currency.toUpperCase(),
+        cryptoAmount: purchaseAmount,
+        paymentMethod: paymentMethod,
+        txHash: `BUY-${Date.now()}`,
+        status: 'completed',
+        description: `Bought ${purchaseAmount} ${currency.toUpperCase()} via ${paymentMethod}`
+      });
+
+      console.log(`🛒 Bought ${purchaseAmount} ${currency} for user ${userId} via ${paymentMethod}`);
+
+      return res.json({
+        success: true,
+        message: `Successfully purchased ${purchaseAmount} ${currency} via ${paymentMethod}`,
+        transaction,
+        cryptoWallet: { currency: cryptoWallet.currency, balance: cryptoWallet.availableBalance }
+      });
+    }
 
   } catch (error) {
     console.error('❌ Buy crypto error:', error);
@@ -1271,57 +1818,152 @@ app.post('/api/crypto/buy', authenticateToken, async (req, res) => {
 // ===== SELL CRYPTO ENDPOINT =====
 app.post('/api/crypto/sell', authenticateToken, async (req, res) => {
   try {
-    const { currency, amount, bankAccount } = req.body;
+    const { currency, amount } = req.body;
     const userId = req.user.id;
+    
+    console.log(`🔄 Crypto sell request: ${amount} ${currency} for user ${userId}`);
+    console.log(`🔍 Request body:`, req.body);
 
     if (!currency || !amount || amount <= 0) {
+      console.log(`❌ Validation failed: currency=${currency}, amount=${amount}`);
       return res.status(400).json({ 
         success: false, 
         error: 'Currency and valid amount are required' 
       });
     }
 
-    // Find seller's wallet
-    const wallet = getWalletByUserAndCurrency(userId, currency.toUpperCase());
-    if (!wallet) {
+    // Find seller's crypto wallet
+    const cryptoWallet = getWalletByUserAndCurrency(userId, currency.toUpperCase());
+    if (!cryptoWallet) {
+      console.log(`❌ Wallet not found: ${currency} for user ${userId}`);
       return res.status(404).json({ 
         success: false, 
         error: `${currency} wallet not found` 
       });
     }
 
-    // Check sufficient balance
-    if (wallet.balance < parseFloat(amount)) {
+    const availableBalance = cryptoWallet.availableBalance ?? cryptoWallet.balance;
+    console.log(`✅ Found crypto wallet: ${currency}, balance: ${cryptoWallet.balance}, available: ${availableBalance}`);
+
+    // Check sufficient crypto balance (use availableBalance for platform transactions)
+    if (availableBalance < parseFloat(amount)) {
+      console.log(`❌ Insufficient balance: ${availableBalance} < ${amount}`);
       return res.status(400).json({ 
         success: false, 
-        error: 'Insufficient balance' 
+        error: `Insufficient ${currency} balance. Available: ${availableBalance}`,
+        availableBalance: availableBalance,
+        requestedAmount: parseFloat(amount)
       });
     }
 
-    // Simulate selling (deduct from wallet balance)
-    const sellAmount = parseFloat(amount);
-    wallet.balance -= sellAmount;
-    wallet.updatedAt = new Date().toISOString();
+    // Use simple fallback rates for now
+    const fallbackRates = {
+      'BTC': 95000,
+      'ETH': 3500, 
+      'BNB': 600,
+      'USDT': 1,
+      'USDC': 1,
+      'SOL': 200
+    };
     
-    await saveWallets();
+    const cryptoPriceUSD = fallbackRates[currency.toUpperCase()] || 600; // Default to BNB price
+    const usdToNgnRate = 1600;
+    
+    console.log(`💱 Using rates: ${currency} = $${cryptoPriceUSD}, USD->NGN = ${usdToNgnRate}`);
+    
+    // Calculate NGN amount
+    const sellAmount = parseFloat(amount);
+    const grossNgnAmount = sellAmount * cryptoPriceUSD * usdToNgnRate;
+    
+    // Calculate platform fee (0.5% of NGN amount)
+    const feeAmount = calculateFee('crypto_sell', grossNgnAmount, 'NGN');
+    const ngnAmount = grossNgnAmount - feeAmount;
+    
+    console.log(`💰 Calculation: ${sellAmount} × ${cryptoPriceUSD} × ${usdToNgnRate} = ${grossNgnAmount}`);
+    console.log(`💸 Platform fee: ₦${feeAmount.toFixed(2)} (0.5%)`);
+    console.log(`💰 Net amount to user: ₦${ngnAmount.toFixed(2)}`);
+    
+    if (ngnAmount <= 0) {
+      console.log(`❌ Invalid NGN amount: ${ngnAmount}`);
+      return res.status(400).json({
+        success: false,
+        error: `Unable to calculate conversion for ${currency}`,
+        debug: { cryptoPriceUSD, usdToNgnRate, ngnAmount }
+      });
+    }
 
-    console.log(`💰 Sold ${amount} ${currency} for user ${userId}`);
+    // Find or create NGN wallet
+    let ngnWallet = getWalletByUserAndCurrency(userId, 'NGN');
+    if (!ngnWallet) {
+      ngnWallet = createWallet(userId, 'NGN', 0);
+    }
+
+    // Execute the conversion: Deduct crypto, Add NGN
+    const oldCryptoBalance = cryptoWallet.availableBalance ?? cryptoWallet.balance;
+    const oldNgnBalance = ngnWallet.availableBalance ?? ngnWallet.balance;
+    
+    // Deduct from available (ledger) balances only
+    cryptoWallet.availableBalance = (cryptoWallet.availableBalance ?? cryptoWallet.balance) - sellAmount;
+    cryptoWallet.updatedAt = new Date().toISOString();
+    
+    ngnWallet.availableBalance = (ngnWallet.availableBalance ?? ngnWallet.balance) + ngnAmount;
+    ngnWallet.updatedAt = new Date().toISOString();
+    
+    console.log(`💰 Available update: ${currency} ${oldCryptoBalance} → ${cryptoWallet.availableBalance} (-${sellAmount})`);
+    console.log(`💰 Available update: NGN ${oldNgnBalance} → ${ngnWallet.availableBalance} (+${ngnAmount})`);
+    
+    // Prevent monitoring from overriding this deduction for 24 hours (until user deposits again)
+    cryptoWallet.skipIncreaseUntil = Date.now() + 24 * 60 * 60 * 1000;
+    
+    // Add revenue from platform fee
+    addRevenue('crypto_sell', feeAmount);
+    await saveWallets();
+    await saveRevenue();
+    await savePlatformProfits();
+
+    // Create transaction record
+    const transaction = createTransaction(userId, 'crypto_sell', {
+      fromCurrency: currency.toUpperCase(),
+      toCurrency: 'NGN',
+      cryptoAmount: sellAmount,
+      grossNgnAmount: Math.round(grossNgnAmount * 100) / 100,
+      ngnAmount: Math.round(ngnAmount * 100) / 100,
+      platformFee: feeAmount,
+      exchangeRate: cryptoPriceUSD,
+      usdToNgnRate: usdToNgnRate,
+      txHash: `SELL-${Date.now()}`,
+      status: 'completed',
+      description: `Sold ${sellAmount} ${currency.toUpperCase()} for ₦${ngnAmount.toFixed(2)} (Fee: ₦${feeAmount.toFixed(2)})`
+    });
+
+    console.log(`💱 Crypto-to-NGN conversion: ${sellAmount} ${currency} → ₦${ngnAmount.toFixed(2)} for user ${userId}`);
 
     res.json({
       success: true,
-      message: `Successfully sold ${amount} ${currency}`,
+      message: `Successfully sold ${sellAmount} ${currency} for ₦${ngnAmount.toFixed(2)}`,
       transaction: {
-        type: 'sell',
-        amount: sellAmount,
-        currency: currency.toUpperCase(),
-        bankAccount: bankAccount || 'Default Account',
-        txHash: `0x${crypto.randomBytes(32).toString('hex')}`,
+        type: 'crypto_sell',
+        fromCurrency: currency.toUpperCase(),
+        toCurrency: 'NGN',
+        cryptoAmount: sellAmount,
+        grossNgnAmount: Math.round(grossNgnAmount * 100) / 100,
+        ngnAmount: Math.round(ngnAmount * 100) / 100, // Net amount after fees
+        platformFee: feeAmount,
+        exchangeRate: cryptoPriceUSD,
+        usdToNgnRate: usdToNgnRate,
+        txHash: `SELL-${Date.now()}`,
         timestamp: new Date().toISOString(),
         status: 'completed',
-        fiatAmount: sellAmount * 50000, // Simulated NGN conversion
         fiatCurrency: 'NGN'
       },
-      wallet: wallet
+      cryptoWallet: {
+        currency: cryptoWallet.currency,
+        balance: cryptoWallet.balance
+      },
+      ngnWallet: {
+        currency: ngnWallet.currency,
+        balance: ngnWallet.balance
+      }
     });
 
   } catch (error) {
@@ -1431,8 +2073,11 @@ app.listen(PORT, async () => {
   console.log(`🔐 Auth endpoints: /api/auth/login, /api/auth/register`);
   console.log('✅ Ready to serve requests!');
   
-  // Load persistent wallet data
+  // Load persistent data
   await loadWallets();
+  await loadTransactions();
+  await loadRevenue();
+  await loadPlatformProfits();
   
   // Start blockchain monitoring
   startBlockchainMonitoring();
