@@ -1,5 +1,8 @@
 const express = require('express');
 const dotenv = require('dotenv');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
+const { execFile } = require('child_process');
 dotenv.config({ path: './backend/.env' });
 const cors = require('cors');
 const axios = require('axios');
@@ -18,6 +21,7 @@ const { UserRepo, WalletRepo, TransactionRepo, RevenueRepo } = (() => {
 // Data source mode: json | dual | pg (we start with json or dual)
 const DATA_SOURCE = process.env.DATA_SOURCE || 'json';
 const dualWrite = DATA_SOURCE === 'dual';
+const READ_SOURCE_TRANSACTIONS = process.env.READ_SOURCE_TRANSACTIONS || 'json';
 
 const app = express();
 const PORT = 5000;
@@ -702,6 +706,20 @@ app.use(cors({
 
 app.use(express.json());
 
+// Security & rate limiting
+app.use(helmet());
+app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
+
+// Basic request logging
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const ms = Date.now() - start;
+    console.log(`${req.method} ${req.originalUrl} -> ${res.statusCode} in ${ms}ms`);
+  });
+  next();
+});
+
 // JWT Middleware
 function authenticateToken(req, res, next) {
   const authHeader = req.headers['authorization'];
@@ -1247,14 +1265,56 @@ app.get('/api/wallets/me', authenticateToken, (req, res) => {
 });
 
 // Get user transactions
-app.get('/api/transactions/me', authenticateToken, (req, res) => {
+app.get('/api/transactions/me', authenticateToken, async (req, res) => {
   try {
     const limit = parseInt(req.query.limit) || 50;
-    const userTransactions = getUserTransactions(req.user.id, limit);
-    res.json({
-      success: true,
-      transactions: userTransactions
-    });
+    const jsonTransactions = getUserTransactions(req.user.id, limit);
+
+    // Shadow read from Postgres in background if repos exist
+    if (TransactionRepo && typeof TransactionRepo.insert === 'function') {
+      (async () => {
+        try {
+          // naive fetch from pg
+          const { db } = require('./backend/db/pg');
+          const rows = await db('transactions').where({ user_id: req.user.id }).orderBy('created_at', 'desc').limit(limit);
+          // compare counts and simple fields
+          const diffs = [];
+          if (rows.length !== jsonTransactions.length) {
+            diffs.push(`count mismatch pg=${rows.length} json=${jsonTransactions.length}`);
+          }
+          // spot check first 5 by amount/type
+          const sample = Math.min(5, Math.min(rows.length, jsonTransactions.length));
+          for (let i = 0; i < sample; i++) {
+            const a = rows[i];
+            const b = jsonTransactions[i];
+            const atype = (a.type || '').toString().toLowerCase();
+            const btype = (b.type || '').toString().toLowerCase();
+            const aamt = String(a.amount || a.cryptoAmount || 0);
+            const bamt = String(b.amount || b.cryptoAmount || 0);
+            if (atype !== btype || aamt !== bamt) {
+              diffs.push(`idx ${i} type/amount mismatch pg(${atype},${aamt}) != json(${btype},${bamt})`);
+            }
+          }
+          if (diffs.length) {
+            console.warn('⚠️ Shadow read diff (transactions):', diffs.join(' | '));
+          } else {
+            console.log('✅ Shadow read clean (transactions)');
+          }
+        } catch (e) {
+          console.warn('⚠️ Shadow read failed (transactions):', e.message);
+        }
+      })();
+    }
+
+    // Optionally flip reads to Postgres
+    if (READ_SOURCE_TRANSACTIONS === 'pg' && TransactionRepo) {
+      const { db } = require('./backend/db/pg');
+      const rows = await db('transactions').where({ user_id: req.user.id }).orderBy('created_at', 'desc').limit(limit);
+      return res.json({ success: true, transactions: rows });
+    }
+
+    // Default: return JSON transactions
+    res.json({ success: true, transactions: jsonTransactions });
   } catch (error) {
     console.error('Get transactions error:', error);
     res.status(500).json({ error: 'Internal server error' });
