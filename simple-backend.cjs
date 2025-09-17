@@ -1,4 +1,6 @@
 const express = require('express');
+const dotenv = require('dotenv');
+dotenv.config({ path: './backend/.env' });
 const cors = require('cors');
 const axios = require('axios');
 const bcrypt = require('bcryptjs');
@@ -8,6 +10,14 @@ const { MultiBlockchainWallet, BLOCKCHAIN_NETWORKS, CURRENCY_NETWORKS } = requir
 
 // Import exchange rate service for direct access
 const exchangeRateService = require('./backend/services/exchange-rates.js');
+// Optional Postgres repo layer (for phased migration)
+const { UserRepo, WalletRepo, TransactionRepo, RevenueRepo } = (() => {
+  try { return require('./backend/db/repos.js'); } catch (_) { return {}; }
+})();
+
+// Data source mode: json | dual | pg (we start with json or dual)
+const DATA_SOURCE = process.env.DATA_SOURCE || 'json';
+const dualWrite = DATA_SOURCE === 'dual';
 
 const app = express();
 const PORT = 5000;
@@ -117,6 +127,27 @@ async function saveUsers() {
     };
     await fs.writeFile(USERS_FILE, JSON.stringify(userData, null, 2));
     console.log(`💾 Saved ${users.length} users to storage`);
+
+    // Dual-write to Postgres (idempotent upsert by email)
+    if (dualWrite && UserRepo && typeof UserRepo.upsert === 'function') {
+      for (const u of users) {
+        try {
+          await UserRepo.upsert({
+            email: u.email,
+            phone_number: null,
+            password_hash: u.password || '',
+            first_name: u.firstName || 'User',
+            last_name: u.lastName || 'User',
+            country: 'NG',
+            status: 'active',
+            created_at: u.createdAt ? new Date(u.createdAt) : new Date(),
+            updated_at: new Date()
+          });
+        } catch (e) {
+          console.warn('⚠️ Dual-write user failed:', u.email, e.message);
+        }
+      }
+    }
   } catch (error) {
     console.error('❌ Error saving users:', error.message);
   }
@@ -131,6 +162,26 @@ async function saveWallets() {
     };
     await fs.writeFile(WALLETS_FILE, JSON.stringify(walletData, null, 2));
     console.log(`🏦 Saved ${wallets.length} wallets to storage`);
+
+    // Dual-write to Postgres (upsert by user, crypto_type, network, address)
+    if (dualWrite && WalletRepo && typeof WalletRepo.upsert === 'function') {
+      for (const w of wallets) {
+        try {
+          await WalletRepo.upsert({
+            user_id: w.userId, // relies on legacyId mapping via import; acceptable for dual phase
+            crypto_type: w.currency,
+            network: w.network || 'ethereum',
+            address: w.address,
+            private_key: w.privateKey || '',
+            balance: String(w.availableBalance ?? w.balance ?? 0),
+            is_active: true,
+            updated_at: new Date()
+          });
+        } catch (e) {
+          console.warn('⚠️ Dual-write wallet failed:', w.currency, w.address, e.message);
+        }
+      }
+    }
   } catch (error) {
     console.error('❌ Error saving wallets:', error.message);
   }
@@ -335,6 +386,11 @@ function addRevenue(transactionType, feeAmount) {
   
   console.log(`💰 Revenue added: ${transactionType} fee ₦${feeAmount.toFixed(2)} (Total: ₦${revenue.totalFees.toFixed(2)})`);
   console.log(`🏦 Platform profit: ₦${platformProfits.totalProfitNGN.toFixed(2)} (₦${platformProfits.profitWallet.ngnBalance.toFixed(2)} available)`);
+
+  // Dual-write revenue
+  if (dualWrite && RevenueRepo && typeof RevenueRepo.addFee === 'function') {
+    try { RevenueRepo.addFee({ type: transactionType, amount_ngn: feeAmount }); } catch (e) {}
+  }
 }
 
 // Create a new transaction record
@@ -350,6 +406,41 @@ function createTransaction(userId, type, data) {
   
   transactions.push(transaction);
   saveTransactions().catch(err => console.error('Error saving transactions:', err));
+
+  // Dual-write transaction to Postgres (normalize type)
+  if (dualWrite && TransactionRepo && typeof TransactionRepo.insert === 'function') {
+    const normalizeType = (raw) => {
+      const v = (raw || '').toString().toLowerCase();
+      if (['sell','buy','swap','send','receive'].includes(v)) return v;
+      if (v.includes('crypto_sell')) return 'sell';
+      if (v.includes('crypto_buy')) return 'buy';
+      if (v.includes('crypto_swap')) return 'swap';
+      if (v.includes('withdraw') || v.includes('send')) return 'send';
+      if (v.includes('deposit') || v.includes('receive')) return 'receive';
+      return 'sell';
+    };
+    try {
+      TransactionRepo.insert({
+        user_id: userId,
+        wallet_id: null,
+        type: normalizeType(type),
+        from_currency: data.fromCurrency || data.currency || null,
+        to_currency: data.toCurrency || (type.includes('sell') ? 'NGN' : null),
+        amount: String(data.cryptoAmount || data.amount || 0),
+        rate: String(data.exchangeRate || 0),
+        fee: String(data.platformFee || 0),
+        recipient_address: data.toAddress || null,
+        sender_address: data.fromAddress || null,
+        transaction_hash: data.txHash || null,
+        status: data.status || 'completed',
+        notes: data.description || null,
+        created_at: new Date(),
+        updated_at: new Date()
+      }).catch(() => {});
+    } catch (e) {
+      console.warn('⚠️ Dual-write transaction failed:', e.message);
+    }
+  }
   
   return transaction;
 }
