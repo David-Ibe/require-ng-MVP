@@ -381,6 +381,8 @@ class ExchangeRateService {
       'USDC-BSC': 'usd-coin',
       'USDC-TRON': 'usd-coin',
       'USDC-BTC': 'usd-coin',
+      'DAI': 'dai',
+      'BUSD': 'binance-usd',
       'BNB': 'binancecoin',
       'ADA': 'cardano',
       'SOL': 'solana',
@@ -501,6 +503,11 @@ class ExchangeRateService {
       console.error('Error getting USD to NGN rate from CoinGecko:', error.message);
       return 1600; // Fallback rate
     }
+  }
+
+  // Alias for getRatesCached to maintain compatibility
+  async getLiveRates(forceRefresh = false) {
+    return await this.getRatesCached(forceRefresh);
   }
 }
 
