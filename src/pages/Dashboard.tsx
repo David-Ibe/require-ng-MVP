@@ -27,6 +27,8 @@ const Wallet = () => {
   const [transactions, setTransactions] = useState<any[]>([]);
   const [refreshing, setRefreshing] = useState(false);
   const [lastRefreshTime, setLastRefreshTime] = useState<Date>(new Date());
+  const [isCreatingWallets, setIsCreatingWallets] = useState(false);
+  const [walletCreationAttempts, setWalletCreationAttempts] = useState(0);
 
   useScrollToTop();
 
@@ -51,14 +53,31 @@ const Wallet = () => {
         const walletData = walletResponse.data;
         console.log('✅ Wallet data loaded successfully:', walletData);
         
-        // If user has no wallets, automatically create default wallets
-        if (!walletData.wallets || walletData.wallets.length === 0) {
-          console.log('🔄 No wallets found, creating default wallets automatically...');
+        // Check if we need to create default wallets (only once)
+        const wallets = walletData.data?.wallets || [];
+        const walletsWithoutAddresses = wallets.filter(wallet => !wallet.walletAddress);
+        const needsDefaultWallets = (!wallets || wallets.length === 0 || walletsWithoutAddresses.length > 0);
+        
+        if (needsDefaultWallets && !isCreatingWallets && walletCreationAttempts === 0) {
+          console.log('🔄 No wallets or wallets without addresses found, creating default wallets automatically...');
+          console.log('📊 Wallets found:', wallets.length, 'Wallets without addresses:', walletsWithoutAddresses.length);
+          console.log('🔄 Attempt:', walletCreationAttempts + 1, 'of 1');
+          setWalletCreationAttempts(1); // Increment attempts BEFORE calling createDefaultWallets
           await createDefaultWallets();
-          return; // createDefaultWallets will call initializeWallet again
+          // After creating wallets, reload the wallet data
+          const updatedWalletResponse = await walletAPI.getMe();
+          if (updatedWalletResponse.data?.success) {
+            setWalletData(updatedWalletResponse.data.data);
+            console.log('✅ Wallet data updated after creation:', updatedWalletResponse.data.data);
+          }
+          return;
+        } else if (walletCreationAttempts > 0) {
+          console.log('⚠️ Wallet creation already attempted. Skipping to prevent infinite loop.');
+        } else if (wallets.length > 0 && walletsWithoutAddresses.length === 0) {
+          console.log('✅ All wallets have addresses. No creation needed.');
         }
         
-        setWalletData(walletData);
+        setWalletData(walletData.data);
 
         // Load recent transactions
         try {
@@ -92,7 +111,8 @@ const Wallet = () => {
       if (authUser?.id) {
         const walletResponse = await walletAPI.getMe();
         if (walletResponse.data?.success) {
-          setWalletData(walletResponse.data);
+          // Normalize to match initializeWallet shape
+          setWalletData(walletResponse.data.data);
         }
         const txRes = await transactionsAPI.getMyTransactions(10);
         if (txRes.data?.success) setTransactions(txRes.data.transactions || []);
@@ -109,12 +129,17 @@ const Wallet = () => {
   };
 
   const getTotalBalanceUSD = () => {
-    if (!walletData || !Array.isArray(walletData.wallets)) return 0;
+    if (!walletData) return 0;
+    // Prefer backend totals when available
+    if (typeof walletData.totalValueUSD === 'number') {
+      return walletData.totalValueUSD;
+    }
+    if (!Array.isArray(walletData.wallets)) return 0;
 
     let totalUsd = 0;
 
     for (const wallet of walletData.wallets) {
-      const rawBalance = wallet?.balance ?? 0;
+      const rawBalance = wallet?.availableBalance ?? wallet?.balance ?? 0;
       const balance = typeof rawBalance === 'number' ? rawBalance : parseFloat(rawBalance);
       if (!balance || balance <= 0) continue;
 
@@ -132,7 +157,8 @@ const Wallet = () => {
       }
 
       // Crypto: use live crypto price in USD
-      const priceUsd = getCryptoPrice(wallet.currency) || 0;
+      const cryptoType = wallet.cryptoType || wallet.currency;
+      const priceUsd = getCryptoPrice(cryptoType) || 0;
       totalUsd += balance * priceUsd;
     }
 
@@ -140,32 +166,50 @@ const Wallet = () => {
   };
 
   const getTotalBalanceNGN = () => {
+    if (walletData && typeof walletData.totalValueNGN === 'number') {
+      return walletData.totalValueNGN;
+    }
     const usdToNgn = getRate('USD', 'NGN') || 0;
     return getTotalBalanceUSD() * usdToNgn;
   };
 
   const createDefaultWallets = async () => {
+    if (isCreatingWallets) {
+      console.log('🔄 Wallet creation already in progress, skipping...');
+      return;
+    }
+    
     try {
+      setIsCreatingWallets(true);
       setLoading(true);
+      setWalletCreationAttempts(prev => prev + 1);
       console.log('🔄 Creating default wallets...');
       
       const response = await walletAPI.createDefaultWallets();
       
       if (response.data?.success) {
         console.log('✅ Default wallets created:', response.data);
-        const createdCount = response.data.wallets?.length || 0;
-        toast.success(`Created ${createdCount} wallets successfully!`);
+        const createdCount = response.data.data?.walletsCreated || 0;
         
-        // Refresh wallet data
-        await initializeWallet();
+        // Only show notification if wallets were actually created
+        if (createdCount > 0) {
+          toast.success(`Created ${createdCount} wallets successfully!`);
+        } else {
+          console.log('ℹ️ No new wallets created (they already exist)');
+        }
+        
+        // Don't refresh wallet data here to prevent infinite loop
+        // The wallets will be loaded on next component mount or manual refresh
       } else {
-        toast.error('Failed to create wallets');
+        console.log('❌ Wallet creation failed:', response.data);
+        // Don't show error notification - this is expected when wallets already exist
       }
     } catch (error) {
       console.error('❌ Error creating default wallets:', error);
-      toast.error('Failed to create default wallets');
+      // Don't show error notification - wallet creation is optional
     } finally {
       setLoading(false);
+      setIsCreatingWallets(false);
     }
   };
 
@@ -253,25 +297,45 @@ const Wallet = () => {
                 <div className="text-sm text-gray-500">No recent transactions</div>
               ) : (
                 <div className="divide-y divide-gray-100">
-                  {transactions.map((tx) => (
-                    <div key={tx.id} className="py-2 flex items-center justify-between text-sm">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-2 h-2 rounded-full ${tx.type === 'crypto_sell' ? 'bg-green-500' : 'bg-gray-400'}`} />
-                        <div>
-                          <div className="font-medium text-gray-900">
-                            {tx.type === 'crypto_sell' ? `Sold ${tx.cryptoAmount} ${tx.fromCurrency}` : tx.type}
+                  {transactions.map((tx) => {
+                    // Normalize fields to support both JSON (camelCase) and Postgres (snake_case)
+                    const type = (tx.type || '').toString().toLowerCase();
+                    const createdAt = tx.createdAt || tx.created_at || new Date().toISOString();
+                    const fromCurrency = tx.fromCurrency || tx.from_currency || '';
+                    const toCurrency = tx.toCurrency || tx.to_currency || '';
+                    const cryptoAmount = tx.cryptoAmount || tx.amount || 0;
+                    const ngnAmount = tx.ngnAmount || tx.grossNgnAmount || tx.gross_ngn_amount || null;
+                    const status = tx.status || tx.state || 'completed';
+                    const isSell = type === 'crypto_sell' || type === 'sell';
+                    const isBuy = type === 'crypto_buy' || type === 'buy';
+                    const isDeposit = type === 'deposit' || type === 'receive';
+
+                    return (
+                      <div key={tx.id || `${type}-${createdAt}`} className="py-2 flex items-center justify-between text-sm">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-2 h-2 rounded-full ${isSell ? 'bg-green-500' : isBuy ? 'bg-blue-500' : isDeposit ? 'bg-emerald-500' : 'bg-gray-400'}`} />
+                          <div>
+                            <div className="font-medium text-gray-900">
+                              {isSell && fromCurrency
+                                ? `Sold ${Number(cryptoAmount).toFixed(6)} ${fromCurrency}`
+                                : isBuy && toCurrency
+                                  ? `Bought ${Number(cryptoAmount).toFixed(6)} ${toCurrency}`
+                                  : isDeposit && tx.currency
+                                    ? `Received ${Number(cryptoAmount).toFixed(6)} ${tx.currency}`
+                                    : (tx.description || type)}
+                            </div>
+                            <div className="text-xs text-gray-500">{new Date(createdAt).toLocaleString()}</div>
                           </div>
-                          <div className="text-xs text-gray-500">{new Date(tx.createdAt).toLocaleString()}</div>
+                        </div>
+                        <div className="text-right">
+                          {isSell && (toCurrency === 'NGN' || toCurrency === 'ngn') && typeof ngnAmount === 'number' ? (
+                            <div className="font-semibold text-green-600">+₦{Number(ngnAmount).toLocaleString()}</div>
+                          ) : null}
+                          <div className="text-xs text-gray-500 uppercase">{status}</div>
                         </div>
                       </div>
-                      <div className="text-right">
-                        {tx.toCurrency === 'NGN' && typeof tx.ngnAmount === 'number' ? (
-                          <div className="font-semibold text-green-600">+₦{tx.ngnAmount.toLocaleString()}</div>
-                        ) : null}
-                        <div className="text-xs text-gray-500 uppercase">{tx.status || 'completed'}</div>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </CardContent>

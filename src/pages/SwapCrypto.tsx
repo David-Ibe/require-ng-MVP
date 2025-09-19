@@ -27,6 +27,7 @@ const SwapCrypto = () => {
   const [swapAmount, setSwapAmount] = useState('');
   const [swapLoading, setSwapLoading] = useState(false);
   const [activeSelector, setActiveSelector] = useState<'from' | 'to' | null>(null);
+  const [walletCreationAttempts, setWalletCreationAttempts] = useState(0);
 
   // Supported cryptocurrencies - clean, focused list
   const supportedCryptocurrencies = [
@@ -58,14 +59,29 @@ const SwapCrypto = () => {
       console.log('📦 Wallet response:', response.data);
       
       if (response.data?.success) {
-        const wallets = response.data.wallets || [];
+        const wallets = response.data.data?.wallets || [];
         setUserWallets(wallets);
         console.log('✅ Loaded wallets:', wallets);
         
-        // If no wallets, create defaults
-        if (wallets.length === 0) {
-          console.log('🔄 No wallets found, creating default wallets...');
+        // Check if we need to create default wallets (only once)
+        const walletsWithoutAddresses = wallets.filter(wallet => !wallet.walletAddress);
+        const needsDefaultWallets = wallets.length === 0 || walletsWithoutAddresses.length > 0;
+        
+        if (needsDefaultWallets && walletCreationAttempts === 0) {
+          console.log('🔄 No wallets or wallets without addresses found, creating default wallets...');
+          console.log('🔄 Attempt:', walletCreationAttempts + 1, 'of 1');
           await createDefaultWallets();
+          // After creating wallets, reload the wallet data
+          const updatedWalletResponse = await walletAPI.getMe();
+          if (updatedWalletResponse.data?.success) {
+            const updatedWallets = updatedWalletResponse.data.data?.wallets || [];
+            setUserWallets(updatedWallets);
+            console.log('✅ Wallet data updated after creation:', updatedWallets);
+          }
+        } else if (walletCreationAttempts > 0) {
+          console.log('⚠️ Wallet creation already attempted. Skipping to prevent infinite loop.');
+        } else if (wallets.length > 0 && walletsWithoutAddresses.length === 0) {
+          console.log('✅ All wallets have addresses. No creation needed.');
         }
       }
     } catch (error) {
@@ -78,17 +94,30 @@ const SwapCrypto = () => {
 
   const createDefaultWallets = async () => {
     try {
+      setWalletCreationAttempts(prev => prev + 1);
       console.log('🔄 Creating default wallets...');
       const response = await walletAPI.createDefaults();
       
       if (response.data?.success) {
-        console.log('✅ Default wallets created:', response.data.wallets);
-        toast.success('Default wallets created successfully');
-        await loadUserWallets(); // Reload wallets
+        console.log('✅ Default wallets created:', response.data.data?.wallets);
+        const createdCount = response.data.data?.walletsCreated || 0;
+        
+        // Only show notification if wallets were actually created
+        if (createdCount > 0) {
+          toast.success(`Created ${createdCount} wallets successfully!`);
+        } else {
+          console.log('ℹ️ No new wallets created (they already exist)');
+        }
+        
+        // Don't reload wallets here to prevent infinite loop
+        // The wallets will be loaded on next component mount or manual refresh
+      } else {
+        console.log('❌ Wallet creation failed:', response.data);
+        // Don't show error notification - this is expected when wallets already exist
       }
     } catch (error) {
       console.error('❌ Error creating default wallets:', error);
-      toast.error('Failed to create default wallets');
+      // Don't show error notification - wallet creation is optional
     }
   };
 
@@ -116,7 +145,7 @@ const SwapCrypto = () => {
       return;
     }
     
-    const fromWallet = userWallets.find(w => w.currency === fromCrypto);
+    const fromWallet = userWallets.find(w => w.cryptoType === fromCrypto || w.currency === fromCrypto);
     if (!fromWallet) {
       toast.error(`${fromCrypto} wallet not found`);
       return;
@@ -176,8 +205,8 @@ const SwapCrypto = () => {
   };
 
   // Calculate swap estimates
-  const fromWallet = userWallets.find(wallet => wallet.currency === fromCrypto);
-  const toWallet = userWallets.find(wallet => wallet.currency === toCrypto);
+  const fromWallet = userWallets.find(wallet => wallet.cryptoType === fromCrypto || wallet.currency === fromCrypto);
+  const toWallet = userWallets.find(wallet => wallet.cryptoType === toCrypto || wallet.currency === toCrypto);
   const fromPrice = getCryptoPrice(fromCrypto) || 0;
   const toPrice = getCryptoPrice(toCrypto) || 0;
   

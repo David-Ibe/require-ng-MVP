@@ -53,7 +53,7 @@ const SendCrypto = () => {
       setLoading(true);
       const response = await walletAPI.getMe();
       if (response.data?.wallets) {
-        setUserWallets(response.data.wallets);
+        setUserWallets(response.data.data?.wallets || []);
       }
     } catch (error) {
       console.error('❌ Error loading wallets:', error);
@@ -73,7 +73,7 @@ const SendCrypto = () => {
   const sendCrypto = async () => {
     if (!sendAmount || !recipientAddress || !selectedCrypto) return;
     
-    const selectedWallet = userWallets.find(w => w.currency === selectedCrypto);
+    const selectedWallet = userWallets.find(w => w.cryptoType === selectedCrypto || w.currency === selectedCrypto);
     if (!selectedWallet || selectedWallet.balance < parseFloat(sendAmount)) {
       toast.error('Insufficient balance');
       return;
@@ -102,7 +102,7 @@ const SendCrypto = () => {
 
   // Get selected crypto data
   const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
-  const selectedWallet = userWallets.find(wallet => wallet.currency === selectedCrypto);
+  const selectedWallet = userWallets.find(wallet => wallet.cryptoType === selectedCrypto || wallet.currency === selectedCrypto);
   const currentPrice = getCryptoPrice(selectedCrypto) || 0;
   const usdValue = sendAmount ? (parseFloat(sendAmount) * currentPrice).toFixed(2) : '0.00';
 
@@ -151,7 +151,7 @@ const SendCrypto = () => {
                   </div>
                 ) : (
                   filteredCryptocurrencies.map((crypto) => {
-                    const userWallet = userWallets.find(w => w.currency === crypto.symbol);
+                    const userWallet = userWallets.find(w => w.cryptoType === crypto.symbol || w.currency === crypto.symbol);
                     const balance = userWallet?.balance || 0;
                     const isSelected = selectedCrypto === crypto.symbol;
                     

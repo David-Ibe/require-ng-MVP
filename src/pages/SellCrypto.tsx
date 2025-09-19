@@ -52,7 +52,7 @@ const SellCrypto = () => {
       setLoading(true);
       const response = await walletAPI.getMe();
       if (response.data?.wallets) {
-        setUserWallets(response.data.wallets);
+        setUserWallets(response.data.data?.wallets || []);
       }
     } catch (error) {
       console.error('❌ Error loading wallets:', error);
@@ -72,7 +72,7 @@ const SellCrypto = () => {
   const sellCrypto = async () => {
     if (!sellAmount || !selectedCrypto) return;
     
-    const selectedWallet = userWallets.find(w => w.currency === selectedCrypto);
+    const selectedWallet = userWallets.find(w => w.cryptoType === selectedCrypto || w.currency === selectedCrypto);
     const availableBalance = selectedWallet?.availableBalance ?? selectedWallet?.balance ?? 0;
     if (!selectedWallet || availableBalance < parseFloat(sellAmount)) {
       toast.error(`Insufficient balance. Available: ${availableBalance} ${selectedCrypto}`);
@@ -109,7 +109,7 @@ const SellCrypto = () => {
 
   // Get selected crypto data
   const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
-  const selectedWallet = userWallets.find(wallet => wallet.currency === selectedCrypto);
+  const selectedWallet = userWallets.find(wallet => wallet.cryptoType === selectedCrypto || wallet.currency === selectedCrypto);
   const ngnWallet = userWallets.find(wallet => wallet.currency === 'NGN');
   const currentPrice = getCryptoPrice(selectedCrypto) || 0;
   const usdToNgnRate = 1600; // This should come from live rates - simplified for now
@@ -162,7 +162,7 @@ const SellCrypto = () => {
                   </div>
                 ) : (
                   filteredCryptocurrencies.map((crypto) => {
-                    const userWallet = userWallets.find(w => w.currency === crypto.symbol);
+                    const userWallet = userWallets.find(w => w.cryptoType === crypto.symbol || w.currency === crypto.symbol);
                     const balance = userWallet?.balance || 0;
                     const isSelected = selectedCrypto === crypto.symbol;
                     const price = getCryptoPrice(crypto.symbol) || 0;

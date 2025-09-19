@@ -28,6 +28,7 @@ const DepositCrypto = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [simulateAmount, setSimulateAmount] = useState('');
   const [simulateLoading, setSimulateLoading] = useState(false);
+  const [walletCreationAttempts, setWalletCreationAttempts] = useState(0);
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
 
@@ -61,14 +62,29 @@ const DepositCrypto = () => {
       console.log('📦 Wallet response:', response.data);
       
       if (response.data?.success) {
-        const wallets = response.data.wallets || [];
+        const wallets = response.data.data?.wallets || [];
         setUserWallets(wallets);
         console.log('✅ Loaded wallets:', wallets);
         
-        // If no wallets, create defaults
-        if (wallets.length === 0) {
-          console.log('🔄 No wallets found, creating default wallets...');
+        // Check if we need to create default wallets (only once)
+        const walletsWithoutAddresses = wallets.filter(wallet => !wallet.walletAddress);
+        const needsDefaultWallets = wallets.length === 0 || walletsWithoutAddresses.length > 0;
+        
+        if (needsDefaultWallets && walletCreationAttempts === 0) {
+          console.log('🔄 No wallets or wallets without addresses found, creating default wallets...');
+          console.log('🔄 Attempt:', walletCreationAttempts + 1, 'of 1');
           await createDefaultWallets();
+          // After creating wallets, reload the wallet data
+          const updatedWalletResponse = await walletAPI.getMe();
+          if (updatedWalletResponse.data?.success) {
+            const updatedWallets = updatedWalletResponse.data.data?.wallets || [];
+            setUserWallets(updatedWallets);
+            console.log('✅ Wallet data updated after creation:', updatedWallets);
+          }
+        } else if (walletCreationAttempts > 0) {
+          console.log('⚠️ Wallet creation already attempted. Skipping to prevent infinite loop.');
+        } else if (wallets.length > 0 && walletsWithoutAddresses.length === 0) {
+          console.log('✅ All wallets have addresses. No creation needed.');
         }
       }
     } catch (error) {
@@ -81,17 +97,30 @@ const DepositCrypto = () => {
 
   const createDefaultWallets = async () => {
     try {
+      setWalletCreationAttempts(prev => prev + 1);
       console.log('🔄 Creating default wallets...');
       const response = await walletAPI.createDefaults();
       
       if (response.data?.success) {
-        console.log('✅ Default wallets created:', response.data.wallets);
-        toast.success('Default wallets created successfully');
-        await loadUserWallets(); // Reload wallets
+        console.log('✅ Default wallets created:', response.data.data?.wallets);
+        const createdCount = response.data.data?.walletsCreated || 0;
+        
+        // Only show notification if wallets were actually created
+        if (createdCount > 0) {
+          toast.success(`Created ${createdCount} wallets successfully!`);
+        } else {
+          console.log('ℹ️ No new wallets created (they already exist)');
+        }
+        
+        // Don't reload wallets here to prevent infinite loop
+        // The wallets will be loaded on next component mount or manual refresh
+      } else {
+        console.log('❌ Wallet creation failed:', response.data);
+        // Don't show error notification - this is expected when wallets already exist
       }
     } catch (error) {
       console.error('❌ Error creating default wallets:', error);
-      toast.error('Failed to create default wallets');
+      // Don't show error notification - wallet creation is optional
     }
   };
 
@@ -121,7 +150,7 @@ const DepositCrypto = () => {
 
   // Get selected crypto data
   const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
-  const selectedWallet = userWallets.find(wallet => wallet.currency === selectedCrypto);
+  const selectedWallet = userWallets.find(wallet => wallet.cryptoType === selectedCrypto || wallet.currency === selectedCrypto);
   const currentPrice = getCryptoPrice(selectedCrypto) || 0;
 
   // Filtered cryptocurrencies based on search
@@ -137,7 +166,7 @@ const DepositCrypto = () => {
         try {
           const canvas = qrCanvasRef.current;
           if (canvas) {
-            await QRCode.toCanvas(canvas, selectedWallet.address, {
+            await QRCode.toCanvas(canvas, selectedWallet.walletAddress, {
               width: 200,
               margin: 2,
               color: {
@@ -211,8 +240,8 @@ const DepositCrypto = () => {
                   </div>
                 ) : (
                   filteredCryptocurrencies.map((crypto) => {
-                    const userWallet = userWallets.find(w => w.currency === crypto.symbol);
-                    const balance = userWallet?.balance || 0;
+                    const userWallet = userWallets.find(w => w.cryptoType === crypto.symbol || w.currency === crypto.symbol);
+                    const balance = userWallet?.availableBalance || 0;
                     const isSelected = selectedCrypto === crypto.symbol;
                     
                     return (
@@ -271,7 +300,7 @@ const DepositCrypto = () => {
                         <Button
                           variant="outline"
                           size="sm"
-                        onClick={() => copyToClipboard(selectedWallet.address)}
+                        onClick={() => copyToClipboard(selectedWallet.walletAddress)}
                         className="h-8 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
                         >
                         {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
@@ -279,7 +308,7 @@ const DepositCrypto = () => {
                         </Button>
                       </div>
                     <div className="font-mono text-sm text-gray-900 bg-white border border-gray-200 p-3 rounded break-all">
-                      {selectedWallet.address}
+                      {selectedWallet.walletAddress}
                       </div>
                     </div>
 
@@ -307,7 +336,7 @@ const DepositCrypto = () => {
                       <Button
                         variant="outline"
                           size="sm"
-                          onClick={() => copyToClipboard(selectedWallet.address)}
+                          onClick={() => copyToClipboard(selectedWallet.walletAddress)}
                           className="mt-3 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
                       >
                           {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
@@ -318,12 +347,12 @@ const DepositCrypto = () => {
                     </div>
 
                   {/* Balance Info */}
-                  {selectedWallet.balance > 0 && (
+                  {selectedWallet.availableBalance > 0 && (
                     <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                       <div className="flex items-center justify-between">
                         <span className="text-sm font-medium text-green-700">Current Balance</span>
                         <span className="text-sm font-semibold text-green-900">
-                          {formatBalance(selectedWallet.balance, selectedCrypto)}
+                          {formatBalance(selectedWallet.availableBalance, selectedCrypto)}
                         </span>
                   </div>
                 </div>
