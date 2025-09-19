@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { db: knex } = require('../config/database');
 const logger = require('../utils/logger');
+const depositMonitorService = require('../services/depositMonitorService');
 
 /**
  * GET /api/deposits
@@ -158,6 +159,58 @@ router.get('/status', async (req, res) => {
   } catch (error) {
     logger.error('Error getting deposit status:', error);
     res.status(500).json({ success: false, message: 'Failed to retrieve deposit status' });
+  }
+});
+
+/**
+ * POST /api/deposits/check-balance
+ * Manually check wallet balance for deposits
+ */
+router.post('/check-balance', async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: 'Unauthorized' });
+    }
+
+    const { walletAddress, currency } = req.body;
+
+    if (!walletAddress || !currency) {
+      return res.status(400).json({ 
+        success: false, 
+        message: 'Wallet address and currency are required' 
+      });
+    }
+
+    // Check if the wallet belongs to the user
+    const wallet = await knex('wallets')
+      .where('wallet_address', walletAddress)
+      .where('crypto_type', currency)
+      .where('user_id', userId)
+      .first();
+
+    if (!wallet) {
+      return res.status(404).json({ 
+        success: false, 
+        message: 'Wallet not found or does not belong to user' 
+      });
+    }
+
+    // Check balance using deposit monitor service
+    const result = await depositMonitorService.checkWalletBalance(walletAddress, currency);
+
+    res.json({
+      success: true,
+      data: result
+    });
+
+  } catch (error) {
+    logger.error('Error checking wallet balance:', error);
+    res.status(500).json({ 
+      success: false, 
+      message: 'Failed to check wallet balance',
+      error: error.message 
+    });
   }
 });
 

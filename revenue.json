@@ -1,15 +1,15 @@
 {
   "revenue": {
-    "totalFees": 14,
-    "transactionCount": 6,
+    "totalFees": 52.12,
+    "transactionCount": 18,
     "feesByType": {
-      "crypto_sell": 8.75,
-      "crypto_buy": 5.25,
+      "crypto_sell": 28.499999999999996,
+      "crypto_buy": 23.62,
       "crypto_send": 0,
       "crypto_swap": 0,
       "fiat_withdrawal": 0
     },
-    "lastUpdated": "2025-09-17T10:58:35.330Z"
+    "lastUpdated": "2025-09-17T13:00:53.488Z"
   },
-  "lastSaved": "2025-09-17T10:58:35.330Z"
+  "lastSaved": "2025-09-17T13:00:53.488Z"
 }

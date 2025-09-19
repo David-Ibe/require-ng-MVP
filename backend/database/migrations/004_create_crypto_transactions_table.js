@@ -5,7 +5,7 @@
 exports.up = function(knex) {
   return knex.schema.createTable('crypto_transactions', function(table) {
     table.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
-    table.uuid('user_id').references('id').inTable('users').onDelete('CASCADE');
+    table.integer('user_id').references('id').inTable('users').onDelete('CASCADE');
     table.uuid('wallet_id').references('id').inTable('wallets').onDelete('CASCADE');
     
     // Transaction Information

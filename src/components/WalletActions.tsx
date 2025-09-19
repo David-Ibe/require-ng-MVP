@@ -54,7 +54,7 @@ const WalletActions: React.FC<WalletActionsProps> = ({ className }) => {
     },
     {
       id: 'receive',
-      label: 'Deposit',
+      label: 'Receive',
       icon: ArrowDownLeft,
       color: 'bg-green-600 hover:bg-green-700',
       description: 'Receive payments'

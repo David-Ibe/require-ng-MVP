@@ -1,4 +1,15 @@
 $ErrorActionPreference = 'Stop'
+# Load backend/.env into environment (simple parser)
+$envPath = Join-Path $PSScriptRoot '..\.env'
+if (Test-Path $envPath) {
+  Get-Content $envPath | ForEach-Object {
+    if ($_ -match '^[A-Za-z_][A-Za-z0-9_]*=') {
+      $k,$v = $_ -split '=',2
+      $v = $v.Trim('"',"'")
+      [Environment]::SetEnvironmentVariable($k,$v,'Process')
+    }
+  }
+}
 $timestamp = Get-Date -Format 'yyyyMMdd_HHmmss'
 $outDir = Join-Path $PSScriptRoot '..\..\backups'
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null

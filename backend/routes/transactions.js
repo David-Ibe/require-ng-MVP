@@ -5,6 +5,49 @@ const { authenticateToken } = require('../middleware/auth');
 const exchangeRateService = require('../services/exchange-rates');
 const logger = require('../utils/logger');
 
+// Get current user's transactions (alias used by frontend: /transactions/me)
+router.get('/me', authenticateToken, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const limit = parseInt(req.query.limit || '50', 10);
+
+    const transactions = await db('crypto_transactions')
+      .where({ user_id: userId })
+      .orderBy('created_at', 'desc')
+      .limit(limit);
+
+    return res.json({ success: true, transactions: transactions });
+  } catch (error) {
+    logger.error('Error fetching current user transactions:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch transactions' });
+  }
+});
+
+// Test endpoint for transactions (no auth required)
+router.get('/test', async (req, res) => {
+  try {
+    const testUserId = 1; // Test user ID
+    const limit = parseInt(req.query.limit || '10', 10);
+
+    const transactions = await db('crypto_transactions')
+      .where({ user_id: testUserId })
+      .orderBy('created_at', 'desc')
+      .limit(limit);
+
+    return res.json({ 
+      success: true, 
+      data: { 
+        transactions: transactions,
+        totalTransactions: transactions.length,
+        userId: testUserId
+      }
+    });
+  } catch (error) {
+    logger.error('Error fetching test transactions:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch test transactions', error: error.message });
+  }
+});
+
 // Health check endpoint
 router.get('/health', async (req, res) => {
   try {

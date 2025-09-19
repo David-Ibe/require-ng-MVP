@@ -10,9 +10,9 @@ class TransactionMonitor {
     
     // Initialize providers
     this.providers = {
-      ethereum: new ethers.JsonRpcProvider(process.env.ETHEREUM_RPC_URL || 'https://eth-mainnet.g.alchemy.com/v2/demo'),
-      bsc: new ethers.JsonRpcProvider(process.env.BSC_RPC_URL || 'https://bsc-dataseed1.binance.org/'),
-      polygon: new ethers.JsonRpcProvider(process.env.POLYGON_RPC_URL || 'https://polygon-rpc.com/')
+      ethereum: new ethers.JsonRpcProvider('https://eth.llamarpc.com'),
+      bsc: new ethers.JsonRpcProvider('https://bsc-dataseed1.binance.org/'),
+      polygon: new ethers.JsonRpcProvider('https://polygon-rpc.com/')
     };
   }
 

@@ -1,4 +1,7 @@
 const logger = require('../utils/logger');
+const { ethers } = require('ethers');
+const { db: knex } = require('../config/database');
+const walletService = require('./walletService');
 
 class DepositMonitorService {
   constructor() {
@@ -11,6 +14,18 @@ class DepositMonitorService {
       failedDeposits: 0,
       lastProcessed: null
     };
+    
+    // Initialize providers for different networks with working public endpoints
+    // TEMPORARY: Using free public RPCs due to invalid Infura key
+    // TODO: Replace with valid Infura/Alchemy API keys for production
+    this.providers = {
+      BSC: new ethers.JsonRpcProvider('https://bsc-dataseed1.binance.org/'),
+      ETH: new ethers.JsonRpcProvider('https://eth.llamarpc.com'),
+      POLYGON: new ethers.JsonRpcProvider('https://polygon-rpc.com/')
+    };
+    
+    // Track processed transactions to avoid duplicates
+    this.processedTransactions = new Set();
   }
 
   async start() {
@@ -61,32 +76,38 @@ class DepositMonitorService {
 
   async processDeposits() {
     try {
-      // Mock deposit processing - in real implementation, this would:
-      // 1. Check blockchain for new deposits
-      // 2. Validate deposit transactions
-      // 3. Update user balances
-      // 4. Send notifications
-
-      const mockDeposits = [
-        {
-          id: 'deposit_' + Date.now(),
-          userId: 'user_123',
-          amount: 0.001,
-          currency: 'BTC',
-          status: 'confirmed',
-          txHash: 'mock_tx_hash_' + Date.now(),
-          timestamp: new Date()
+      logger.info('🔍 Checking for new deposits...');
+      
+      // Get all user wallets that need monitoring
+      const wallets = await knex('wallets')
+        .where('wallet_type', 'crypto')
+        .whereNotNull('wallet_address')
+        .whereNotNull('crypto_type')
+        .select('*');
+      
+      let totalProcessed = 0;
+      
+      for (const wallet of wallets) {
+        try {
+          const deposits = await this.checkWalletForDeposits(wallet);
+          totalProcessed += deposits.length;
+          
+          // Process each deposit
+          for (const deposit of deposits) {
+            await this.processDeposit(deposit);
+          }
+        } catch (error) {
+          logger.error(`Error checking wallet ${wallet.wallet_address}:`, error);
         }
-      ];
-
+      }
+      
       // Update stats
-      this.stats.totalDeposits += mockDeposits.length;
-      this.stats.confirmedDeposits += mockDeposits.filter(d => d.status === 'confirmed').length;
-      this.stats.pendingDeposits += mockDeposits.filter(d => d.status === 'pending').length;
-      this.stats.failedDeposits += mockDeposits.filter(d => d.status === 'failed').length;
+      this.stats.totalDeposits += totalProcessed;
       this.stats.lastProcessed = new Date();
-
-      logger.info(`Processed ${mockDeposits.length} deposits`);
+      
+      if (totalProcessed > 0) {
+        logger.info(`✅ Processed ${totalProcessed} new deposits`);
+      }
     } catch (error) {
       logger.error('Error processing deposits:', error);
     }
@@ -156,25 +177,199 @@ class DepositMonitorService {
     }
   }
 
-  async processDeposit(depositId) {
+  async checkWalletForDeposits(wallet) {
     try {
-      // Mock deposit processing - in real implementation, this would:
-      // 1. Update deposit status in database
-      // 2. Credit user's wallet balance
-      // 3. Send confirmation notification
-      // 4. Log transaction for audit
-
-      const mockResult = {
-        success: true,
-        depositId: depositId,
-        newBalance: 0.001,
-        transactionId: 'tx_' + Date.now()
-      };
-
-      logger.info(`Processed deposit ${depositId}`);
-      return mockResult;
+      const deposits = [];
+      const address = wallet.wallet_address;
+      const currency = wallet.crypto_type;
+      
+      // Determine which provider to use based on currency
+      let provider;
+      let network;
+      
+      if (currency === 'BNB' || currency === 'USDT-BSC' || currency === 'USDC-BSC') {
+        provider = this.providers.BSC;
+        network = 'BSC';
+      } else if (currency === 'ETH' || currency === 'USDT-ETH' || currency === 'USDC-ETH') {
+        provider = this.providers.ETH;
+        network = 'ETH';
+      } else if (currency === 'MATIC' || currency === 'USDT-POLYGON' || currency === 'USDC-POLYGON') {
+        provider = this.providers.POLYGON;
+        network = 'POLYGON';
+      } else if (currency === 'BTC') {
+        // BTC uses a different approach - we'll check via a Bitcoin API
+        return await this.checkBitcoinWalletForDeposits(wallet);
+      } else {
+        logger.warn(`Unsupported currency for monitoring: ${currency}`);
+        return deposits;
+      }
+      
+      // Get recent transactions for this address
+      const currentBlock = await provider.getBlockNumber();
+      const fromBlock = Math.max(0, currentBlock - 1000); // Check last 1000 blocks
+      
+      // For native tokens (BNB, ETH, MATIC), check balance changes
+      if (['BNB', 'ETH', 'MATIC'].includes(currency)) {
+        const balance = await provider.getBalance(address);
+        const balanceEther = ethers.formatEther(balance);
+        const currentBalance = parseFloat(balanceEther);
+        
+        // Check if balance has increased since last check
+        const lastBalance = parseFloat(wallet.balance || '0');
+        if (currentBalance > lastBalance) {
+          const depositAmount = currentBalance - lastBalance;
+          
+          // Only process if deposit is significant (> 0.000001)
+          if (depositAmount > 0.000001) {
+            deposits.push({
+              walletId: wallet.id,
+              userId: wallet.user_id,
+              address: address,
+              currency: currency,
+              amount: depositAmount,
+              txHash: `balance_update_${Date.now()}`, // We don't have specific tx hash for balance updates
+              blockNumber: currentBlock,
+              network: network,
+              timestamp: new Date()
+            });
+          }
+        }
+      }
+      
+      return deposits;
     } catch (error) {
-      logger.error(`Error processing deposit ${depositId}:`, error);
+      logger.error(`Error checking wallet ${wallet.wallet_address} for deposits:`, error);
+      return [];
+    }
+  }
+
+  /**
+   * Check Bitcoin wallet for deposits using a public API
+   */
+  async checkBitcoinWalletForDeposits(wallet) {
+    try {
+      const deposits = [];
+      const address = wallet.wallet_address;
+      
+      // Skip bech32 addresses for now as they may not be supported by the API
+      if (address.startsWith('bc1')) {
+        logger.warn(`Skipping bech32 Bitcoin address: ${address}`);
+        return [];
+      }
+      
+      // Use a public Bitcoin API to check balance
+      const response = await fetch(`https://blockstream.info/api/address/${address}`);
+      if (!response.ok) {
+        if (response.status === 400) {
+          logger.warn(`Bitcoin address format not supported by API: ${address}`);
+          return [];
+        }
+        throw new Error(`Bitcoin API error: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      const currentBalance = data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum;
+      const currentBalanceBTC = currentBalance / 100000000; // Convert satoshis to BTC
+      
+      // Check if balance has increased since last check
+      const lastBalance = parseFloat(wallet.balance || '0');
+      if (currentBalanceBTC > lastBalance) {
+        const depositAmount = currentBalanceBTC - lastBalance;
+        
+        // Only process if deposit is significant (> 0.00000001 BTC)
+        if (depositAmount > 0.00000001) {
+          deposits.push({
+            walletId: wallet.id,
+            userId: wallet.user_id,
+            address: address,
+            currency: 'BTC',
+            amount: depositAmount,
+            txHash: `btc_balance_update_${Date.now()}`,
+            blockNumber: data.chain_stats.tx_count,
+            network: 'BTC',
+            timestamp: new Date()
+          });
+        }
+      }
+      
+      return deposits;
+    } catch (error) {
+      logger.error(`Error checking Bitcoin wallet ${wallet.wallet_address}:`, error);
+      return [];
+    }
+  }
+
+  async processDeposit(deposit) {
+    try {
+      logger.info(`💰 Processing deposit: ${deposit.amount} ${deposit.currency} for user ${deposit.userId}`);
+      
+      // Check if we've already processed this deposit
+      const depositKey = `${deposit.address}_${deposit.amount}_${deposit.txHash}`;
+      if (this.processedTransactions.has(depositKey)) {
+        logger.info(`Deposit already processed: ${depositKey}`);
+        return;
+      }
+      
+      // Update wallet balance
+      const wallet = await knex('wallets')
+        .where('id', deposit.walletId)
+        .first();
+      
+      if (!wallet) {
+        logger.error(`Wallet not found: ${deposit.walletId}`);
+        return;
+      }
+      
+      const currentBalance = parseFloat(wallet.balance || '0');
+      const newBalance = currentBalance + deposit.amount;
+      
+      // Update wallet balance in database
+      await knex('wallets')
+        .where('id', deposit.walletId)
+        .update({
+          balance: newBalance.toString(),
+          updated_at: new Date()
+        });
+      
+      // Create transaction record
+      await knex('crypto_transactions').insert({
+        user_id: deposit.userId,
+        wallet_id: deposit.walletId,
+        type: 'deposit',
+        amount: deposit.amount.toString(),
+        currency: deposit.currency,
+        recipient_address: null,
+        network_fee: '0',
+        service_fee: '0',
+        total_fees: '0',
+        status: 'completed',
+        tx_hash: deposit.txHash,
+        block_number: deposit.blockNumber,
+        network: deposit.network || 'UNKNOWN',
+        from_address: 'external',
+        to_address: deposit.address,
+        created_at: deposit.timestamp,
+        updated_at: new Date()
+      });
+      
+      // Mark as processed
+      this.processedTransactions.add(depositKey);
+      
+      // Update stats
+      this.stats.confirmedDeposits++;
+      
+      logger.info(`✅ Successfully processed deposit: ${deposit.amount} ${deposit.currency} for user ${deposit.userId}`);
+      
+      return {
+        success: true,
+        walletId: deposit.walletId,
+        newBalance: newBalance,
+        amount: deposit.amount,
+        currency: deposit.currency
+      };
+    } catch (error) {
+      logger.error(`Error processing deposit:`, error);
+      this.stats.failedDeposits++;
       throw error;
     }
   }
@@ -233,6 +428,84 @@ class DepositMonitorService {
       return mockResult;
     } catch (error) {
       logger.error(`Error marking deposit ${depositId} as failed:`, error);
+      throw error;
+    }
+  }
+
+  /**
+   * Manually check a specific wallet for deposits (useful for immediate balance updates)
+   */
+  async checkWalletBalance(walletAddress, currency) {
+    try {
+      logger.info(`🔍 Manually checking balance for ${walletAddress} (${currency})`);
+      
+      // Find the wallet in database
+      const wallet = await knex('wallets')
+        .where('wallet_address', walletAddress)
+        .where('crypto_type', currency)
+        .first();
+      
+      if (!wallet) {
+        throw new Error(`Wallet not found: ${walletAddress} (${currency})`);
+      }
+      
+      // Get current balance from blockchain
+      let currentBalance;
+      
+      if (currency === 'BTC') {
+        // Skip bech32 addresses for now as they may not be supported by the API
+        if (walletAddress.startsWith('bc1')) {
+          throw new Error(`Bech32 Bitcoin addresses are not supported by the current API: ${walletAddress}`);
+        }
+        
+        // Use Bitcoin API
+        const response = await fetch(`https://blockstream.info/api/address/${walletAddress}`);
+        if (!response.ok) {
+          if (response.status === 400) {
+            throw new Error(`Bitcoin address format not supported by API: ${walletAddress}`);
+          }
+          throw new Error(`Bitcoin API error: ${response.status}`);
+        }
+        const data = await response.json();
+        const balanceSatoshis = data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum;
+        currentBalance = balanceSatoshis / 100000000; // Convert satoshis to BTC
+      } else {
+        // Use Ethereum-compatible networks
+        let provider;
+        if (currency === 'BNB' || currency === 'USDT-BSC' || currency === 'USDC-BSC') {
+          provider = this.providers.BSC;
+        } else if (currency === 'ETH' || currency === 'USDT-ETH' || currency === 'USDC-ETH') {
+          provider = this.providers.ETH;
+        } else if (currency === 'MATIC' || currency === 'USDT-POLYGON' || currency === 'USDC-POLYGON') {
+          provider = this.providers.POLYGON;
+        } else {
+          throw new Error(`Unsupported currency: ${currency}`);
+        }
+        
+        const balance = await provider.getBalance(walletAddress);
+        const balanceEther = ethers.formatEther(balance);
+        currentBalance = parseFloat(balanceEther);
+      }
+      
+      // Update wallet balance in database
+      await knex('wallets')
+        .where('id', wallet.id)
+        .update({
+          balance: currentBalance.toString(),
+          updated_at: new Date()
+        });
+      
+      logger.info(`✅ Updated balance for ${walletAddress}: ${currentBalance} ${currency}`);
+      
+      return {
+        success: true,
+        address: walletAddress,
+        currency: currency,
+        balance: currentBalance,
+        previousBalance: parseFloat(wallet.balance || '0')
+      };
+    } catch (error) {
+      logger.error(`Error checking wallet balance for ${walletAddress}:`, error);
       throw error;
     }
   }

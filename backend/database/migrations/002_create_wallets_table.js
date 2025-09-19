@@ -5,7 +5,7 @@
 exports.up = function(knex) {
   return knex.schema.createTable('wallets', function(table) {
     table.uuid('id').primary().defaultTo(knex.raw('gen_random_uuid()'));
-    table.uuid('user_id').references('id').inTable('users').onDelete('CASCADE');
+    table.integer('user_id').references('id').inTable('users').onDelete('CASCADE');
     
     // Wallet Type
     table.enum('wallet_type', ['naira', 'crypto']).notNullable();

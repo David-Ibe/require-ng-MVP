@@ -1,6 +1,10 @@
 const express = require('express');
 const axios = require('axios');
 const router = express.Router();
+const { authenticateToken, requireVerification } = require('../middleware/auth');
+const SwapService = require('../services/swapService');
+const logger = require('../utils/logger');
+const swapService = new SwapService();
 
 // CoinGecko API configuration
 const COINGECKO_API_URL = 'https://api.coingecko.com/api/v3';
@@ -258,6 +262,30 @@ router.get('/list', async (req, res) => {
       source: 'fallback',
       warning: 'Using fallback data due to API error'
     });
+  }
+});
+
+// Execute swap via legacy path to align with frontend calling /api/crypto/swap
+router.post('/swap', authenticateToken, requireVerification, async (req, res) => {
+  try {
+    const { fromCurrency, toCurrency, amount } = req.body;
+    const userId = req.user.id;
+
+    if (!fromCurrency || !toCurrency || !amount) {
+      return res.status(400).json({
+        success: false,
+        message: 'From currency, to currency, and amount are required'
+      });
+    }
+
+    logger.info(`Executing swap (legacy path) for user ${userId}: ${amount} ${fromCurrency} -> ${toCurrency}`);
+
+    const result = await swapService.executeSwap(userId, fromCurrency, toCurrency, amount);
+
+    res.json({ success: true, data: result });
+  } catch (error) {
+    logger.error('Error executing swap (legacy path):', error);
+    res.status(400).json({ success: false, message: error.message || 'Failed to execute swap' });
   }
 });
 

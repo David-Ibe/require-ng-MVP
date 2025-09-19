@@ -8,7 +8,7 @@ exports.up = function(knex) {
     table.string('reference').unique().notNullable(); // Unique transaction reference
     
     // User Information
-    table.uuid('user_id').references('id').inTable('users').onDelete('CASCADE');
+    table.integer('user_id').references('id').inTable('users').onDelete('CASCADE');
     table.uuid('sender_wallet_id').references('id').inTable('wallets');
     table.uuid('recipient_wallet_id').references('id').inTable('wallets');
     

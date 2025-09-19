@@ -40,7 +40,7 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
 
   // Supported currencies (matching backend)
   const fiatList = [
-    { symbol: 'USD/NGN', name: 'US Dollar to Naira', rate: rates['USD']?.ngn || 1600.00 },
+    { symbol: 'USD/NGN', name: 'US Dollar to Naira', rate: rates['NGN']?.ngn || 1600.00 },
     { symbol: 'EUR/NGN', name: 'Euro to Naira', rate: rates['EUR']?.ngn || 1875.72 },
     { symbol: 'GBP/NGN', name: 'British Pound to Naira', rate: rates['GBP']?.ngn || 2168.46 },
     { symbol: 'CAD/NGN', name: 'Canadian Dollar to Naira', rate: rates['CAD']?.ngn || 1185.19 },

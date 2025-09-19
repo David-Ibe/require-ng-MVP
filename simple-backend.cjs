@@ -22,6 +22,23 @@ const { UserRepo, WalletRepo, TransactionRepo, RevenueRepo } = (() => {
 const DATA_SOURCE = process.env.DATA_SOURCE || 'json';
 const dualWrite = DATA_SOURCE === 'dual';
 const READ_SOURCE_TRANSACTIONS = process.env.READ_SOURCE_TRANSACTIONS || 'json';
+const READ_SOURCE_WALLETS = process.env.READ_SOURCE_WALLETS || 'json';
+const READ_SOURCE_USERS = process.env.READ_SOURCE_USERS || 'json';
+
+// Helper to resolve Postgres user UUID from legacy JWT (numeric id) using email
+async function getPgUserUuidByEmail(email) {
+  try {
+    if (UserRepo && typeof UserRepo.findByEmail === 'function') {
+      const row = await UserRepo.findByEmail(email);
+      return row?.id || null;
+    }
+    const { db } = require('./backend/db/pg');
+    const row = await db('users').where({ email }).first();
+    return row?.id || null;
+  } catch (_) {
+    return null;
+  }
+}
 
 const app = express();
 const PORT = 5000;
@@ -540,12 +557,12 @@ function createWallet(userId, currency, balance = 0) {
 
 // ===== BLOCKCHAIN MONITORING SYSTEM =====
 
-// Web3 providers for different networks
+// Web3 providers for different networks (env-overridable, default MAINNET)
 const providers = {
-  ethereum: new ethers.JsonRpcProvider('https://eth.llamarpc.com'), // Free Ethereum RPC
-  bsc: new ethers.JsonRpcProvider('https://bsc-dataseed1.binance.org/'), // BSC RPC
-  polygon: new ethers.JsonRpcProvider('https://polygon-rpc.com/'), // Polygon RPC
-  solana: new Connection('https://api.mainnet-beta.solana.com', 'confirmed') // Solana RPC
+  ethereum: new ethers.JsonRpcProvider(process.env.ETHEREUM_RPC || 'https://eth.llamarpc.com'),
+  bsc: new ethers.JsonRpcProvider(process.env.BSC_RPC || 'https://bsc-dataseed.binance.org/'),
+  polygon: new ethers.JsonRpcProvider(process.env.POLYGON_RPC || 'https://polygon-rpc.com/'),
+  solana: new Connection(process.env.SOLANA_RPC || 'https://api.mainnet-beta.solana.com', 'confirmed')
 };
 
 // Function to get real balance from blockchain
@@ -596,21 +613,32 @@ async function syncWalletBalances() {
       const realBalance = await getRealBalance(wallet.address, wallet.currency);
       
       // Only treat INCREASES as deposits; do not overwrite local decrements
-      // If a recent local deduction happened (e.g., sell), honor it for a cooldown period
-      if (wallet.skipIncreaseUntil && Date.now() < wallet.skipIncreaseUntil) {
-        console.log(`⏸️ Skipping increase for ${wallet.currency} due to recent local update until ${new Date(wallet.skipIncreaseUntil).toISOString()}`);
-        continue;
-      }
+      // Note: We no longer block increases during cooldown; on-chain deposits must always be reflected
 
       if (realBalance > (wallet.balance ?? 0)) {
         const oldBalance = wallet.balance ?? 0;
         wallet.balance = realBalance;
+        // Also lift availableBalance (ledger) up to realBalance when an external deposit is detected
+        if ((wallet.availableBalance ?? 0) < realBalance) {
+          wallet.availableBalance = realBalance;
+        }
         wallet.updatedAt = new Date().toISOString();
         
         console.log(`💰 Balance updated for ${wallet.currency} wallet ${wallet.address}:`);
         console.log(`   Old: ${oldBalance} ${wallet.currency}`);
         console.log(`   New: ${realBalance} ${wallet.currency}`);
         console.log(`   Deposit detected: +${realBalance - oldBalance} ${wallet.currency}`);
+
+        // Persist JSON change
+        try { await saveWallets(); } catch (_) {}
+
+        // Persist to Postgres by address if present
+        try {
+          const { db } = require('./backend/db/pg');
+          await db('wallets')
+            .where({ address: wallet.address })
+            .update({ balance: realBalance, updated_at: new Date() });
+        } catch (_) { /* optional */ }
       }
     } catch (error) {
       console.error(`❌ Error syncing ${wallet.currency} wallet ${wallet.address}:`, error.message);
@@ -709,6 +737,13 @@ app.use(express.json());
 // Security & rate limiting
 app.use(helmet());
 app.use(rateLimit({ windowMs: 15 * 60 * 1000, max: 300 }));
+
+// Disable HTTP caching for dynamic APIs to avoid 304 stale responses
+app.set('etag', false);
+app.use((req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 // Basic request logging
 app.use((req, res, next) => {
@@ -1072,8 +1107,37 @@ app.post('/api/auth/login', async (req, res) => {
       });
     }
 
-    // Find user
-    const user = findUserByEmail(email);
+    // Find user (JSON or Postgres based on flag), with shadow read compare
+    let user = findUserByEmail(email);
+    if (UserRepo && typeof UserRepo.findByEmail === 'function') {
+      (async () => {
+        try {
+          const pgUser = await UserRepo.findByEmail(email);
+          if (pgUser && user) {
+            if (pgUser.email !== user.email) console.warn('⚠️ Shadow user diff: email mismatch');
+          } else if (!!pgUser !== !!user) {
+            console.warn('⚠️ Shadow user diff: presence mismatch');
+          }
+        } catch (e) {
+          console.warn('⚠️ Shadow read failed (user):', e.message);
+        }
+      })();
+      if (READ_SOURCE_USERS === 'pg') {
+        const pgUser = await UserRepo.findByEmail(email);
+        if (pgUser) {
+          // Map pg row to JSON-like shape minimally for auth
+          user = {
+            id: pgUser.id,
+            email: pgUser.email,
+            firstName: pgUser.first_name || 'User',
+            lastName: pgUser.last_name || 'User',
+            password: pgUser.password_hash
+          };
+        } else {
+          user = undefined;
+        }
+      }
+    }
     if (!user) {
       return res.status(401).json({
         success: false,
@@ -1238,26 +1302,77 @@ app.post('/api/wallets/confirm-deposit', authenticateToken, (req, res) => {
 });
 
 // Get user's wallets
-app.get('/api/wallets/me', authenticateToken, (req, res) => {
+app.get('/api/wallets/me', authenticateToken, async (req, res) => {
   try {
-    const userWallets = getUserWallets(req.user.id).map(w => ({
+    const jsonWallets = getUserWallets(req.user.id).map(w => ({
       id: w.id,
       userId: w.userId,
       currency: w.currency,
       name: w.name,
       network: w.network,
       address: w.address,
-      // Expose both for clarity; UI will use availableBalance
       onChainBalance: w.balance ?? 0,
       balance: (w.availableBalance ?? w.balance ?? 0),
       availableBalance: (w.availableBalance ?? w.balance ?? 0),
       createdAt: w.createdAt,
       updatedAt: w.updatedAt
     }));
-    res.json({
-      success: true,
-      wallets: userWallets
-    });
+
+    // Shadow read from Postgres in background
+    if (WalletRepo && typeof WalletRepo.upsert === 'function') {
+      (async () => {
+        try {
+          const pgUserId = await getPgUserUuidByEmail(req.user.email);
+          if (!pgUserId) throw new Error('pg user id not found');
+          const { db } = require('./backend/db/pg');
+          const rows = await db('wallets').where({ user_id: pgUserId }).orderBy('created_at', 'desc');
+          const diffs = [];
+          if (rows.length !== jsonWallets.length) {
+            diffs.push(`count mismatch pg=${rows.length} json=${jsonWallets.length}`);
+          }
+          const sample = Math.min(5, Math.min(rows.length, jsonWallets.length));
+          for (let i = 0; i < sample; i++) {
+            const a = rows[i];
+            const b = jsonWallets[i];
+            const acur = (a.crypto_type || '').toString().toUpperCase();
+            const bcur = (b.currency || '').toString().toUpperCase();
+            const aamt = String(a.balance || 0);
+            const bamt = String(b.availableBalance || 0);
+            if (acur !== bcur || aamt !== bamt) {
+              diffs.push(`idx ${i} currency/balance mismatch pg(${acur},${aamt}) != json(${bcur},${bamt})`);
+            }
+          }
+          if (diffs.length) console.warn('⚠️ Shadow read diff (wallets):', diffs.join(' | '));
+          else console.log('✅ Shadow read clean (wallets)');
+        } catch (e) {
+          console.warn('⚠️ Shadow read failed (wallets):', e.message);
+        }
+      })();
+    }
+
+    if (READ_SOURCE_WALLETS === 'pg' && WalletRepo) {
+      const pgUserId = await getPgUserUuidByEmail(req.user.email);
+      if (!pgUserId) throw new Error('pg user id not found');
+      const { db } = require('./backend/db/pg');
+      const rows = await db('wallets').where({ user_id: pgUserId }).orderBy('created_at', 'desc');
+      const mapped = rows.map(r => ({
+        id: r.id,
+        userId: r.user_id,
+        currency: r.crypto_type,
+        name: r.crypto_type,
+        network: r.network,
+        address: r.address,
+        onChainBalance: Number(r.balance || 0),
+        balance: Number(r.balance || 0),
+        availableBalance: Number(r.balance || 0),
+        createdAt: r.created_at,
+        updatedAt: r.updated_at
+      }));
+      return res.json({ success: true, wallets: mapped });
+    }
+
+    // Always return fresh data (avoid conditional 304)
+    res.status(200).json({ success: true, wallets: jsonWallets });
   } catch (error) {
     console.error('Get wallets error:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -1274,9 +1389,11 @@ app.get('/api/transactions/me', authenticateToken, async (req, res) => {
     if (TransactionRepo && typeof TransactionRepo.insert === 'function') {
       (async () => {
         try {
-          // naive fetch from pg
+          // fetch from pg using mapped UUID
+          const pgUserId = await getPgUserUuidByEmail(req.user.email);
+          if (!pgUserId) throw new Error('pg user id not found');
           const { db } = require('./backend/db/pg');
-          const rows = await db('transactions').where({ user_id: req.user.id }).orderBy('created_at', 'desc').limit(limit);
+          const rows = await db('transactions').where({ user_id: pgUserId }).orderBy('created_at', 'desc').limit(limit);
           // compare counts and simple fields
           const diffs = [];
           if (rows.length !== jsonTransactions.length) {
@@ -1308,13 +1425,15 @@ app.get('/api/transactions/me', authenticateToken, async (req, res) => {
 
     // Optionally flip reads to Postgres
     if (READ_SOURCE_TRANSACTIONS === 'pg' && TransactionRepo) {
+      const pgUserId = await getPgUserUuidByEmail(req.user.email);
+      if (!pgUserId) throw new Error('pg user id not found');
       const { db } = require('./backend/db/pg');
-      const rows = await db('transactions').where({ user_id: req.user.id }).orderBy('created_at', 'desc').limit(limit);
-      return res.json({ success: true, transactions: rows });
+      const rows = await db('transactions').where({ user_id: pgUserId }).orderBy('created_at', 'desc').limit(limit);
+      return res.status(200).json({ success: true, transactions: rows });
     }
 
     // Default: return JSON transactions
-    res.json({ success: true, transactions: jsonTransactions });
+    res.status(200).json({ success: true, transactions: jsonTransactions });
   } catch (error) {
     console.error('Get transactions error:', error);
     res.status(500).json({ error: 'Internal server error' });
@@ -1602,9 +1721,12 @@ app.put('/api/wallets/:currency/balance', authenticateToken, (req, res) => {
 app.post('/api/wallets/send', authenticateToken, async (req, res) => {
   try {
     const { fromCurrency, toAddress, amount } = req.body;
+    
+    // Trim whitespace from recipient address
+    const cleanToAddress = toAddress?.trim();
     const userId = req.user.id;
 
-    if (!fromCurrency || !toAddress || !amount || amount <= 0) {
+    if (!fromCurrency || !cleanToAddress || !amount || amount <= 0) {
       return res.status(400).json({ 
         success: false, 
         error: 'Currency, recipient address, and valid amount are required' 
@@ -1620,30 +1742,69 @@ app.post('/api/wallets/send', authenticateToken, async (req, res) => {
       });
     }
 
-    // Get real balance from blockchain
-    console.log(`🔍 Checking REAL blockchain balance for ${fromCurrency} wallet: ${senderWallet.address}`);
+    // Get both ledger and on-chain balances
+    console.log(`🔍 Checking balances for ${fromCurrency} wallet: ${senderWallet.address}`);
     const realBalance = await blockchainWallet.getRealBalance(senderWallet.address, fromCurrency.toUpperCase());
+    const ledgerBalance = senderWallet.availableBalance ?? 0;
+    const totalAvailable = Math.max(realBalance, ledgerBalance);
     
-    console.log(`💰 Real ${fromCurrency} balance: ${realBalance}, Requested amount: ${amount}`);
+    console.log(`💰 Ledger balance: ${ledgerBalance}, On-chain balance: ${realBalance}, Total available: ${totalAvailable}, Requested: ${amount}`);
     
-    // Check sufficient balance on blockchain
-    if (realBalance < parseFloat(amount)) {
+    // Check sufficient balance (consider both ledger and on-chain)
+    if (totalAvailable < parseFloat(amount)) {
       return res.status(400).json({ 
         success: false, 
-        error: `Insufficient balance. Available: ${realBalance} ${fromCurrency}, Requested: ${amount} ${fromCurrency}`,
-        availableBalance: realBalance,
+        error: `Insufficient balance. Available: ${totalAvailable} ${fromCurrency}, Requested: ${amount} ${fromCurrency}`,
+        availableBalance: totalAvailable,
         requestedAmount: parseFloat(amount)
       });
     }
 
-    console.log(`🚀 Initiating REAL blockchain transaction: ${amount} ${fromCurrency} to ${toAddress}`);
+    // If we need to settle from ledger to on-chain first
+    console.log(`🔍 Auto-settlement check: ledgerBalance=${ledgerBalance}, realBalance=${realBalance}, ENABLE_AUTO_SETTLEMENT=${process.env.ENABLE_AUTO_SETTLEMENT}`);
+    if (ledgerBalance > realBalance && process.env.ENABLE_AUTO_SETTLEMENT === 'true') {
+      const hotWalletPrivateKey = process.env[`HOT_${fromCurrency.toUpperCase()}_PRIVATE_KEY`];
+      console.log(`🔍 Hot wallet private key for ${fromCurrency}: ${hotWalletPrivateKey ? 'FOUND' : 'NOT FOUND'}`);
+      if (hotWalletPrivateKey && ['ETH', 'BNB', 'MATIC'].includes(fromCurrency.toUpperCase())) {
+        try {
+          console.log(`🚀 Auto-settling ${ledgerBalance} ${fromCurrency} to on-chain wallet before send...`);
+          // Create a temporary wallet object for the hot wallet
+          const hotWallet = {
+            address: process.env[`HOT_${fromCurrency.toUpperCase()}_ADDRESS`] || '0x0000000000000000000000000000000000000000',
+            privateKey: hotWalletPrivateKey,
+            currency: fromCurrency.toUpperCase()
+          };
+          
+          const settlementResult = await blockchainWallet.sendTransaction(
+            'platform_hot_wallet', // A dummy userId for the hot wallet
+            fromCurrency.toUpperCase(),
+            senderWallet.address, // User's on-chain address
+            ledgerBalance,
+            hotWallet // Pass the hot wallet object
+          );
+          if (settlementResult.success) {
+            console.log(`✅ Auto-settlement successful for ${fromCurrency}. TxHash: ${settlementResult.txHash}`);
+            // Update the on-chain balance
+            senderWallet.balance = ledgerBalance;
+            await saveWallets();
+          } else {
+            console.warn(`⚠️ Auto-settlement failed for ${fromCurrency}: ${settlementResult.error}`);
+          }
+        } catch (e) {
+          console.error(`❌ Error during auto-settlement for ${fromCurrency}:`, e.message);
+        }
+      }
+    }
+
+    console.log(`🚀 Initiating REAL blockchain transaction: ${amount} ${fromCurrency} to ${cleanToAddress}`);
 
     // Send REAL blockchain transaction
     const transactionResult = await blockchainWallet.sendTransaction(
       userId, 
       fromCurrency.toUpperCase(), 
-      toAddress, 
-      parseFloat(amount)
+      cleanToAddress, 
+      parseFloat(amount),
+      senderWallet // Pass the wallet data directly
     );
 
     if (!transactionResult.success) {
@@ -1651,7 +1812,12 @@ app.post('/api/wallets/send', authenticateToken, async (req, res) => {
     }
 
     // Update local wallet balance after successful transaction
-    senderWallet.balance = realBalance - parseFloat(amount);
+    // Deduct from both ledger and on-chain balances
+    const newOnChainBalance = realBalance - parseFloat(amount);
+    const newLedgerBalance = Math.max(0, ledgerBalance - parseFloat(amount));
+    
+    senderWallet.balance = newOnChainBalance;
+    senderWallet.availableBalance = newLedgerBalance;
     senderWallet.updatedAt = new Date().toISOString();
     
     await saveWallets();
@@ -1834,6 +2000,8 @@ app.post('/api/crypto/buy', authenticateToken, async (req, res) => {
   try {
     const { currency, amount, paymentMethod } = req.body;
     const userId = req.user.id;
+    // Resolve Postgres UUID for this user (needed when reads are from PG)
+    const pgUserId = await getPgUserUuidByEmail(req.user.email).catch(() => null);
 
     if (!currency || !amount || amount <= 0) {
       return res.status(400).json({ 
@@ -1873,7 +2041,17 @@ app.post('/api/crypto/buy', authenticateToken, async (req, res) => {
       const feeAmount = calculateFee('crypto_buy', grossNgnCost, 'NGN');
       const totalNgnDebit = grossNgnCost + feeAmount;
 
-      const availableNgn = (ngnWallet.availableBalance ?? ngnWallet.balance) || 0;
+      // Prefer Postgres balance if wallets are being read from PG
+      let availableNgn = (ngnWallet.availableBalance ?? ngnWallet.balance) || 0;
+      if (READ_SOURCE_WALLETS === 'pg' && pgUserId) {
+        try {
+          const { db } = require('./backend/db/pg');
+          const row = await db('wallets').where({ user_id: pgUserId, crypto_type: 'NGN' }).first();
+          if (row) {
+            availableNgn = Number(row.available_balance ?? row.balance ?? availableNgn);
+          }
+        } catch (_) { /* fall back to JSON */ }
+      }
       if (availableNgn < totalNgnDebit) {
         return res.status(400).json({
           success: false,
@@ -1896,8 +2074,71 @@ app.post('/api/crypto/buy', authenticateToken, async (req, res) => {
       addRevenue('crypto_buy', feeAmount);
 
       await saveWallets();
+
+      // Persist to Postgres if available to keep JSON/PG in sync
+      if (pgUserId) {
+        try {
+          const { db } = require('./backend/db/pg');
+          // Update balances in the "balance" column (ledger view)
+          await db('wallets')
+            .where({ user_id: pgUserId, crypto_type: 'NGN' })
+            .update({ balance: ngnWallet.availableBalance, updated_at: new Date() });
+          await db('wallets')
+            .where({ user_id: pgUserId, crypto_type: currency.toUpperCase() })
+            .update({ balance: cryptoWallet.availableBalance, updated_at: new Date() });
+
+          // Insert transaction record into Postgres (if table exists)
+          await db('transactions').insert({
+            user_id: pgUserId,
+            wallet_id: null,
+            type: 'buy',
+            from_currency: 'NGN',
+            to_currency: currency.toUpperCase(),
+            amount: String(purchaseAmount),
+            rate: String(cryptoPriceUSD),
+            fee: String(feeAmount),
+            recipient_address: null,
+            sender_address: null,
+            transaction_hash: `BUY-${Date.now()}`,
+            status: 'completed',
+            notes: `Bought ${purchaseAmount} ${currency.toUpperCase()} for ₦${Math.round(totalNgnDebit)}`,
+            created_at: new Date(),
+            updated_at: new Date()
+          });
+        } catch (e) {
+          console.warn('⚠️ PG update/insert (buy) failed:', e.message);
+        }
+      }
       await saveRevenue();
       await savePlatformProfits();
+
+      // Optional: auto-settle native coins on-chain from a platform hot wallet
+      // Requires env: ENABLE_AUTO_SETTLEMENT=true and HOT_*_PRIVATE_KEY set
+      if (String(process.env.ENABLE_AUTO_SETTLEMENT).toLowerCase() === 'true') {
+        const native = currency.toUpperCase();
+        const isNative = ['ETH','BNB','MATIC'].includes(native);
+        const toAddress = cryptoWallet.address;
+        if (isNative && toAddress) {
+          try {
+            let pk = null, wallet = null;
+            if (native === 'ETH') pk = process.env.HOT_ETH_PRIVATE_KEY || null;
+            if (native === 'BNB') pk = process.env.HOT_BSC_PRIVATE_KEY || null;
+            if (native === 'MATIC') pk = process.env.HOT_POLYGON_PRIVATE_KEY || null;
+            if (pk && pk.length > 0) {
+              const provider = native === 'ETH' ? providers.ethereum : native === 'BNB' ? providers.bsc : providers.polygon;
+              wallet = new ethers.Wallet(pk, provider);
+              const valueWei = ethers.parseEther(String(purchaseAmount));
+              console.log(`🚚 Auto-settlement: sending ${purchaseAmount} ${native} to ${toAddress}...`);
+              const tx = await wallet.sendTransaction({ to: toAddress, value: valueWei });
+              console.log(`✅ Auto-settlement broadcast: ${tx.hash}`);
+            } else {
+              console.warn(`⚠️ Auto-settlement skipped: missing hot key for ${native}`);
+            }
+          } catch (e) {
+            console.warn('⚠️ Auto-settlement failed:', e.message);
+          }
+        }
+      }
 
       // Create transaction
       const transaction = createTransaction(userId, 'crypto_buy', {
@@ -1993,16 +2234,18 @@ app.post('/api/crypto/sell', authenticateToken, async (req, res) => {
       });
     }
 
-    const availableBalance = cryptoWallet.availableBalance ?? cryptoWallet.balance;
-    console.log(`✅ Found crypto wallet: ${currency}, balance: ${cryptoWallet.balance}, available: ${availableBalance}`);
+    const ledgerBalance = Number(cryptoWallet.availableBalance ?? cryptoWallet.balance ?? 0);
+    const onChainBalance = Number(cryptoWallet.balance ?? 0);
+    const effectiveAvailable = Math.max(ledgerBalance, onChainBalance);
+    console.log(`✅ Found crypto wallet: ${currency}, balance: ${onChainBalance}, available: ${ledgerBalance}`);
 
-    // Check sufficient crypto balance (use availableBalance for platform transactions)
-    if (availableBalance < parseFloat(amount)) {
+    // Check sufficient balance using the greater of ledger vs on-chain (so external deposits are spendable)
+    if (effectiveAvailable < parseFloat(amount)) {
       console.log(`❌ Insufficient balance: ${availableBalance} < ${amount}`);
       return res.status(400).json({ 
         success: false, 
-        error: `Insufficient ${currency} balance. Available: ${availableBalance}`,
-        availableBalance: availableBalance,
+        error: `Insufficient ${currency} balance. Available: ${effectiveAvailable}`,
+        availableBalance: effectiveAvailable,
         requestedAmount: parseFloat(amount)
       });
     }
@@ -2050,11 +2293,11 @@ app.post('/api/crypto/sell', authenticateToken, async (req, res) => {
     }
 
     // Execute the conversion: Deduct crypto, Add NGN
-    const oldCryptoBalance = cryptoWallet.availableBalance ?? cryptoWallet.balance;
+    const oldCryptoBalance = effectiveAvailable;
     const oldNgnBalance = ngnWallet.availableBalance ?? ngnWallet.balance;
     
     // Deduct from available (ledger) balances only
-    cryptoWallet.availableBalance = (cryptoWallet.availableBalance ?? cryptoWallet.balance) - sellAmount;
+    cryptoWallet.availableBalance = oldCryptoBalance - sellAmount;
     cryptoWallet.updatedAt = new Date().toISOString();
     
     ngnWallet.availableBalance = (ngnWallet.availableBalance ?? ngnWallet.balance) + ngnAmount;
@@ -2069,6 +2312,39 @@ app.post('/api/crypto/sell', authenticateToken, async (req, res) => {
     // Add revenue from platform fee
     addRevenue('crypto_sell', feeAmount);
     await saveWallets();
+
+    // Persist to Postgres if available
+    try {
+      const pgUserId = await getPgUserUuidByEmail(req.user.email).catch(() => null);
+      if (pgUserId) {
+        const { db } = require('./backend/db/pg');
+        await db('wallets')
+          .where({ user_id: pgUserId, crypto_type: currency.toUpperCase() })
+          .update({ balance: cryptoWallet.availableBalance, updated_at: new Date() });
+        await db('wallets')
+          .where({ user_id: pgUserId, crypto_type: 'NGN' })
+          .update({ balance: ngnWallet.availableBalance, updated_at: new Date() });
+        await db('transactions').insert({
+          user_id: pgUserId,
+          wallet_id: null,
+          type: 'sell',
+          from_currency: currency.toUpperCase(),
+          to_currency: 'NGN',
+          amount: String(sellAmount),
+          rate: String(cryptoPriceUSD),
+          fee: String(feeAmount),
+          recipient_address: null,
+          sender_address: null,
+          transaction_hash: `SELL-${Date.now()}`,
+          status: 'completed',
+          notes: `Sold ${sellAmount} ${currency.toUpperCase()} for NGN`,
+          created_at: new Date(),
+          updated_at: new Date()
+        });
+      }
+    } catch (e) {
+      console.warn('⚠️ PG update/insert (sell) failed:', e.message);
+    }
     await saveRevenue();
     await savePlatformProfits();
 

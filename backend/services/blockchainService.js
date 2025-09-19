@@ -13,8 +13,10 @@ class BlockchainService {
   async initialize() {
     try {
       // Initialize Ethereum providers
-      this.providers.ethereum = new ethers.JsonRpcProvider(process.env.ETHEREUM_RPC_URL || 'https://mainnet.infura.io/v3/your-project-id');
-      this.providers.bsc = new ethers.JsonRpcProvider(process.env.BSC_RPC_URL || 'https://bsc-dataseed.binance.org/');
+      // TEMPORARY: Using free public RPCs due to invalid Infura key
+      // TODO: Replace with valid Infura/Alchemy API keys for production
+      this.providers.ethereum = new ethers.JsonRpcProvider('https://eth.llamarpc.com');
+      this.providers.bsc = new ethers.JsonRpcProvider('https://bsc-dataseed.binance.org/');
       
       // Initialize TRON
       this.tronWeb = new TronWeb({
@@ -88,8 +90,24 @@ class BlockchainService {
           return trxBalance / 1000000; // Convert from sun to TRX
         
         case 'bitcoin':
-          // Mock Bitcoin balance - in real implementation, you'd use a Bitcoin API
-          return '0.00123456';
+          // Fetch real Bitcoin balance from blockchain API
+          try {
+            const bitcoinApiUrl = 'https://blockstream.info/api';
+            const response = await fetch(`${bitcoinApiUrl}/address/${address}`);
+            const data = await response.json();
+            
+            if (data.chain_stats) {
+              const received = data.chain_stats.funded_txo_sum || 0;
+              const spent = data.chain_stats.spent_txo_sum || 0;
+              const balance = (received - spent) / 100000000; // BTC has 8 decimals
+              return balance.toString();
+            }
+            
+            return '0';
+          } catch (error) {
+            logger.error('Error fetching real Bitcoin balance:', error);
+            return '0'; // Return 0 instead of fake data
+          }
         
         default:
           throw new Error(`Unsupported network: ${network}`);

@@ -5,11 +5,13 @@
 exports.up = function(knex) {
   return knex.schema.table('transactions', function(table) {
     // Add any missing columns that might be needed
-    table.string('transaction_hash').nullable();
-    table.string('block_number').nullable();
     table.timestamp('confirmed_at').nullable();
-    table.index(['user_id', 'status']);
-    table.index(['transaction_hash']);
+  }).then(() => {
+    // Add indexes if they don't exist
+    return knex.schema.raw(`
+      CREATE INDEX IF NOT EXISTS transactions_user_id_status_index ON transactions (user_id, status);
+      CREATE INDEX IF NOT EXISTS transactions_transaction_hash_index ON transactions (transaction_hash);
+    `);
   });
 };
 
@@ -21,8 +23,6 @@ exports.down = function(knex) {
   return knex.schema.table('transactions', function(table) {
     table.dropIndex(['user_id', 'status']);
     table.dropIndex(['transaction_hash']);
-    table.dropColumn('transaction_hash');
-    table.dropColumn('block_number');
     table.dropColumn('confirmed_at');
   });
 };

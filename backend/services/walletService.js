@@ -21,18 +21,14 @@ class WalletService {
     
     // Initialize providers with fallback
     try {
-      this.ethereumProvider = new ethers.JsonRpcProvider(
-        process.env.ETHEREUM_RPC_URL || 'https://eth-mainnet.g.alchemy.com/v2/demo'
-      );
+      this.ethereumProvider = new ethers.JsonRpcProvider('https://eth.llamarpc.com');
     } catch (error) {
       logger.warn('Failed to initialize Ethereum provider, using fallback');
       this.ethereumProvider = null;
     }
 
     try {
-      this.bscProvider = new ethers.JsonRpcProvider(
-        process.env.BSC_RPC_URL || 'https://bsc-dataseed1.binance.org/'
-      );
+      this.bscProvider = new ethers.JsonRpcProvider('https://bsc-dataseed1.binance.org/');
     } catch (error) {
       logger.warn('Failed to initialize BSC provider, using fallback');
       this.bscProvider = null;
@@ -40,9 +36,7 @@ class WalletService {
 
     // Initialize additional EVM network providers
     try {
-      this.polygonProvider = new ethers.JsonRpcProvider(
-        process.env.POLYGON_RPC_URL || 'https://polygon-rpc.com/'
-      );
+      this.polygonProvider = new ethers.JsonRpcProvider('https://polygon-rpc.com/');
     } catch (error) {
       logger.warn('Failed to initialize Polygon provider, using fallback');
       this.polygonProvider = null;
@@ -899,7 +893,7 @@ class WalletService {
     try {
       // Sanitize inputs
       const sanitizedCryptoType = this.inputSanitizer.sanitizeInput(cryptoType, 'currency');
-      const sanitizedUserId = this.inputSanitizer.sanitizeInput(userId, 'uuid');
+      const sanitizedUserId = this.inputSanitizer.sanitizeInput(userId, 'numeric');
       
       this.secureLogger.wallet('WALLET_GENERATION_START', sanitizedUserId, { cryptoType: sanitizedCryptoType });
       
@@ -1091,35 +1085,41 @@ class WalletService {
       console.log(`🔍 Found wallet for ${cryptoType}:`, JSON.stringify(wallet, null, 2));
 
       // Get real balance from blockchain
-      const realBalance = await this.fetchBlockchainBalance(wallet.address, cryptoType);
-      console.log(`🔍 Real balance for ${cryptoType}: ${realBalance}`);
-      
-      // Update stored balance if different
-      if (realBalance !== wallet.balance) {
-        await this.updateWalletBalance(userId, cryptoType, realBalance);
+      let realBalance;
+      try {
+        realBalance = await this.fetchBlockchainBalance(wallet.address, cryptoType);
+        console.log(`🔍 Live balance for ${cryptoType}: ${realBalance}`);
+        
+        // Update stored balance if different and live balance is valid
+        if (realBalance !== wallet.balance && realBalance !== '0' && realBalance !== null) {
+          await this.updateWalletBalance(userId, cryptoType, realBalance);
+        }
+      } catch (error) {
+        console.log(`🔍 Live balance fetch failed for ${cryptoType}, using stored balance: ${wallet.balance}`);
+        realBalance = wallet.balance; // Use stored balance if live fetch fails
       }
 
       // Get live exchange rates for conversion
-      const ExchangeRateService = require('./exchange-rates');
-      const cryptoIdMapping = ExchangeRateService.getCryptoIdMapping();
-      const cryptoId = cryptoIdMapping[cryptoType];
-      
-      console.log(`🔍 Crypto ID mapping for ${cryptoType}: ${cryptoId}`);
-
       let usdValue = 0;
       let ngnValue = 0;
 
-      if (cryptoId) {
-        try {
-          usdValue = await ExchangeRateService.convertToUSD(cryptoId, realBalance);
-          ngnValue = await ExchangeRateService.convertToNGN(cryptoId, realBalance);
-          console.log(`🔍 Conversion for ${cryptoType}: USD=${usdValue}, NGN=${ngnValue}`);
-        } catch (rateError) {
-          logger.warn(`Rate conversion failed for ${cryptoType}, returning 0:`, rateError.message);
-          // Don't use duplicate fallback rates - return 0 if centralized service fails
-          usdValue = 0;
-          ngnValue = 0;
+      try {
+        // Use the live exchange rates API instead of CoinGecko
+        const ExchangeRateService = require('./exchange-rates');
+        const liveRates = await ExchangeRateService.getLiveRates();
+        
+        if (liveRates && liveRates.crypto && liveRates.crypto[cryptoType]) {
+          const cryptoRate = liveRates.crypto[cryptoType];
+          usdValue = parseFloat(realBalance) * (cryptoRate.USD || 0);
+          ngnValue = parseFloat(realBalance) * (cryptoRate.NGN || 0);
+          console.log(`🔍 Live conversion for ${cryptoType}: USD=${usdValue}, NGN=${ngnValue}`);
+        } else {
+          console.log(`🔍 No live rate found for ${cryptoType}, using 0`);
         }
+      } catch (rateError) {
+        logger.warn(`Live rate conversion failed for ${cryptoType}, returning 0:`, rateError.message);
+        usdValue = 0;
+        ngnValue = 0;
       }
 
       const result = {
@@ -1464,9 +1464,15 @@ class WalletService {
     try {
       const cryptoConfig = this.supportedCryptos[cryptoType];
       if (!cryptoConfig) throw new Error(`Unsupported cryptocurrency: ${cryptoType}`);
+      
       // Try unified blockchain module first for EVM chains
-      const unified = await blockchain.getBalance(cryptoType, { ethereum: this.ethereumProvider, bsc: this.bscProvider }, address);
-      if (typeof unified === 'string') return unified;
+      try {
+        const unified = await blockchain.getBalance(cryptoType, { ethereum: this.ethereumProvider, bsc: this.bscProvider }, address);
+        if (typeof unified === 'string') return unified;
+      } catch (unifiedError) {
+        logger.warn(`Unified blockchain fetch failed for ${cryptoType}, trying direct methods:`, unifiedError.message);
+      }
+      
       // Fallback to existing per-network implementations
       switch (cryptoConfig.network) {
         case 'ethereum':

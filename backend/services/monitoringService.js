@@ -187,6 +187,11 @@ class MonitoringService {
    */
   async collectDatabaseMetrics() {
     try {
+      // Test database connection
+      const startTime = Date.now();
+      await knex.raw('SELECT 1');
+      const responseTime = Date.now() - startTime;
+      
       // Get database connection stats
       const connectionStats = await knex.raw(`
         SELECT 
@@ -208,23 +213,31 @@ class MonitoringService {
         }
       });
 
+      // Get slow queries (if pg_stat_statements extension is available)
+      let slowQueries = 0;
+      try {
+        const slowQueriesResult = await knex.raw(`
+          SELECT COUNT(*) as count
+          FROM pg_stat_statements
+          WHERE mean_time > 1000
+        `);
+        slowQueries = parseInt(slowQueriesResult.rows[0].count);
+      } catch (error) {
+        // pg_stat_statements extension not available, skip this metric
+        slowQueries = 0;
+      }
+
       this.metrics.set('db.connections.active', activeConnections);
       this.metrics.set('db.connections.idle', idleConnections);
-
-      // Get slow queries
-      const slowQueries = await knex.raw(`
-        SELECT COUNT(*) as count
-        FROM pg_stat_statements
-        WHERE mean_time > 1000
-      `);
-
-      this.metrics.set('db.queries.slow', parseInt(slowQueries.rows[0].count));
+      this.metrics.set('db.queries.slow', slowQueries);
+      this.metrics.set('db.response.time', responseTime);
 
       // Log database metrics
       this.monitoringLogger.info('Database metrics collected', {
+        responseTime,
         activeConnections,
         idleConnections,
-        slowQueries: slowQueries.rows[0].count
+        slowQueries
       });
 
     } catch (error) {
@@ -249,10 +262,9 @@ class MonitoringService {
         // Total users
         knex('users').count('* as count').first(),
         
-        // Active users (last 30 days)
+        // Active users (users with verified KYC)
         knex('users')
           .count('* as count')
-          .where('is_active', true)
           .where('kyc_status', 'verified')
           .first(),
         
@@ -271,14 +283,14 @@ class MonitoringService {
           .where('status', 'pending')
           .first(),
         
-        // Daily volume
+        // Daily volume (last 24 hours)
         knex('crypto_transactions')
           .sum('amount as total')
           .where('status', 'completed')
           .where('created_at', '>=', knex.raw('CURRENT_DATE'))
           .first(),
         
-        // Monthly volume
+        // Monthly volume (last 30 days)
         knex('crypto_transactions')
           .sum('amount as total')
           .where('status', 'completed')
@@ -286,21 +298,21 @@ class MonitoringService {
           .first()
       ]);
 
-      this.metrics.set('business.users.total', parseInt(totalUsers.count));
-      this.metrics.set('business.users.active', parseInt(activeUsers.count));
-      this.metrics.set('business.wallets.total', parseInt(totalWallets.count));
-      this.metrics.set('business.transactions.total', parseInt(totalTransactions.count));
-      this.metrics.set('business.transactions.pending', parseInt(pendingTransactions.count));
+      this.metrics.set('business.users.total', parseInt(totalUsers.count || 0));
+      this.metrics.set('business.users.active', parseInt(activeUsers.count || 0));
+      this.metrics.set('business.wallets.total', parseInt(totalWallets.count || 0));
+      this.metrics.set('business.transactions.total', parseInt(totalTransactions.count || 0));
+      this.metrics.set('business.transactions.pending', parseInt(pendingTransactions.count || 0));
       this.metrics.set('business.volume.daily', parseFloat(dailyVolume.total || 0));
       this.metrics.set('business.volume.monthly', parseFloat(monthlyVolume.total || 0));
 
       // Log business metrics
       this.monitoringLogger.info('Business metrics collected', {
-        totalUsers: totalUsers.count,
-        activeUsers: activeUsers.count,
-        totalWallets: totalWallets.count,
-        totalTransactions: totalTransactions.count,
-        pendingTransactions: pendingTransactions.count,
+        totalUsers: totalUsers.count || 0,
+        activeUsers: activeUsers.count || 0,
+        totalWallets: totalWallets.count || 0,
+        totalTransactions: totalTransactions.count || 0,
+        pendingTransactions: pendingTransactions.count || 0,
         dailyVolume: dailyVolume.total || 0,
         monthlyVolume: monthlyVolume.total || 0
       });

@@ -1,34 +1,52 @@
-const { spawn } = require('child_process');
-const path = require('path');
+#!/usr/bin/env node
 
-console.log('🚀 Starting Require.ng Backend Server...\n');
+import { spawn } from 'child_process';
+import path from 'path';
+import { fileURLToPath } from 'url';
 
-// Change to backend directory and start the server
-const backendPath = path.join(__dirname, 'backend');
-const serverProcess = spawn('npm', ['start'], {
-  cwd: backendPath,
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+console.log('🚀 Starting RequireNG Backend Server...\n');
+
+// Set environment variables
+process.env.MASTER_ENCRYPTION_KEY = 'requireng-master-encryption-key-2024-development-only-make-it-long-and-random';
+process.env.JWT_SECRET = 'requireng-super-secret-jwt-key-2024-development-only-make-it-long-and-random';
+process.env.ENCRYPTION_SECRET = 'requireng-encryption-secret-key-2024-development-only';
+process.env.SMTP_HOST = 'smtp.gmail.com';
+process.env.SMTP_USER = 'demo@gmail.com';
+process.env.SMTP_PASSWORD = 'demo_password';
+process.env.SMTP_FROM = 'demo@gmail.com';
+process.env.BSC_RPC_URL = 'https://bsc-dataseed1.binance.org/';
+process.env.ETHEREUM_RPC_URL = 'https://eth.llamarpc.com';
+process.env.POLYGON_RPC_URL = 'https://polygon-rpc.com/';
+
+console.log('✅ Environment variables set successfully!\n');
+
+// Path to the backend server
+const backendPath = path.join(__dirname, 'backend', 'server.js');
+
+console.log('📁 Backend path:', backendPath);
+console.log('🔄 Starting Node.js server...\n');
+
+// Start the backend server
+const server = spawn('node', [backendPath], {
   stdio: 'inherit',
-  shell: true
+  cwd: path.join(__dirname, 'backend')
 });
 
-serverProcess.on('close', (code) => {
-  console.log(`\n📊 Server process exited with code ${code}`);
+server.on('error', (error) => {
+  console.error('❌ Failed to start server:', error.message);
+  process.exit(1);
 });
 
-serverProcess.on('error', (err) => {
-  console.error('❌ Failed to start server:', err);
+server.on('close', (code) => {
+  console.log(`\n🛑 Server exited with code ${code}`);
+  process.exit(code);
 });
 
-// Handle graceful shutdown
+// Handle Ctrl+C
 process.on('SIGINT', () => {
   console.log('\n🛑 Shutting down server...');
-  serverProcess.kill('SIGINT');
-  process.exit(0);
+  server.kill('SIGINT');
 });
-
-process.on('SIGTERM', () => {
-  console.log('\n🛑 Shutting down server...');
-  serverProcess.kill('SIGTERM');
-  process.exit(0);
-});
-

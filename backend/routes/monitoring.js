@@ -178,7 +178,7 @@ router.get('/database', authenticateToken, requireAdmin, async (req, res) => {
         ORDER BY n_live_tup DESC
       `),
       
-      // Slow queries
+      // Slow queries (if available)
       knex.raw(`
         SELECT 
           query,
@@ -189,7 +189,7 @@ router.get('/database', authenticateToken, requireAdmin, async (req, res) => {
         FROM pg_stat_statements
         ORDER BY mean_time DESC
         LIMIT 10
-      `)
+      `).catch(() => ({ rows: [] })) // Handle case where extension is not available
     ]);
 
     const databaseInfo = {

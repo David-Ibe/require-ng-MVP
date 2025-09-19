@@ -95,8 +95,8 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
         Object.entries(fiat).forEach(([currency, rateData]) => {
           const data = rateData as any;
           transformedRates[currency] = {
-            usd: currency === 'USD' ? 1 : data.ngn / (fiat.USD as any).ngn,
-            ngn: data.ngn || 0,
+            usd: currency === 'USD' ? 1 : data, // For non-USD currencies, the rate is already in USD terms
+            ngn: currency === 'NGN' ? data : (data * fiat.NGN), // Convert to NGN using the NGN rate
             symbol: currency
           };
         });
@@ -105,8 +105,8 @@ export const RealTimeRatesProvider: React.FC<RealTimeRatesProviderProps> = ({ ch
         Object.entries(crypto).forEach(([symbol, cryptoData]) => {
           const data = cryptoData as any;
           transformedRates[symbol] = {
-            usd: data.ngn ? data.ngn / (fiat.USD as any).ngn : 0,
-            ngn: data.ngn || 0,
+            usd: data.USD || 0,
+            ngn: data.NGN || 0,
             symbol: symbol,
             price_change_24h: data.change_24h || 0,
             price_change_percentage_24h: data.change_24h || 0

@@ -10,7 +10,7 @@ class SwapService {
     // Initialize providers
     try {
       this.ethereumProvider = new ethers.JsonRpcProvider(
-        process.env.ETHEREUM_RPC_URL || 'https://eth-mainnet.g.alchemy.com/v2/demo'
+'https://eth.llamarpc.com'
       );
     } catch (error) {
       logger.warn('Failed to initialize Ethereum provider for swaps');
@@ -19,7 +19,7 @@ class SwapService {
 
     try {
       this.bscProvider = new ethers.JsonRpcProvider(
-        process.env.BSC_RPC_URL || 'https://bsc-dataseed1.binance.org/'
+'https://bsc-dataseed1.binance.org/'
       );
     } catch (error) {
       logger.warn('Failed to initialize BSC provider for swaps');
