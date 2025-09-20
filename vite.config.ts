@@ -31,11 +31,14 @@ export default defineConfig({
         manualChunks: {
           vendor: ['react', 'react-dom'],
           ui: ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-popover'],
-          utils: ['axios', 'date-fns', 'clsx']
+          utils: ['axios', 'date-fns', 'clsx'],
+          crypto: ['ethers', 'qrcode', 'crypto-js']
         }
       }
     },
-    chunkSizeWarningLimit: 1000,
-    sourcemap: false
+    chunkSizeWarningLimit: 2000,
+    sourcemap: false,
+    target: 'esnext',
+    minify: 'esbuild'
   }
 });
