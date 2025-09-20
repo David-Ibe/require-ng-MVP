@@ -32,7 +32,7 @@ export default defineConfig({
           vendor: ['react', 'react-dom'],
           ui: ['@radix-ui/react-dialog', '@radix-ui/react-dropdown-menu', '@radix-ui/react-popover'],
           utils: ['axios', 'date-fns', 'clsx'],
-          crypto: ['ethers', 'qrcode', 'crypto-js']
+          crypto: ['ethers', 'qrcode']
         }
       }
     },
