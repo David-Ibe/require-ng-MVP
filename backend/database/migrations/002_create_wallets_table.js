@@ -17,10 +17,13 @@ exports.up = function(knex) {
     table.decimal('total_balance', 20, 8).defaultTo(0);
     
     // Crypto Wallet Specific
-    table.string('blockchain_network'); // TRC20, ERC20, BEP20, etc.
+    table.string('crypto_type', 10); // BTC, ETH, BNB, etc.
+    table.string('blockchain_network'); // ethereum, bitcoin, bsc, polygon, etc.
     table.string('wallet_address');
-    table.text('private_key_encrypted'); // Encrypted private key
+    table.text('encrypted_seed_phrase'); // Encrypted BIP39 seed phrase (NEVER store private keys)
     table.string('public_key');
+    table.string('derivation_path'); // BIP44 derivation path used
+    table.boolean('is_permanent').defaultTo(true); // Wallet addresses never change
     
     // Account Information (for Naira wallet)
     table.string('bank_code');

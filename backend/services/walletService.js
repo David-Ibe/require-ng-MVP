@@ -1090,13 +1090,35 @@ class WalletService {
         realBalance = await this.fetchBlockchainBalance(wallet.address, cryptoType);
         console.log(`🔍 Live balance for ${cryptoType}: ${realBalance}`);
         
-        // Update stored balance if different and live balance is valid
-        if (realBalance !== wallet.balance && realBalance !== '0' && realBalance !== null) {
-          await this.updateWalletBalance(userId, cryptoType, realBalance);
+        // Only update stored balance if it's significantly different and live balance is valid
+        // This prevents overwriting balances that were just updated by transactions
+        const storedBalance = parseFloat(wallet.balance || 0);
+        const liveBalance = parseFloat(realBalance || 0);
+        const balanceDifference = Math.abs(storedBalance - liveBalance);
+        
+        // Only update if difference is significant (more than 1% or more than 0.001) 
+        // and live balance is not zero
+        if (liveBalance > 0 && balanceDifference > Math.max(0.001, storedBalance * 0.01)) {
+          // Update both on-chain balance and available balance when new funds are detected
+          await this.updateWalletBalance(userId, cryptoType, realBalance, 'balance');
+          
+          // Also update available_balance if it's currently 0 or significantly less than the live balance
+          const currentAvailableBalance = parseFloat(wallet.available_balance || 0);
+          if (currentAvailableBalance === 0 || currentAvailableBalance < liveBalance * 0.9) {
+            console.log(`🔍 Updating available_balance for ${cryptoType}: ${currentAvailableBalance} -> ${realBalance}`);
+            await this.updateWalletBalance(userId, cryptoType, realBalance, 'available_balance');
+          }
         }
       } catch (error) {
         console.log(`🔍 Live balance fetch failed for ${cryptoType}, using stored balance: ${wallet.balance}`);
         realBalance = wallet.balance; // Use stored balance if live fetch fails
+      }
+      
+      // If blockchain balance is 0 but we have stored balance, use stored balance
+      // This handles cases like USDT where blockchain balance might be 0 but we have ledger balance
+      if (parseFloat(realBalance || 0) === 0 && parseFloat(wallet.balance || 0) > 0) {
+        console.log(`🔍 Blockchain balance is 0 for ${cryptoType}, using stored balance: ${wallet.balance}`);
+        realBalance = wallet.balance;
       }
 
       // Get live exchange rates for conversion
@@ -1405,19 +1427,27 @@ class WalletService {
   /**
    * Update wallet balance
    */
-  async updateWalletBalance(userId, cryptoType, newBalance) {
+  async updateWalletBalance(userId, cryptoType, newBalance, updateType = 'balance') {
     try {
+      const updateData = {
+        updated_at: new Date()
+      };
+      
+      // Update the appropriate balance field based on the operation type
+      if (updateType === 'available_balance') {
+        updateData.available_balance = newBalance.toString();
+      } else {
+        updateData.balance = newBalance.toString();
+      }
+      
       await knex('wallets')
         .where({ user_id: userId, crypto_type: cryptoType })
-        .update({
-          balance: newBalance.toString(),
-          updated_at: new Date()
-        });
+        .update(updateData);
 
-      logger.info(`Updated ${cryptoType} balance for user ${userId}: ${newBalance}`);
+      logger.info(`Updated ${cryptoType} ${updateType} for user ${userId}: ${newBalance}`);
     } catch (error) {
-      logger.error(`Error updating balance for ${cryptoType}:`, error);
-      throw new Error(`Failed to update ${cryptoType} balance`);
+      logger.error(`Error updating ${updateType} for ${cryptoType}:`, error);
+      throw new Error(`Failed to update ${cryptoType} ${updateType}`);
     }
   }
 

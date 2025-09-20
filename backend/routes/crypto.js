@@ -285,7 +285,11 @@ router.post('/swap', authenticateToken, requireVerification, async (req, res) =>
     res.json({ success: true, data: result });
   } catch (error) {
     logger.error('Error executing swap (legacy path):', error);
-    res.status(400).json({ success: false, message: error.message || 'Failed to execute swap' });
+    res.status(400).json({ 
+      success: false, 
+      message: error.message || 'Failed to execute swap',
+      error: error.message
+    });
   }
 });
 

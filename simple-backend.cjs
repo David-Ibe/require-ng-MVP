@@ -2405,7 +2405,11 @@ app.post('/api/crypto/swap', authenticateToken, async (req, res) => {
     const { fromCurrency, toCurrency, amount } = req.body;
     const userId = req.user.id;
 
+    console.log(`🔄 Swap request: ${fromCurrency} → ${toCurrency}, amount: ${amount}, user: ${userId}`);
+    console.log('📦 Request body:', req.body);
+
     if (!fromCurrency || !toCurrency || !amount || amount <= 0) {
+      console.log('❌ Validation failed: missing or invalid parameters');
       return res.status(400).json({ 
         success: false, 
         error: 'From currency, to currency, and valid amount are required' 
@@ -2421,6 +2425,15 @@ app.post('/api/crypto/swap', authenticateToken, async (req, res) => {
 
     // Find source wallet
     const fromWallet = getWalletByUserAndCurrency(userId, fromCurrency.toUpperCase());
+    console.log(`🔍 Looking for ${fromCurrency} wallet for user ${userId}:`, fromWallet ? 'FOUND' : 'NOT FOUND');
+    if (fromWallet) {
+      console.log(`💰 ${fromCurrency} wallet balance:`, {
+        balance: fromWallet.balance,
+        availableBalance: fromWallet.availableBalance,
+        address: fromWallet.address
+      });
+    }
+    
     if (!fromWallet) {
       return res.status(404).json({ 
         success: false, 
@@ -2428,11 +2441,14 @@ app.post('/api/crypto/swap', authenticateToken, async (req, res) => {
       });
     }
 
-    // Check sufficient balance
-    if (fromWallet.balance < parseFloat(amount)) {
+    // Check sufficient balance (use availableBalance for ledger operations)
+    const availableBalance = fromWallet.availableBalance ?? fromWallet.balance ?? 0;
+    if (availableBalance < parseFloat(amount)) {
       return res.status(400).json({ 
         success: false, 
-        error: 'Insufficient balance' 
+        error: `Insufficient balance. Available: ${availableBalance} ${fromCurrency}, Requested: ${amount} ${fromCurrency}`,
+        availableBalance: availableBalance,
+        requestedAmount: parseFloat(amount)
       });
     }
 
@@ -2448,9 +2464,9 @@ app.post('/api/crypto/swap', authenticateToken, async (req, res) => {
     const swapRate = 0.95; // Simplified swap rate
     const receiveAmount = (swapAmount - fee) * swapRate;
 
-    // Update balances
-    fromWallet.balance -= swapAmount;
-    toWallet.balance += receiveAmount;
+    // Update balances (use availableBalance for ledger operations)
+    fromWallet.availableBalance = (fromWallet.availableBalance ?? fromWallet.balance ?? 0) - swapAmount;
+    toWallet.availableBalance = (toWallet.availableBalance ?? toWallet.balance ?? 0) + receiveAmount;
     fromWallet.updatedAt = new Date().toISOString();
     toWallet.updatedAt = new Date().toISOString();
     

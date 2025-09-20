@@ -1,0 +1,138 @@
+{
+  "timestamp": "2025-09-20T19:46:59.064Z",
+  "user_id": 1,
+  "wallets": [
+    {
+      "id": "b662e6a8-149b-42c0-ac57-33edf5e9b695",
+      "crypto_type": "BNB",
+      "balance": "0.00058307",
+      "available_balance": "0.00058307",
+      "address": "0x8Bec7EB7C33e5296f51b323D641B22f017ED4DD2",
+      "network": "bsc",
+      "status": "active",
+      "created_at": "2025-09-19T10:07:42.932Z",
+      "updated_at": "2025-09-20T19:42:05.440Z"
+    },
+    {
+      "id": "3d82c808-ef14-4f2d-95b7-37e7cca85fa6",
+      "crypto_type": "BTC",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "bc113bce9c34dc8aa98c669d4da66f79e2f61e16857",
+      "network": "bitcoin",
+      "status": "active",
+      "created_at": "2025-09-19T10:07:42.930Z",
+      "updated_at": "2025-09-20T19:30:02.253Z"
+    },
+    {
+      "id": "3129e483-c00f-44fd-bef7-68be66d9d101",
+      "crypto_type": "BUSD",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "0x8ea65fb72bc3a",
+      "network": null,
+      "status": "active",
+      "created_at": "2025-09-19T18:00:37.036Z",
+      "updated_at": "2025-09-19T18:35:29.461Z"
+    },
+    {
+      "id": "a69c589d-abf0-4e02-959f-105a5a1c51a2",
+      "crypto_type": "DAI",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "0x3378006870a41",
+      "network": null,
+      "status": "active",
+      "created_at": "2025-09-19T18:00:37.027Z",
+      "updated_at": "2025-09-19T18:35:29.457Z"
+    },
+    {
+      "id": "9fa6f636-fbfd-4ab9-8bff-10f7888041dc",
+      "crypto_type": "ETH",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "0x902cfebfB7BAFb9092c1196659Bd57a982fa22e6",
+      "network": "ethereum",
+      "status": "active",
+      "created_at": "2025-09-19T10:07:42.931Z",
+      "updated_at": "2025-09-19T19:20:32.302Z"
+    },
+    {
+      "id": "3547d269-1b64-4cdf-b0a4-966ddb9148e7",
+      "crypto_type": "SOL",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "wtqBt+mJVnpXvcfoVn3xnUhiHT7LlsSRiI84XtWApdk=",
+      "network": "solana",
+      "status": "active",
+      "created_at": "2025-09-19T10:07:42.933Z",
+      "updated_at": "2025-09-19T17:02:10.010Z"
+    },
+    {
+      "id": "211e2fcf-1af5-4a3a-a876-c4cbd20cc29c",
+      "crypto_type": "TRX",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "TdZqg6rdYE3DiYsyruKGgeglp34MDqrIgX",
+      "network": "tron",
+      "status": "active",
+      "created_at": "2025-09-19T16:22:50.464Z",
+      "updated_at": "2025-09-19T17:02:09.967Z"
+    },
+    {
+      "id": "70d0e61b-64c0-4c7c-8c94-464f91352a51",
+      "crypto_type": "USDC",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "0xd876d4e9473a6",
+      "network": "ethereum",
+      "status": "active",
+      "created_at": "2025-09-19T18:06:54.163Z",
+      "updated_at": "2025-09-19T18:35:29.469Z"
+    },
+    {
+      "id": "b57a3df4-f3b8-4c07-b626-c9362b743ec1",
+      "crypto_type": "USDT",
+      "balance": "0.47880000",
+      "available_balance": "0.47880000",
+      "address": "0x2892465fb81f7",
+      "network": "ethereum",
+      "status": "active",
+      "created_at": "2025-09-19T18:06:54.150Z",
+      "updated_at": "2025-09-20T19:14:49.210Z"
+    },
+    {
+      "id": "7e10c9d8-e0e0-4772-ac6e-f4c2b4f98d7d",
+      "crypto_type": "XLM",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "GuIEDWDDnBrDrdybeTuU34l+TrWiMEfH7U3m3pmP1OoE=",
+      "network": "stellar",
+      "status": "active",
+      "created_at": "2025-09-19T16:22:50.617Z",
+      "updated_at": "2025-09-19T17:02:09.990Z"
+    },
+    {
+      "id": "533cd26c-05da-44bc-bf83-9316d2eb7c06",
+      "crypto_type": "XRP",
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "r6z3yGl/LoW8DfQ6HkuFSoSP5IkeOO4EOq",
+      "network": "ripple",
+      "status": "active",
+      "created_at": "2025-09-19T16:22:50.620Z",
+      "updated_at": "2025-09-19T17:02:09.999Z"
+    },
+    {
+      "id": "c30feb17-41a0-4f25-ac42-e7c8ff1cfa08",
+      "crypto_type": null,
+      "balance": "0.00000000",
+      "available_balance": "0.00000000",
+      "address": "mock_NGN_0c6bf836",
+      "network": null,
+      "status": "active",
+      "created_at": "2025-09-19T10:07:42.927Z",
+      "updated_at": "2025-09-19T18:35:29.464Z"
+    }
+  ]
+}

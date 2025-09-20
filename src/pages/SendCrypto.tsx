@@ -52,12 +52,18 @@ const SendCrypto = () => {
     try {
       setLoading(true);
       const response = await walletAPI.getMe();
-      if (response.data?.wallets) {
-        setUserWallets(response.data.data?.wallets || []);
+      console.log('📊 Wallet API Response:', response.data);
+      
+      if (response.data?.data?.wallets) {
+        setUserWallets(response.data.data.wallets || []);
+      } else {
+        console.warn('⚠️ No wallets found in response');
+        setUserWallets([]);
       }
     } catch (error) {
       console.error('❌ Error loading wallets:', error);
       toast.error('Failed to load wallets');
+      setUserWallets([]);
     } finally {
       setLoading(false);
     }
@@ -73,8 +79,12 @@ const SendCrypto = () => {
   const sendCrypto = async () => {
     if (!sendAmount || !recipientAddress || !selectedCrypto) return;
     
-    const selectedWallet = userWallets.find(w => w.cryptoType === selectedCrypto || w.currency === selectedCrypto);
-    if (!selectedWallet || selectedWallet.balance < parseFloat(sendAmount)) {
+    const selectedWallet = userWallets.find(w => (w.cryptoType === selectedCrypto || w.currency === selectedCrypto));
+    if (!selectedWallet) {
+      toast.error(`No wallet found for ${selectedCrypto}`);
+      return;
+    }
+    if (selectedWallet.balance < parseFloat(sendAmount)) {
       toast.error('Insufficient balance');
       return;
     }
@@ -102,9 +112,13 @@ const SendCrypto = () => {
 
   // Get selected crypto data
   const selectedCryptoConfig = supportedCryptocurrencies.find(crypto => crypto.symbol === selectedCrypto);
-  const selectedWallet = userWallets.find(wallet => wallet.cryptoType === selectedCrypto || wallet.currency === selectedCrypto);
+  const selectedWallet = userWallets.find(wallet => (wallet.cryptoType === selectedCrypto || wallet.currency === selectedCrypto));
   const currentPrice = getCryptoPrice(selectedCrypto) || 0;
   const usdValue = sendAmount ? (parseFloat(sendAmount) * currentPrice).toFixed(2) : '0.00';
+  
+  console.log('🔍 Debug - Selected Crypto:', selectedCrypto);
+  console.log('🔍 Debug - User Wallets:', userWallets);
+  console.log('🔍 Debug - Selected Wallet:', selectedWallet);
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -151,7 +165,7 @@ const SendCrypto = () => {
                   </div>
                 ) : (
                   filteredCryptocurrencies.map((crypto) => {
-                    const userWallet = userWallets.find(w => w.cryptoType === crypto.symbol || w.currency === crypto.symbol);
+                    const userWallet = userWallets.find(w => (w.cryptoType === crypto.symbol || w.currency === crypto.symbol));
                     const balance = userWallet?.balance || 0;
                     const isSelected = selectedCrypto === crypto.symbol;
                     
@@ -175,9 +189,13 @@ const SendCrypto = () => {
                           </div>
                         </div>
                         <div className="text-right">
-                          {userWallet && balance > 0 && (
+                          {userWallet ? (
                             <div className="text-sm text-gray-900 font-medium">
                               {formatBalance(balance, crypto.symbol)}
+                            </div>
+                          ) : (
+                            <div className="text-sm text-gray-400">
+                              No wallet
                             </div>
                           )}
                           <div className="text-xs text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
@@ -197,7 +215,7 @@ const SendCrypto = () => {
             <div className="p-6">
               <h2 className="text-lg font-semibold text-gray-900 mb-4">Send Details</h2>
               
-              {selectedWallet && selectedWallet.balance > 0 ? (
+              {selectedWallet ? (
                 <div className="space-y-4">
                   {/* Available Balance */}
                   <div className="bg-blue-50 border border-blue-200 rounded-lg p-4">
@@ -286,9 +304,9 @@ const SendCrypto = () => {
               ) : (
                 <div className="border border-gray-200 rounded-lg p-8 text-center bg-gray-50">
                   <Wallet className="h-16 w-16 text-gray-400 mx-auto mb-4" />
-                  <h3 className="text-lg font-semibold text-gray-900 mb-2">No {selectedCrypto} Available</h3>
+                  <h3 className="text-lg font-semibold text-gray-900 mb-2">No {selectedCrypto} Wallet</h3>
                   <p className="text-sm text-gray-600 mb-6">
-                    You don't have any {selectedCrypto} to send. Deposit some first.
+                    You don't have a {selectedCrypto} wallet yet. Create one to start sending.
                   </p>
                   <Button
                     onClick={() => navigate('/deposit-crypto')}

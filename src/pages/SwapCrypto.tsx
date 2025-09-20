@@ -178,7 +178,7 @@ const SwapCrypto = () => {
       }
     } catch (error: any) {
       console.error('❌ Error swapping crypto:', error);
-      const errorMessage = error.response?.data?.error || error.message || 'Failed to swap cryptocurrency';
+      const errorMessage = error.response?.data?.message || error.response?.data?.error || error.message || 'Failed to swap cryptocurrency';
       toast.error(errorMessage);
     } finally {
       setSwapLoading(false);

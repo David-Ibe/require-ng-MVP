@@ -240,7 +240,8 @@ async function initializeServices() {
     await blockchainService.initialize();
     
     // Start deposit monitoring service
-    await depositMonitorService.start();
+    // TEMPORARILY DISABLED: This service overwrites swap balance changes
+    // await depositMonitorService.start();
     
     // Warm up cache
     await performanceMiddleware.getCachingService().warmUpCache();

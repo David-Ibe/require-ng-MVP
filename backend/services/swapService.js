@@ -105,20 +105,20 @@ class SwapService {
         { from: 'NGN', to: 'BNB', rate: 0.0000021, fee: 0.0025 }
       ],
       
-      // Minimum swap amounts
+      // Minimum swap amounts (reduced for better user experience)
       minAmounts: {
-        'BTC': 0.001,
-        'ETH': 0.01,
-        'TRX': 100,
-        'BNB': 0.1,
-        'USDC-ETH': 10,
-        'USDC-BSC': 10,
-        'USDC-TRON': 10,
-        'USDC-BTC': 10,
-        'USDT-ETH': 10,
-        'USDT-BSC': 10,
-        'USDT-TRON': 10,
-        'NGN': 1000
+        'BTC': 0.0001,
+        'ETH': 0.001,
+        'TRX': 1,
+        'BNB': 0.0001,
+        'USDC-ETH': 0.1,
+        'USDC-BSC': 0.1,
+        'USDC-TRON': 0.1,
+        'USDC-BTC': 0.1,
+        'USDT-ETH': 0.1,
+        'USDT-BSC': 0.1,
+        'USDT-TRON': 0.1,
+        'NGN': 10
       },
       
       // Maximum swap amounts
@@ -266,6 +266,7 @@ class SwapService {
   async executeSwap(userId, fromCurrency, toCurrency, amount) {
     try {
       logger.info(`Executing swap for user ${userId}: ${amount} ${fromCurrency} to ${toCurrency}`);
+      console.log(`🔄 Swap request: ${fromCurrency} → ${toCurrency}, amount: ${amount}, user: ${userId}`);
 
       // Map currencies to network-specific variants
       const mappedFromCurrency = this.mapCurrencyToNetworkVariant(fromCurrency, fromCurrency);
@@ -280,23 +281,41 @@ class SwapService {
         .first();
 
       if (!userWallet) {
+        console.log(`❌ Wallet not found for ${fromCurrency}, user: ${userId}`);
         throw new Error(`Wallet not found for ${fromCurrency}`);
       }
 
-      const currentBalance = parseFloat(userWallet.balance);
+      console.log(`🔍 Found ${fromCurrency} wallet for user ${userId}:`, {
+        balance: userWallet.balance,
+        available_balance: userWallet.available_balance,
+        address: userWallet.address
+      });
+
+      // Use available_balance for ledger operations (fallback to balance if available_balance is null)
+      const availableBalance = parseFloat(userWallet.available_balance ?? userWallet.balance ?? 0);
       const requiredAmount = parseFloat(amount);
 
-      if (currentBalance < requiredAmount) {
-        throw new Error(`Insufficient balance. Required: ${requiredAmount} ${fromCurrency}, Available: ${currentBalance} ${fromCurrency}`);
+      console.log(`💰 Balance check: Available: ${availableBalance} ${fromCurrency}, Required: ${requiredAmount} ${fromCurrency}`);
+
+      if (availableBalance < requiredAmount) {
+        console.log(`❌ Insufficient balance: Available: ${availableBalance}, Required: ${requiredAmount}`);
+        throw new Error(`Insufficient balance. Required: ${requiredAmount} ${fromCurrency}, Available: ${availableBalance} ${fromCurrency}`);
       }
 
-      // Get destination wallet using mapped currency
-      const destWallet = await knex('wallets')
+      // Get destination wallet using mapped currency, fallback to original currency
+      let destWallet = await knex('wallets')
         .where({ user_id: userId, crypto_type: mappedToCurrency })
         .first();
 
+      // If mapped currency wallet not found, try original currency
       if (!destWallet) {
-        throw new Error(`Destination wallet not found for ${mappedToCurrency}`);
+        destWallet = await knex('wallets')
+          .where({ user_id: userId, crypto_type: toCurrency })
+          .first();
+      }
+
+      if (!destWallet) {
+        throw new Error(`Destination wallet not found for ${toCurrency}. Please create a ${toCurrency} wallet first.`);
       }
 
       // Execute the swap (in production, this would be a real blockchain transaction)
@@ -307,12 +326,14 @@ class SwapService {
         swapDetails
       );
 
-      // Update balances
-      const newFromBalance = currentBalance - requiredAmount;
-      const newToBalance = parseFloat(destWallet.balance) + swapDetails.receiveAmount;
+      // Update balances (use available_balance for ledger operations)
+      const newFromBalance = availableBalance - requiredAmount;
+      const destAvailableBalance = parseFloat(destWallet.available_balance ?? destWallet.balance ?? 0);
+      const newToBalance = destAvailableBalance + swapDetails.receiveAmount;
 
-      await this.walletService.updateWalletBalance(userId, fromCurrency, newFromBalance);
-      await this.walletService.updateWalletBalance(userId, mappedToCurrency, newToBalance);
+      await this.walletService.updateWalletBalance(userId, fromCurrency, newFromBalance, 'available_balance');
+      // Use the actual destination wallet currency (could be mapped or original)
+      await this.walletService.updateWalletBalance(userId, destWallet.crypto_type, newToBalance, 'available_balance');
 
       // Create transaction record
       const [transaction] = await knex('crypto_transactions').insert({
@@ -322,7 +343,7 @@ class SwapService {
         amount: requiredAmount.toString(),
         currency: fromCurrency,
         recipient_address: destWallet.address,
-        destination_currency: mappedToCurrency,
+        destination_currency: destWallet.crypto_type, // Use actual wallet currency
         destination_amount: swapDetails.receiveAmount.toString(),
         swap_rate: swapDetails.rate.toString(),
         swap_fee: swapDetails.fee.toString(),
@@ -340,7 +361,7 @@ class SwapService {
         swapDetails: swapDetails,
         newBalances: {
           [fromCurrency]: newFromBalance,
-          [mappedToCurrency]: newToBalance
+          [destWallet.crypto_type]: newToBalance
         }
       };
 
