@@ -24,13 +24,18 @@ const simpleWalletService = new SimpleWalletService();
 // Rate limiter for wallet creation endpoints
 const walletCreationLimiter = rateLimit({
 	windowMs: 5 * 60 * 1000, // 5 minutes
-	max: 3, // Maximum 3 wallet creation attempts per 5 minutes
+	max: process.env.NODE_ENV === 'development' ? 20 : 3, // More lenient in development
 	message: {
 		error: 'Too many wallet creation attempts. Please wait before trying again.',
 		retryAfter: 5
 	},
 	standardHeaders: true,
 	legacyHeaders: false,
+	skip: (req) => {
+		// Skip rate limiting for localhost in development
+		return process.env.NODE_ENV === 'development' && 
+			   (req.ip === '127.0.0.1' || req.ip === '::1' || req.ip === '::ffff:127.0.0.1');
+	}
 });
 
 // Test endpoint for debugging (remove in production)
@@ -194,11 +199,23 @@ router.get('/me', authenticateToken, async (req, res) => {
 	}
 });
 
-// Create default wallets for a user
+// Create default wallets for a user (idempotent)
 router.post('/create-defaults', walletCreationLimiter, authenticateToken, async (req, res) => {
 	try {
 		const userId = req.user.id;
 		logger.info(`Creating default wallets for user: ${userId}`);
+		
+		// First, check if user already has wallets
+		const existingWallets = await knex('wallets').where('user_id', userId);
+		if (existingWallets && existingWallets.length > 0) {
+			logger.info(`User ${userId} already has ${existingWallets.length} wallets. Skipping creation.`);
+			return res.json({
+				success: true,
+				message: 'Wallets already exist',
+				wallets: [],
+				existingCount: existingWallets.length
+			});
+		}
 		
 		// Default wallets to create (NGN first, then native currencies, then stable coins)
 		const defaultWallets = [

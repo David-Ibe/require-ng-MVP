@@ -90,6 +90,12 @@ const authenticateToken = async (req, res, next) => {
 
 // Check if user is verified (KYC approved)
 const requireVerification = (req, res, next) => {
+  // Allow bypass in development mode for testing
+  if (process.env.NODE_ENV === 'development' && process.env.BYPASS_KYC === 'true') {
+    console.log('🔓 Development mode: Bypassing KYC verification');
+    return next();
+  }
+  
   if (req.user.kyc_status !== 'approved') {
     return res.status(403).json({
       success: false,
