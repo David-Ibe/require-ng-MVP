@@ -265,6 +265,64 @@ router.get('/list', async (req, res) => {
   }
 });
 
+// Buy crypto (minimal MVP-compatible route to match frontend)
+router.post('/buy', authenticateToken, requireVerification, async (req, res) => {
+  try {
+    const { currency, amount, paymentMethod } = req.body;
+    const userId = req.user.id;
+
+    if (!currency || !amount || !paymentMethod) {
+      return res.status(400).json({ success: false, message: 'currency, amount, and paymentMethod are required' });
+    }
+
+    const numericAmount = parseFloat(amount);
+    if (!isFinite(numericAmount) || numericAmount <= 0) {
+      return res.status(400).json({ success: false, message: 'Amount must be a positive number' });
+    }
+
+    // Simple pricing model: Convert NGN to target crypto using CoinGecko price if available
+    const vs = 'ngn';
+    const idMap = { BTC: 'bitcoin', ETH: 'ethereum', USDT: 'tether', USDC: 'usd-coin', BNB: 'binancecoin' };
+    const id = idMap[currency?.toUpperCase()] || currency?.toLowerCase();
+
+    let priceNgn = 0;
+    try {
+      const params = new URLSearchParams({ ids: id, vs_currencies: vs });
+      const coingecko = await axios.get(`${COINGECKO_API_URL}/simple/price?${params}`, { timeout: 8000 });
+      priceNgn = coingecko.data?.[id]?.[vs] || 0;
+    } catch (_) {
+      priceNgn = 0;
+    }
+
+    const fallbackUsdToNgn = 1600;
+    const fallbackUsdPrice = 0; // unknown → produce zero in extreme fallback
+    const effectivePriceNgn = priceNgn || fallbackUsdPrice * fallbackUsdToNgn;
+
+    let cryptoAmount = 0;
+    if (effectivePriceNgn > 0) {
+      cryptoAmount = numericAmount / effectivePriceNgn;
+    }
+
+    const feeRate = paymentMethod === 'wallet' ? 0.005 : paymentMethod === 'card' ? 0.0399 : 0.0149;
+    const platformFee = +(numericAmount * feeRate).toFixed(2);
+    const totalNgnDebit = +(numericAmount + platformFee).toFixed(2);
+
+    logger.info(`Crypto buy simulated for user ${userId}: ₦${numericAmount} -> ~${cryptoAmount} ${currency} (fee ₦${platformFee})`);
+
+    return res.json({
+      success: true,
+      transaction: {
+        cryptoAmount,
+        totalNgnDebit,
+        platformFee,
+      },
+    });
+  } catch (error) {
+    logger.error('Error in /crypto/buy:', error);
+    return res.status(500).json({ success: false, message: 'Failed to process buy request' });
+  }
+});
+
 // Execute swap via legacy path to align with frontend calling /api/crypto/swap
 router.post('/swap', authenticateToken, requireVerification, async (req, res) => {
   try {

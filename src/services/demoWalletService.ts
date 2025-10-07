@@ -43,8 +43,8 @@ export const demoWallets = [
     userId: 'demo-user-123',
     currency: 'USDT',
     name: 'Tether USD',
-    network: 'ethereum',
-    address: '0x742d35Cc6634C0532925a3b8D9C9F0F4d8D4b0B4',
+    network: 'tron',
+    address: 'TA1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa',
     balance: 250.50,
     balanceUSD: 0,
     createdAt: '2024-01-15T10:30:00Z',
@@ -62,42 +62,7 @@ export const demoWallets = [
     createdAt: '2024-01-15T10:30:00Z',
     updatedAt: new Date().toISOString()
   },
-  {
-    id: 5,
-    userId: 'demo-user-123',
-    currency: 'XRP',
-    name: 'XRP',
-    network: 'xrpl',
-    address: 'rN7n7otQDd6FczFgLdSqtcsAUxDkw6fzRH',
-    balance: 100.25,
-    balanceUSD: 0,
-    createdAt: '2024-01-15T10:30:00Z',
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: 6,
-    userId: 'demo-user-123',
-    currency: 'DOGE',
-    name: 'Dogecoin',
-    network: 'dogecoin',
-    address: 'DH5yaieqoZN36fDVciNyRueRGvGLR3mr7L',
-    balance: 1250.75,
-    balanceUSD: 0,
-    createdAt: '2024-01-15T10:30:00Z',
-    updatedAt: new Date().toISOString()
-  },
-  {
-    id: 7,
-    userId: 'demo-user-123',
-    currency: 'SOL',
-    name: 'Solana',
-    network: 'solana',
-    address: '7xKXtg2CW87d97TXJSDpbD5jBkheTqA83TZRuJosgAsU',
-    balance: 2.345,
-    balanceUSD: 0,
-    createdAt: '2024-01-15T10:30:00Z',
-    updatedAt: new Date().toISOString()
-  }
+  // Non-MVP assets removed
 ];
 
 export const demoWalletAPI = {

@@ -6,6 +6,7 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { RealTimeRatesProvider } from "@/contexts/RealTimeRatesContext";
 import { AuthProvider } from "@/contexts/AuthContext";
 import ProtectedRoute from "@/components/ProtectedRoute";
+import KYCProtectedRoute from "@/components/KYCProtectedRoute";
 import ScrollToTop from "@/components/ScrollToTop";
 import ChatBot from "@/components/ChatBot";
 
@@ -20,7 +21,6 @@ import SendMoney from "./pages/SendMoney";
 import SwapInterface from "./pages/SwapInterface";
 import TransactionSuccess from "./pages/TransactionSuccess";
 import Rates from "./pages/Rates";
-import LiveCryptoRates from "./pages/LiveCryptoRates";
 import FAQ from "./pages/FAQ";
 import CurrencyConverter from "./pages/CurrencyConverter";
 import HowItWorks from "./pages/HowItWorks";
@@ -37,19 +37,22 @@ import Compliance from "./pages/Compliance";
 import About from "./pages/About";
 import Wallet from "./pages/Wallet";
 import Transactions from "./pages/Transactions";
-import Profile from "./pages/Profile";
+import ProfilePage from "./pages/ProfilePage";
+import EditProfile from "./pages/EditProfile";
+import ChangePassword from "./pages/ChangePassword";
 import WithdrawCrypto from "./pages/WithdrawCrypto";
-import PayMerchant from "./pages/PayMerchant";
+// PayMerchant removed in MVP
 import CrossBorderSend from "./pages/CrossBorderSend";
 import CrossBorderDeposit from "./pages/CrossBorderDeposit";
-import Wallets from "./pages/Wallets";
 import BuyCrypto from "./pages/BuyCrypto";
 import DepositCrypto from "./pages/DepositCrypto";
 import SellCrypto from "./pages/SellCrypto";
 import SendCrypto from "./pages/SendCrypto";
+import SendBitcoin from "./pages/SendBitcoin";
 import SwapCrypto from "./pages/SwapCrypto";
 import PaymentCallback from "./pages/PaymentCallback";
 import NotFound from "./pages/NotFound";
+import KYC from "./pages/KYC";
 
 const queryClient = new QueryClient();
 
@@ -87,7 +90,7 @@ const App = () => (
                 } />
                 <Route path="/transaction-success" element={<TransactionSuccess />} />
                 <Route path="/rates" element={<Rates />} />
-                <Route path="/live-crypto-rates" element={<LiveCryptoRates />} />
+                <Route path="/live-crypto-rates" element={<Rates />} />
                 <Route path="/help" element={<FAQ />} />
                 <Route path="/currency-converter" element={<CurrencyConverter />} />
                 <Route path="/how-it-works" element={<HowItWorks />} />
@@ -114,19 +117,27 @@ const App = () => (
                 } />
                 <Route path="/profile" element={
                   <ProtectedRoute>
-                    <Profile />
+                    <ProfilePage />
+                  </ProtectedRoute>
+                } />
+                <Route path="/edit-profile" element={
+                  <ProtectedRoute>
+                    <EditProfile />
+                  </ProtectedRoute>
+                } />
+                <Route path="/change-password" element={
+                  <ProtectedRoute>
+                    <ChangePassword />
                   </ProtectedRoute>
                 } />
                 <Route path="/withdraw-crypto" element={
                   <ProtectedRoute>
-                    <WithdrawCrypto />
+                    <KYCProtectedRoute requiredLevel="basic">
+                      <WithdrawCrypto />
+                    </KYCProtectedRoute>
                   </ProtectedRoute>
                 } />
-                <Route path="/pay-merchant" element={
-                  <ProtectedRoute>
-                    <PayMerchant />
-                  </ProtectedRoute>
-                } />
+                {false && <Route path="/pay-merchant" element={<div />} />}
                 <Route path="/cross-border-send" element={
                   <ProtectedRoute>
                     <CrossBorderSend />
@@ -135,11 +146,6 @@ const App = () => (
                                   <Route path="/cross-border-deposit" element={
                   <ProtectedRoute>
                     <CrossBorderDeposit />
-                  </ProtectedRoute>
-                } />
-                <Route path="/wallets" element={
-                  <ProtectedRoute>
-                    <Wallets />
                   </ProtectedRoute>
                 } />
                 <Route path="/buy-crypto" element={
@@ -154,12 +160,23 @@ const App = () => (
                 } />
                 <Route path="/sell-crypto" element={
                   <ProtectedRoute>
-                    <SellCrypto />
+                    <KYCProtectedRoute requiredLevel="basic">
+                      <SellCrypto />
+                    </KYCProtectedRoute>
                   </ProtectedRoute>
                 } />
                 <Route path="/send-crypto" element={
                   <ProtectedRoute>
-                    <SendCrypto />
+                    <KYCProtectedRoute requiredLevel="basic">
+                      <SendCrypto />
+                    </KYCProtectedRoute>
+                  </ProtectedRoute>
+                } />
+                <Route path="/send-bitcoin" element={
+                  <ProtectedRoute>
+                    <KYCProtectedRoute requiredLevel="basic">
+                      <SendBitcoin />
+                    </KYCProtectedRoute>
                   </ProtectedRoute>
                 } />
                 <Route path="/swap-crypto" element={
@@ -168,6 +185,11 @@ const App = () => (
                   </ProtectedRoute>
                 } />
                 <Route path="/payment/callback" element={<PaymentCallback />} />
+                <Route path="/kyc" element={
+                  <ProtectedRoute>
+                    <KYC />
+                  </ProtectedRoute>
+                } />
                 <Route path="*" element={<NotFound />} />
               </Routes>
               <ChatBot />

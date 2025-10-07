@@ -78,11 +78,14 @@ class DepositMonitorService {
     try {
       logger.info('🔍 Checking for new deposits...');
       
-      // Get all user wallets that need monitoring
+      // Get all user wallets that need monitoring (only supported currencies)
+      const supportedCurrencies = ['BTC', 'ETH', 'BNB', 'LTC', 'USDT', 'USDT-ETH', 'USDT-BSC', 'USDT-TRON', 'SOL', 'XRP'];
       const wallets = await knex('wallets')
         .where('wallet_type', 'crypto')
         .whereNotNull('wallet_address')
         .whereNotNull('crypto_type')
+        .whereIn('crypto_type', supportedCurrencies)
+        .orWhereIn('currency', supportedCurrencies)
         .select('*');
       
       let totalProcessed = 0;
@@ -187,20 +190,25 @@ class DepositMonitorService {
       let provider;
       let network;
       
-      if (currency === 'BNB' || currency === 'USDT-BSC' || currency === 'USDC-BSC') {
+      if (currency === 'BNB') {
         provider = this.providers.BSC;
         network = 'BSC';
-      } else if (currency === 'ETH' || currency === 'USDT-ETH' || currency === 'USDC-ETH') {
+      } else if (currency === 'ETH' || currency === 'USDT' || currency.startsWith('USDT-')) {
         provider = this.providers.ETH;
         network = 'ETH';
-      } else if (currency === 'MATIC' || currency === 'USDT-POLYGON' || currency === 'USDC-POLYGON') {
-        provider = this.providers.POLYGON;
-        network = 'POLYGON';
       } else if (currency === 'BTC') {
         // BTC uses a different approach - we'll check via a Bitcoin API
         return await this.checkBitcoinWalletForDeposits(wallet);
+      } else if (currency === 'LTC') {
+        // LTC uses a different approach - we'll check via BlockCypher API
+        return await this.checkLitecoinWalletForDeposits(wallet);
+      } else if (currency === 'SOL' || currency === 'XRP') {
+        // SOL and XRP are not yet implemented for monitoring
+        logger.debug(`Currency ${currency} monitoring not yet implemented, skipping...`);
+        return deposits;
       } else {
-        logger.warn(`Unsupported currency for monitoring: ${currency}`);
+        // For other unsupported currencies, just skip silently
+        logger.debug(`Skipping monitoring for unsupported currency: ${currency}`);
         return deposits;
       }
       
@@ -295,6 +303,55 @@ class DepositMonitorService {
       return deposits;
     } catch (error) {
       logger.error(`Error checking Bitcoin wallet ${wallet.wallet_address}:`, error);
+      return [];
+    }
+  }
+
+  /**
+   * Check Litecoin wallet for deposits using BlockCypher API
+   */
+  async checkLitecoinWalletForDeposits(wallet) {
+    try {
+      const deposits = [];
+      const address = wallet.wallet_address;
+      
+      // Use BlockCypher API for Litecoin
+      const response = await fetch(`https://api.blockcypher.com/v1/ltc/main/addrs/${address}/balance`);
+      if (!response.ok) {
+        if (response.status === 400) {
+          logger.warn(`Litecoin address format not supported by API: ${address}`);
+          return [];
+        }
+        throw new Error(`Litecoin API error: ${response.status}`);
+      }
+      
+      const data = await response.json();
+      const currentBalanceLTC = data.balance / 100000000; // Convert litoshis to LTC
+      
+      // Check if balance has increased since last check
+      const lastBalance = parseFloat(wallet.balance || '0');
+      if (currentBalanceLTC > lastBalance) {
+        const depositAmount = currentBalanceLTC - lastBalance;
+        
+        // Only process if deposit is significant (> 0.00000001 LTC)
+        if (depositAmount > 0.00000001) {
+          deposits.push({
+            walletId: wallet.id,
+            userId: wallet.user_id,
+            address: address,
+            currency: 'LTC',
+            amount: depositAmount,
+            txHash: `ltc_balance_update_${Date.now()}`,
+            blockNumber: data.n_tx,
+            network: 'LTC',
+            timestamp: new Date()
+          });
+        }
+      }
+      
+      return deposits;
+    } catch (error) {
+      logger.error(`Error checking Litecoin wallet ${wallet.wallet_address}:`, error);
       return [];
     }
   }
@@ -458,26 +515,77 @@ class DepositMonitorService {
           throw new Error(`Bech32 Bitcoin addresses are not supported by the current API: ${walletAddress}`);
         }
         
-        // Use Bitcoin API
-        const response = await fetch(`https://blockstream.info/api/address/${walletAddress}`);
+        // Use Bitcoin API with fallback
+        const apis = [
+          {
+            name: 'BlockCypher',
+            url: `https://api.blockcypher.com/v1/btc/main/addrs/${walletAddress}/balance`,
+            parse: (data) => data.balance / 100000000
+          },
+          {
+            name: 'Blockstream',
+            url: `https://blockstream.info/api/address/${walletAddress}`,
+            parse: (data) => {
+              const balanceSatoshis = data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum;
+              return balanceSatoshis / 100000000;
+            }
+          }
+        ];
+
+        let apiSuccess = false;
+        for (const api of apis) {
+          try {
+            logger.info(`🔍 Trying ${api.name} API for BTC balance: ${walletAddress}`);
+            
+            const response = await fetch(api.url, {
+              headers: { 'User-Agent': 'Require.ng/1.0' },
+              timeout: 10000
+            });
+            
+            if (!response.ok) {
+              if (response.status === 429) {
+                logger.warn(`⚠️ Rate limited by ${api.name} API, trying next...`);
+                continue;
+              }
+              if (response.status === 400) {
+                throw new Error(`Bitcoin address format not supported by API: ${walletAddress}`);
+              }
+              throw new Error(`Bitcoin API error: ${response.status}`);
+            }
+            
+            const data = await response.json();
+            currentBalance = api.parse(data);
+            apiSuccess = true;
+            logger.info(`✅ ${api.name} API success: ${currentBalance} BTC`);
+            break;
+            
+          } catch (error) {
+            logger.warn(`❌ ${api.name} API failed:`, error.message);
+            continue;
+          }
+        }
+        
+        if (!apiSuccess) {
+          throw new Error('All Bitcoin APIs failed due to rate limits or errors');
+        }
+      } else if (currency === 'LTC') {
+        // Use BlockCypher API for Litecoin
+        const response = await fetch(`https://api.blockcypher.com/v1/ltc/main/addrs/${walletAddress}/balance`);
         if (!response.ok) {
           if (response.status === 400) {
-            throw new Error(`Bitcoin address format not supported by API: ${walletAddress}`);
+            throw new Error(`Litecoin address format not supported by API: ${walletAddress}`);
           }
-          throw new Error(`Bitcoin API error: ${response.status}`);
+          throw new Error(`Litecoin API error: ${response.status}`);
         }
         const data = await response.json();
-        const balanceSatoshis = data.chain_stats.funded_txo_sum - data.chain_stats.spent_txo_sum;
-        currentBalance = balanceSatoshis / 100000000; // Convert satoshis to BTC
+        currentBalance = data.balance / 100000000; // Convert litoshis to LTC
       } else {
         // Use Ethereum-compatible networks
         let provider;
-        if (currency === 'BNB' || currency === 'USDT-BSC' || currency === 'USDC-BSC') {
+        if (currency === 'BNB') {
           provider = this.providers.BSC;
-        } else if (currency === 'ETH' || currency === 'USDT-ETH' || currency === 'USDC-ETH') {
+        } else if (currency === 'ETH' || currency === 'USDT') {
           provider = this.providers.ETH;
-        } else if (currency === 'MATIC' || currency === 'USDT-POLYGON' || currency === 'USDC-POLYGON') {
-          provider = this.providers.POLYGON;
         } else {
           throw new Error(`Unsupported currency: ${currency}`);
         }

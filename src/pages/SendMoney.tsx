@@ -4,46 +4,18 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock, ArrowUpDown, RefreshCw, Wallet, Building2, Smartphone, Copy, Check, DollarSign, Send, Zap, Globe, Lock, Search, ChevronDown } from "lucide-react";
+import { ArrowRight, Calculator, User, CheckCircle, CreditCard, Shield, Clock, ArrowUpDown, RefreshCw, Building2, Smartphone, DollarSign, Send, Search } from "lucide-react";
 import { useRealTimeRates } from "@/contexts/RealTimeRatesContext";
 import { useScrollToTop } from "@/hooks";
 import Header from "@/components/layout/Header";
 import Footer from "@/components/layout/Footer";
 import { useNavigate } from "react-router-dom";
-import Flag from 'react-world-flags';
+import { SearchableCurrencySelector as ImportedSearchableCurrencySelector } from "@/components/inputs/SearchableCurrencySelector";
+import { calculateTransferFee } from "@/services/fees";
+import { getCurrencySymbol } from "@/data/currencies";
+import api from "@/services/api";
 
-// Flag component using react-world-flags with styled fallback
-const FlagIcon = ({ currency }: { currency: { country: string; code: string; color: string } }) => {
-  return (
-    <div className="flex items-center justify-center w-8 h-6 rounded-md overflow-hidden border border-gray-300 shadow-sm bg-gray-50">
-      <Flag 
-        code={currency.country} 
-        style={{ 
-          width: '100%', 
-          height: '100%', 
-          objectFit: 'cover' 
-        }}
-        fallback={
-          <div 
-            className="w-full h-full flex items-center justify-center"
-            style={{ 
-              background: `linear-gradient(45deg, ${currency.color}22, ${currency.color}44)`,
-            }}
-          >
-            <span 
-              className="text-xs font-bold"
-              style={{ color: currency.color }}
-            >
-              {currency.code}
-            </span>
-          </div>
-        }
-      />
-    </div>
-  );
-};
+// (FlagIcon removed; provided inside the reusable currency selector)
 
 const SendMoney = () => {
   const [step, setStep] = useState(1);
@@ -70,276 +42,112 @@ const SendMoney = () => {
   const [processing, setProcessing] = useState(false);
   const [transactionId, setTransactionId] = useState("");
   
-  const { rates, loading, refreshRates } = useRealTimeRates();
+  const { loading, refreshRates, getRate } = useRealTimeRates();
   const navigate = useNavigate();
 
   useScrollToTop();
 
-  const currencies = useMemo(() => [
-    // Popular/Major Currencies (shown first)
-    { code: "NGN", name: "Nigerian Naira", symbol: "₦", country: "NG", color: "#008000", popular: true },
-    { code: "USD", name: "US Dollar", symbol: "$", country: "US", color: "#0A3161", popular: true },
-    { code: "EUR", name: "Euro", symbol: "€", country: "EU", color: "#003399", popular: true },
-    { code: "GBP", name: "British Pound", symbol: "£", country: "GB", color: "#C8102E", popular: true },
-    { code: "CAD", name: "Canadian Dollar", symbol: "C$", country: "CA", color: "#FF0000", popular: true },
-    { code: "AUD", name: "Australian Dollar", symbol: "A$", country: "AU", color: "#00008B", popular: true },
-    { code: "INR", name: "Indian Rupee", symbol: "₹", country: "IN", color: "#FF9933", popular: true },
-    { code: "CNY", name: "Chinese Yuan", symbol: "¥", country: "CN", color: "#DE2910", popular: true },
-    
-    // African Currencies
-    { code: "ZAR", name: "South African Rand", symbol: "R", country: "ZA", color: "#007749", region: "Africa" },
-    { code: "KES", name: "Kenyan Shilling", symbol: "KSh", country: "KE", color: "#000000", region: "Africa" },
-    { code: "GHS", name: "Ghanaian Cedi", symbol: "₵", country: "GH", color: "#006B3C", region: "Africa" },
-    { code: "EGP", name: "Egyptian Pound", symbol: "£", country: "EG", color: "#CE1126", region: "Africa" },
-    
-    // Asian Currencies
-    { code: "JPY", name: "Japanese Yen", symbol: "¥", country: "JP", color: "#BC002D", region: "Asia" },
-    { code: "SGD", name: "Singapore Dollar", symbol: "S$", country: "SG", color: "#ED2939", region: "Asia" },
-    { code: "HKD", name: "Hong Kong Dollar", symbol: "HK$", country: "HK", color: "#DE2910", region: "Asia" },
-    { code: "KRW", name: "South Korean Won", symbol: "₩", country: "KR", color: "#003478", region: "Asia" },
-    { code: "THB", name: "Thai Baht", symbol: "฿", country: "TH", color: "#A51931", region: "Asia" },
-    { code: "MYR", name: "Malaysian Ringgit", symbol: "RM", country: "MY", color: "#010066", region: "Asia" },
-    { code: "PHP", name: "Philippine Peso", symbol: "₱", country: "PH", color: "#0038A8", region: "Asia" },
-    
-    // European Currencies
-    { code: "CHF", name: "Swiss Franc", symbol: "Fr", country: "CH", color: "#DA020E", region: "Europe" },
-    { code: "SEK", name: "Swedish Krona", symbol: "kr", country: "SE", color: "#006AA7", region: "Europe" },
-    { code: "NOK", name: "Norwegian Krone", symbol: "kr", country: "NO", color: "#EF2B2D", region: "Europe" },
-    { code: "DKK", name: "Danish Krone", symbol: "kr", country: "DK", color: "#C60C30", region: "Europe" },
-    { code: "PLN", name: "Polish Zloty", symbol: "zł", country: "PL", color: "#DC143C", region: "Europe" },
-    
-    // Americas
-    { code: "MXN", name: "Mexican Peso", symbol: "$", country: "MX", color: "#006847", region: "Americas" },
-    { code: "BRL", name: "Brazilian Real", symbol: "R$", country: "BR", color: "#009739", region: "Americas" },
-    { code: "CLP", name: "Chilean Peso", symbol: "$", country: "CL", color: "#0039A6", region: "Americas" },
-    { code: "NZD", name: "New Zealand Dollar", symbol: "NZ$", country: "NZ", color: "#002868", region: "Oceania" },
-    
-    // Middle East
-    { code: "AED", name: "UAE Dirham", symbol: "د.إ", country: "AE", color: "#00732F", region: "Middle East" },
-    { code: "SAR", name: "Saudi Riyal", symbol: "﷼", country: "SA", color: "#006C35", region: "Middle East" },
-    { code: "QAR", name: "Qatari Riyal", symbol: "﷼", country: "QA", color: "#8D1B3D", region: "Middle East" }
-  ], []);
-
-  // Organized currency groups for better UX
-  const currencyGroups = useMemo(() => {
-    const popular = currencies.filter(c => c.popular);
-    const africa = currencies.filter(c => c.region === "Africa");
-    const asia = currencies.filter(c => c.region === "Asia");
-    const europe = currencies.filter(c => c.region === "Europe");
-    const americas = currencies.filter(c => c.region === "Americas");
-    const middleEast = currencies.filter(c => c.region === "Middle East");
-    const oceania = currencies.filter(c => c.region === "Oceania");
-    
-    return { popular, africa, asia, europe, americas, middleEast, oceania };
-  }, [currencies]);
-
-  const getCurrencySymbol = (code: string) => {
-    return currencies.find(c => c.code === code)?.symbol || code;
+  // Format numbers with locale grouping and fixed fraction digits
+  const formatNumber = (value: number, fractionDigits: number = 2) => {
+    const numeric = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
+    if (!Number.isFinite(numeric)) return (0).toFixed(fractionDigits);
+    return numeric.toLocaleString(undefined, {
+      minimumFractionDigits: fractionDigits,
+      maximumFractionDigits: fractionDigits,
+    });
   };
 
-  const getCurrencyInfo = (code: string) => {
-    return currencies.find(c => c.code === code) || currencies[0];
+  // (Currency data and inline selector removed; using reusable selector module instead)
+
+  const [amountError, setAmountError] = useState("");
+  const [recipientError, setRecipientError] = useState("");
+  const [paymentError, setPaymentError] = useState("");
+
+  const normalizeAmount = (value: string): number => {
+    if (!value) return 0;
+    const cleaned = value.replace(/,/g, "");
+    const n = parseFloat(cleaned);
+    return Number.isFinite(n) ? n : 0;
   };
 
-  // Searchable Currency Selector Component
-  const SearchableCurrencySelector = ({ 
-    value, 
-    onValueChange, 
-    open, 
-    onOpenChange, 
-    placeholder = "Select currency",
-    side = "send"
-  }: {
-    value: string;
-    onValueChange: (value: string) => void;
-    open: boolean;
-    onOpenChange: (open: boolean) => void;
-    placeholder?: string;
-    side?: "send" | "receive";
-  }) => {
-    const selectedCurrency = getCurrencyInfo(value);
-    const borderColor = side === "send" ? "border-brand-blue/30" : "border-brand-green/30";
-    const hoverColor = side === "send" ? "hover:bg-brand-blue/5" : "hover:bg-brand-green/5";
-    const textColor = side === "send" ? "text-brand-blue" : "text-brand-green";
+  const validateStep1 = (): boolean => {
+    const amt = normalizeAmount(amount);
+    if (!amount || isNaN(amt) || amt <= 0) {
+      setAmountError("Enter a valid amount greater than 0");
+      return false;
+    }
+    setAmountError("");
+    return true;
+  };
 
-    return (
-      <Popover open={open} onOpenChange={onOpenChange}>
-        <PopoverTrigger asChild>
-          <Button
-            variant="outline"
-            role="combobox"
-            aria-expanded={open}
-            className={`w-32 h-12 border-2 ${borderColor} bg-white ${hoverColor} text-lg font-bold ${textColor} shadow-lg hover:shadow-xl transition-all duration-300 rounded-xl justify-between`}
-          >
-            <div className="flex items-center gap-2">
-              <FlagIcon currency={selectedCurrency} />
-              <span className="font-bold text-lg">{value}</span>
-            </div>
-            <ChevronDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-[400px] p-0 border-2 border-gray-200 shadow-2xl rounded-xl">
-          <Command>
-            <div className="flex items-center px-3 py-2 border-b border-gray-200 bg-gray-50">
-              <Search className="mr-2 h-4 w-4 shrink-0 text-brand-blue" />
-              <CommandInput 
-                placeholder="Type to search currencies... (e.g., USD, Euro, Naira)" 
-                className="flex-1 bg-transparent border-0 focus:ring-0 text-sm" 
-              />
-            </div>
-            <CommandList className="max-h-[300px]">
-              <CommandEmpty>No currency found.</CommandEmpty>
-              
-              {/* Popular Currencies */}
-              <CommandGroup heading="🌟 Popular">
-                {currencyGroups.popular.map((currency) => (
-                  <CommandItem
-                    key={currency.code}
-                    value={`${currency.code} ${currency.name}`}
-                    onSelect={() => {
-                      onValueChange(currency.code);
-                      onOpenChange(false);
-                    }}
-                    className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-blue/10"
-                  >
-                    <FlagIcon currency={currency} />
-                    <div className="flex flex-col">
-                      <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                      <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                    </div>
-                    <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
-                  </CommandItem>
-                ))}
-              </CommandGroup>
+  const validateStep2 = (): boolean => {
+    if (!recipientFirstName || !recipientLastName || !recipientBank || !recipientAccount) {
+      setRecipientError("Please complete all recipient details");
+      return false;
+    }
+    // Basic account validations by currency/region
+    if (receiveCurrency === 'USD') {
+      if (!/^\d{4,17}$/.test(recipientAccount)) {
+        setRecipientError("Invalid U.S. account number");
+        return false;
+      }
+      if (!recipientRouting || !/^\d{9}$/.test(recipientRouting)) {
+        setRecipientError("Routing number (ABA) must be 9 digits");
+        return false;
+      }
+    }
+    if (receiveCurrency === 'GBP') {
+      if (!/^(\d{2}-){2}\d{2}$/.test((document.getElementById('sort-code') as HTMLInputElement)?.value || '')) {
+        setRecipientError("Sort code must be in the format 12-34-56");
+        return false;
+      }
+    }
+    if (receiveCurrency === 'EUR') {
+      const iban = (document.getElementById('iban') as HTMLInputElement)?.value || '';
+      const ibanSanitized = iban.replace(/\s+/g, '').toUpperCase();
+      if (ibanSanitized.length < 15 || ibanSanitized.length > 34) {
+        setRecipientError("Invalid IBAN");
+        return false;
+      }
+    }
+    if (receiveCurrency === 'INR') {
+      const ifsc = (document.getElementById('ifsc') as HTMLInputElement)?.value || '';
+      if (!/^[A-Z]{4}0\d{6}$/i.test(ifsc)) {
+        setRecipientError("Invalid IFSC code");
+        return false;
+      }
+    }
+    setRecipientError("");
+    return true;
+  };
 
-              {/* African Currencies */}
-              {currencyGroups.africa.length > 0 && (
-                <CommandGroup heading="🌍 Africa">
-                  {currencyGroups.africa.map((currency) => (
-                    <CommandItem
-                      key={currency.code}
-                      value={`${currency.code} ${currency.name}`}
-                      onSelect={() => {
-                        onValueChange(currency.code);
-                        onOpenChange(false);
-                      }}
-                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-green/10"
-                    >
-                      <FlagIcon currency={currency} />
-                      <div className="flex flex-col">
-                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                      </div>
-                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-
-              {/* Asian Currencies */}
-              {currencyGroups.asia.length > 0 && (
-                <CommandGroup heading="🌏 Asia">
-                  {currencyGroups.asia.map((currency) => (
-                    <CommandItem
-                      key={currency.code}
-                      value={`${currency.code} ${currency.name}`}
-                      onSelect={() => {
-                        onValueChange(currency.code);
-                        onOpenChange(false);
-                      }}
-                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-orange/10"
-                    >
-                      <FlagIcon currency={currency} />
-                      <div className="flex flex-col">
-                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                      </div>
-                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-
-              {/* European Currencies */}
-              {currencyGroups.europe.length > 0 && (
-                <CommandGroup heading="🇪🇺 Europe">
-                  {currencyGroups.europe.map((currency) => (
-                    <CommandItem
-                      key={currency.code}
-                      value={`${currency.code} ${currency.name}`}
-                      onSelect={() => {
-                        onValueChange(currency.code);
-                        onOpenChange(false);
-                      }}
-                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-blue/10"
-                    >
-                      <FlagIcon currency={currency} />
-                      <div className="flex flex-col">
-                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                      </div>
-                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-
-              {/* Americas */}
-              {currencyGroups.americas.length > 0 && (
-                <CommandGroup heading="🌎 Americas">
-                  {currencyGroups.americas.map((currency) => (
-                    <CommandItem
-                      key={currency.code}
-                      value={`${currency.code} ${currency.name}`}
-                      onSelect={() => {
-                        onValueChange(currency.code);
-                        onOpenChange(false);
-                      }}
-                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-green/10"
-                    >
-                      <FlagIcon currency={currency} />
-                      <div className="flex flex-col">
-                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                      </div>
-                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-
-              {/* Middle East */}
-              {currencyGroups.middleEast.length > 0 && (
-                <CommandGroup heading="🕌 Middle East">
-                  {currencyGroups.middleEast.map((currency) => (
-                    <CommandItem
-                      key={currency.code}
-                      value={`${currency.code} ${currency.name}`}
-                      onSelect={() => {
-                        onValueChange(currency.code);
-                        onOpenChange(false);
-                      }}
-                      className="flex items-center gap-3 p-3 cursor-pointer hover:bg-brand-orange/10"
-                    >
-                      <FlagIcon currency={currency} />
-                      <div className="flex flex-col">
-                        <span className="font-bold text-brand-charcoal-dark text-base">{currency.code}</span>
-                        <span className="text-xs text-brand-charcoal-light">{currency.name}</span>
-                      </div>
-                      <span className="ml-auto text-sm font-medium text-brand-charcoal-light">{currency.symbol}</span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
-              )}
-            </CommandList>
-          </Command>
-        </PopoverContent>
-      </Popover>
-    );
+  const validateStep3 = (): boolean => {
+    if (!paymentMethod) {
+      setPaymentError("Select a payment method");
+      return false;
+    }
+    if (paymentMethod === 'bank') {
+      if (!senderBank || !senderAccount) {
+        setPaymentError("Provide your bank and account number");
+        return false;
+      }
+    }
+    if (paymentMethod === 'card') {
+      const digits = (cardNumber || '').replace(/\s+/g, '');
+      if (!/^\d{12,19}$/.test(digits)) {
+        setPaymentError("Enter a valid card number");
+        return false;
+      }
+    }
+    setPaymentError("");
+    return true;
   };
 
   const nextStep = () => {
     console.log('Moving to next step:', step + 1);
+    if (step === 1 && !validateStep1()) return;
+    if (step === 2 && !validateStep2()) return;
+    if (step === 3 && !validateStep3()) return;
     setStep(step + 1);
   };
   const prevStep = () => {
@@ -347,16 +155,11 @@ const SendMoney = () => {
     setStep(step - 1);
   };
 
-  // Calculate transfer fee based on amount and currency
-  const calculateFee = (amt: number, fromCurrency: string) => {
-    const baseFee = fromCurrency === "NGN" ? 150 : 2.5; // NGN 150 or $2.5 base fee
-    const percentageFee = amt * 0.015; // 1.5% of amount
-    return baseFee + percentageFee;
-  };
-
-  const transferFee = amount ? calculateFee(parseFloat(amount), sendCurrency) : 0;
-          const exchangeRate = rates[sendCurrency]?.[receiveCurrency.toLowerCase()] || 1;
-        const recipientAmount = amount ? parseFloat(amount) * exchangeRate : 0;
+  const transferFee = amount 
+    ? calculateTransferFee({ amount: normalizeAmount(amount), fromCurrency: sendCurrency, toCurrency: receiveCurrency, paymentMethod: paymentMethod as any })
+    : 0;
+  const exchangeRate = getRate(sendCurrency, receiveCurrency) || 1;
+  const recipientAmount = amount ? normalizeAmount(amount) * exchangeRate : 0;
 
   // Swap currencies function
   const swapCurrencies = () => {
@@ -384,7 +187,7 @@ const SendMoney = () => {
     return 'TXN' + Date.now() + Math.random().toString(36).substr(2, 9).toUpperCase();
   };
 
-  // Process the actual transfer
+  // Process the actual transfer (initialize real payment)
   const processTransfer = async () => {
     console.log('Send Money Now clicked!');
     console.log('Transfer data:', { 
@@ -403,40 +206,41 @@ const SendMoney = () => {
     setProcessing(true);
     
     try {
-      console.log('Making simulated API call to payment processor...');
-      // Simulate API call to payment processor
-      await new Promise(resolve => setTimeout(resolve, 3000));
+      console.log('Initializing payment with provider...');
+      const methodId = paymentMethod === 'bank' ? 'bank_transfer_paystack' : paymentMethod === 'card' ? 'card_paystack' : 'card_paystack';
+      if ((methodId.includes('paystack')) && sendCurrency !== 'NGN') {
+        alert('Selected payment method requires NGN. Switch sending currency to NGN or choose a different method.');
+        setProcessing(false);
+        return;
+      }
+      const callbackUrl = `${window.location.origin}/payment/callback`;
+      const initRes = await api.post('/payments/initialize', {
+        amount: normalizeAmount(amount),
+        currency: methodId.includes('paystack') ? 'NGN' : sendCurrency,
+        paymentMethod: methodId,
+        callbackUrl,
+        metadata: {
+          sendCurrency,
+          receiveCurrency,
+          recipientAmount,
+          recipientName: `${recipientFirstName} ${recipientLastName}`,
+          recipientBank,
+          recipientAccount
+        }
+      });
+      const initData = initRes.data;
+      if (!initData.success || !initData.data) throw new Error(initData.message || 'Payment init error');
+
+      const authUrl = initData.data.authorization_url || initData.data.authorizationUrl || initData.data.authorizationURL;
+      if (!authUrl) throw new Error('No authorization URL returned');
+
+      window.location.href = authUrl;
       
-      const txnId = generateTransactionId();
-      console.log('Generated transaction ID:', txnId);
-      setTransactionId(txnId);
-      
-      // In a real app, this would:
-      // 1. Validate payment method (bank account, card, etc.)
-      // 2. Initiate bank transfer via payment processor (Stripe, Plaid, etc.)
-      // 3. Send funds to recipient's bank account
-      // 4. Send confirmation emails/SMS
-      // 5. Update transaction status in database
-      
-      // For demo, we'll simulate success and redirect to success page
-      console.log('Redirecting to transaction success page...');
-      setTimeout(() => {
-        navigate('/transaction-success', { 
-          state: { 
-            transactionId: txnId,
-            amount,
-            sendCurrency,
-            receiveCurrency,
-            recipientAmount,
-            recipientName: `${recipientFirstName} ${recipientLastName}`,
-            transferFee
-          }
-        });
-      }, 1000);
-      
-    } catch (error) {
+    } catch (error: any) {
       console.error('Transfer failed:', error);
-      console.error('Error details:', { message: error.message, stack: error.stack });
+      const msg = error?.response?.data?.message || error?.message || 'Failed to initialize payment';
+      console.error('Error details:', error?.response?.data || { message: msg });
+      alert(msg);
       setProcessing(false);
       // Handle error - show error message
     }
@@ -558,14 +362,30 @@ const SendMoney = () => {
                     <div className="relative">
                       <Input
                         id="send-amount"
-                        type="number"
+                        type="text"
+                        inputMode="decimal"
                         placeholder="0.00"
                         value={amount}
-                        onChange={(e) => setAmount(e.target.value)}
+                        onChange={(e) => {
+                          const raw = e.target.value;
+                          // Allow only digits and at most one decimal point
+                          const cleaned = raw.replace(/[^\d.,]/g, "").replace(/,/g, "");
+                          const parts = cleaned.split(".");
+                          const normalized = parts.length > 2 ? `${parts[0]}.${parts.slice(1).join("")}` : cleaned;
+                          // Format with commas on the fly
+                          const [intPart, decPart] = normalized.split(".");
+                          const intNum = intPart ? parseInt(intPart, 10) : 0;
+                          const withCommas = Number.isFinite(intNum) ? intNum.toLocaleString() : "";
+                          const formatted = decPart !== undefined ? `${withCommas}.${decPart}` : withCommas;
+                          setAmount(formatted);
+                        }}
                         className="text-4xl md:text-5xl font-bold pr-36 h-20 text-center bg-white border-3 border-brand-blue/20 focus:border-brand-blue shadow-lg rounded-2xl text-brand-charcoal-dark placeholder:text-gray-300"
                       />
+                      {amountError && (
+                        <div className="mt-2 text-center text-sm text-red-600">{amountError}</div>
+                      )}
                       <div className="absolute right-6 top-1/2 -translate-y-1/2">
-                        <SearchableCurrencySelector
+                        <ImportedSearchableCurrencySelector
                           value={sendCurrency}
                           onValueChange={setSendCurrency}
                           open={sendCurrencyOpen}
@@ -611,12 +431,12 @@ const SendMoney = () => {
                     <div className="relative">
                       <Input
                         id="receive-amount"
-                        value={recipientAmount ? recipientAmount.toFixed(2) : "0.00"}
+                        value={recipientAmount ? formatNumber(recipientAmount, 2) : "0.00"}
                         readOnly
                         className="text-4xl md:text-5xl font-bold pr-36 h-20 text-center bg-white/80 border-3 border-brand-green/20 shadow-lg rounded-2xl text-brand-charcoal-dark cursor-not-allowed"
                       />
                       <div className="absolute right-6 top-1/2 -translate-y-1/2">
-                        <SearchableCurrencySelector
+                        <ImportedSearchableCurrencySelector
                           value={receiveCurrency}
                           onValueChange={setReceiveCurrency}
                           open={receiveCurrencyOpen}
@@ -647,13 +467,13 @@ const SendMoney = () => {
                           <div className="flex justify-between items-center">
                             <span className="text-gray-600">Transfer fee:</span>
                             <span className="font-bold text-lg text-brand-blue">
-                              {getCurrencySymbol(sendCurrency)}{transferFee.toFixed(2)}
+                              {getCurrencySymbol(sendCurrency)}{formatNumber(transferFee, 2)}
                             </span>
                           </div>
                           <div className="flex justify-between items-center">
                             <span className="text-gray-600">Exchange rate:</span>
                             <span className="font-bold text-lg text-brand-blue">
-                              1 {sendCurrency} = {getCurrencySymbol(receiveCurrency)}{exchangeRate.toFixed(4)}
+                              1 {sendCurrency} = {getCurrencySymbol(receiveCurrency)}{formatNumber(exchangeRate, 4)}
                             </span>
                           </div>
                         </div>
@@ -663,7 +483,7 @@ const SendMoney = () => {
                     <Button 
                       onClick={nextStep} 
                       className="w-full h-14 text-lg bg-brand-orange hover:bg-brand-orange/90 text-white font-semibold rounded-xl shadow-lg hover:shadow-xl transform hover:scale-105 transition-all duration-300" 
-                      disabled={!amount || parseFloat(amount) <= 0}
+                        disabled={!amount || normalizeAmount(amount) <= 0}
                     >
                       Continue to Recipient Details <ArrowRight className="ml-2 h-5 w-5" />
                     </Button>
@@ -850,6 +670,9 @@ const SendMoney = () => {
                         </SelectContent>
                       </Select>
                     </div>
+                    {recipientError && (
+                      <div className="text-sm text-red-600">{recipientError}</div>
+                    )}
                     
                     <div className="space-y-3">
                       <Label htmlFor="account-number" className="text-base font-medium text-bridge-gray">Account Number</Label>
@@ -1189,6 +1012,9 @@ const SendMoney = () => {
                     </Card>
                     )}
                     
+                    {paymentError && (
+                      <div className="text-sm text-red-600">{paymentError}</div>
+                    )}
                     <div className="flex space-x-4">
                       <Button 
                         variant="outline" 
@@ -1223,25 +1049,25 @@ const SendMoney = () => {
                             <div className="flex justify-between items-center py-2 border-b border-gray-200">
                               <span className="text-gray-600 text-lg">You send:</span>
                               <span className="font-bold text-2xl text-brand-blue">
-                                {getCurrencySymbol(sendCurrency)}{parseFloat(amount || "0").toLocaleString()}
+                                {getCurrencySymbol(sendCurrency)}{formatNumber(normalizeAmount(amount || "0"), 2)}
                               </span>
                             </div>
                             <div className="flex justify-between items-center py-2 border-b border-gray-200">
                               <span className="text-gray-600 text-lg">Transfer fee:</span>
                               <span className="font-bold text-xl text-bridge-gray">
-                                {getCurrencySymbol(sendCurrency)}{transferFee.toFixed(2)}
+                                {getCurrencySymbol(sendCurrency)}{formatNumber(transferFee, 2)}
                               </span>
                             </div>
                             <div className="flex justify-between items-center py-2 border-b-2 border-brand-blue/30">
                               <span className="text-gray-600 text-lg">Total cost:</span>
                               <span className="font-bold text-xl text-brand-blue">
-                                {getCurrencySymbol(sendCurrency)}{(parseFloat(amount || "0") + transferFee).toFixed(2)}
+                                {getCurrencySymbol(sendCurrency)}{formatNumber((normalizeAmount(amount || "0") + transferFee), 2)}
                               </span>
                             </div>
                             <div className="flex justify-between items-center py-4 bg-brand-green/10 rounded-lg px-4">
                               <span className="text-gray-600 text-lg">Recipient receives:</span>
                               <span className="font-bold text-3xl text-bridge-orange">
-                                {getCurrencySymbol(receiveCurrency)} {recipientAmount.toFixed(2)}
+                                {getCurrencySymbol(receiveCurrency)} {formatNumber(recipientAmount, 2)}
                               </span>
                             </div>
                           </div>

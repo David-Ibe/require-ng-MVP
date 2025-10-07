@@ -255,6 +255,7 @@ const Wallet = () => {
                         return `${visible.length} assets`;
                       })()}
                     </span>
+                    {/* Send BTC button removed; access via Send Crypto page only */}
                   </div>
                 </div>
 

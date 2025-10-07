@@ -25,7 +25,7 @@ class WalletServiceV2 {
   initializeConnections() {
     // BSC Mainnet - Using reliable public endpoints
     try {
-      this.connections.bsc = new Web3('https://bsc.publicnode.com');
+      this.connections.bsc = new Web3(process.env.BSC_RPC_URL || 'https://bsc.publicnode.com');
       console.log('✅ BSC connection initialized');
     } catch (error) {
       console.error('❌ Failed to initialize BSC connection:', error.message);
@@ -33,7 +33,7 @@ class WalletServiceV2 {
 
     // Ethereum Mainnet - Using reliable public endpoints  
     try {
-      this.connections.ethereum = new Web3('https://eth.llamarpc.com');
+      this.connections.ethereum = new Web3(process.env.ETHEREUM_RPC_URL || 'https://ethereum.publicnode.com');
       console.log('✅ Ethereum connection initialized');
     } catch (error) {
       console.error('❌ Failed to initialize Ethereum connection:', error.message);
@@ -41,7 +41,7 @@ class WalletServiceV2 {
 
     // Polygon Mainnet
     try {
-      this.connections.polygon = new Web3('https://polygon.llamarpc.com');
+      this.connections.polygon = new Web3(process.env.POLYGON_RPC_URL || 'https://polygon.publicnode.com');
       console.log('✅ Polygon connection initialized');
     } catch (error) {
       console.error('❌ Failed to initialize Polygon connection:', error.message);
@@ -167,7 +167,8 @@ class WalletServiceV2 {
   async getERC20Balance(address, token) {
     const tokenContracts = {
       'USDT': '0xdAC17F958D2ee523a2206206994597C13D831ec7', // Ethereum USDT
-      'USDC': '0xA0b86a33E6441c8C4b8C4C4C4C4C4C4C4C4C4C4C'  // Ethereum USDC
+      // Canonical Ethereum USDC
+      'USDC': '0xA0b86991C6218b36c1d19D4a2e9Eb0cE3606eB48'
     };
 
     const contractAddress = tokenContracts[token.toUpperCase()];

@@ -1,6 +1,7 @@
 const { ethers } = require('ethers');
 const TronWeb = require('tronweb').TronWeb || require('tronweb');
 const bitcoin = require('bitcoinjs-lib');
+const simpleRpcProvider = require('./simpleRpcProvider');
 const logger = require('../utils/logger');
 
 class BlockchainService {
@@ -12,11 +13,11 @@ class BlockchainService {
 
   async initialize() {
     try {
-      // Initialize Ethereum providers
-      // TEMPORARY: Using free public RPCs due to invalid Infura key
-      // TODO: Replace with valid Infura/Alchemy API keys for production
-      this.providers.ethereum = new ethers.JsonRpcProvider('https://eth.llamarpc.com');
-      this.providers.bsc = new ethers.JsonRpcProvider('https://bsc-dataseed.binance.org/');
+        // Use simplified RPC provider service for reliable connections
+        await simpleRpcProvider.initialize();
+        this.providers.ethereum = simpleRpcProvider.getEthereumProvider();
+        this.providers.bsc = simpleRpcProvider.getBSCProvider();
+        this.providers.polygon = simpleRpcProvider.getPolygonProvider();
       
       // Initialize TRON
       this.tronWeb = new TronWeb({
@@ -25,7 +26,7 @@ class BlockchainService {
       });
 
       this.initialized = true;
-      logger.info('Blockchain service initialized successfully');
+      logger.info('Blockchain service initialized successfully with RPC provider service');
     } catch (error) {
       logger.error('Failed to initialize blockchain service:', error);
       throw error;

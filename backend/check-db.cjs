@@ -1,9 +1,12 @@
 const knex = require('knex')({
-  client: 'sqlite3',
+  client: 'postgresql',
   connection: {
-    filename: '../database/dev.sqlite3'
-  },
-  useNullAsDefault: true
+    host: process.env.DB_HOST || 'localhost',
+    port: process.env.DB_PORT || 5432,
+    database: process.env.DB_NAME || 'requireng',
+    user: process.env.DB_USER || 'postgres',
+    password: process.env.DB_PASSWORD || 'kymoby85$'
+  }
 });
 
 async function checkDatabase() {
@@ -11,11 +14,11 @@ async function checkDatabase() {
     console.log('🔍 Checking database structure...');
     
     // First, let's see what tables exist
-    const tables = await knex.raw("SELECT name FROM sqlite_master WHERE type='table';");
-    console.log('📋 Tables in database:', tables);
+    const tables = await knex.raw("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public';");
+    console.log('📋 Tables in database:', tables.rows);
     
     // Check if wallets table exists
-    const walletsTableExists = tables.some(table => table.name === 'wallets');
+    const walletsTableExists = tables.rows.some(table => table.table_name === 'wallets');
     
     if (!walletsTableExists) {
       console.log('❌ Wallets table does not exist in database');

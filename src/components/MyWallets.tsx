@@ -39,15 +39,12 @@ const getCurrencyIcon = (currency: string) => {
   const icons: { [key: string]: string } = {
     'NGN': '₦',
     'USDT': '₮',
-    'USDC': '₵',
-    'DAI': '◈',
-    'BUSD': '₿',
     'BTC': '₿',
     'ETH': 'Ξ',
     'BNB': 'B',
-    'ADA': '₳',
+    'LTC': 'Ł',
     'SOL': '◎',
-    'DOT': '●',
+    'XRP': '✕',
     'USD': '$'
   };
   return icons[currency] || currency;
@@ -57,15 +54,12 @@ const getCurrencyColor = (currency: string) => {
   const colors: { [key: string]: string } = {
     'NGN': 'bg-green-500',
     'USDT': 'bg-emerald-500',
-    'USDC': 'bg-blue-400',
-    'DAI': 'bg-yellow-400',
-    'BUSD': 'bg-yellow-500',
     'BTC': 'bg-orange-500',
     'ETH': 'bg-blue-500',
     'BNB': 'bg-yellow-500',
-    'ADA': 'bg-blue-600',
+    'LTC': 'bg-gray-500',
     'SOL': 'bg-purple-500',
-    'DOT': 'bg-pink-500',
+    'XRP': 'bg-indigo-500',
     'USD': 'bg-green-600'
   };
   return colors[currency] || 'bg-gray-500';
@@ -75,15 +69,12 @@ const getCurrencyName = (currency: string) => {
   const names: { [key: string]: string } = {
     'NGN': 'Nigerian Naira',
     'USDT': 'Tether',
-    'USDC': 'USD Coin',
-    'DAI': 'Dai',
-    'BUSD': 'Binance USD',
     'BTC': 'Bitcoin',
     'ETH': 'Ethereum',
     'BNB': 'Binance Coin',
-    'ADA': 'Cardano',
+    'LTC': 'Litecoin',
     'SOL': 'Solana',
-    'DOT': 'Polkadot',
+    'XRP': 'XRP',
     'USD': 'US Dollar'
   };
   return names[currency] || currency;
@@ -112,14 +103,11 @@ const MyWallets: React.FC<MyWalletsProps> = ({
   
   // Separate into native currencies and stable coins
   const nativeCurrencies = otherCurrencies.filter(wallet => 
-    ['BTC', 'ETH', 'BNB', 'TRX', 'XLM', 'XRP', 'SOL'].includes(wallet.cryptoType)
+    ['BTC', 'ETH', 'BNB', 'LTC', 'SOL', 'XRP'].includes(wallet.cryptoType)
   );
   
   const stableCoins = otherCurrencies.filter(wallet => 
-    wallet.cryptoType === 'USDT' || 
-    wallet.cryptoType === 'USDC' || 
-    wallet.cryptoType === 'DAI' || 
-    wallet.cryptoType === 'BUSD'
+    wallet.cryptoType?.includes('USDT')
   );
 
   const renderWalletGroup = (groupName: string, walletGroup: WalletData[]) => (

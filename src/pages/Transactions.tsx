@@ -18,7 +18,7 @@ import {
   EyeOff
 } from 'lucide-react';
 import { useAuth } from '@/contexts/AuthContext';
-import { walletAPI } from '@/services/api';
+import api, { walletAPI, transactionsAPI } from '@/services/api';
 import { useScrollToTop } from '@/hooks';
 import { toast } from 'sonner';
 
@@ -29,6 +29,10 @@ const Transactions = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [typeFilter, setTypeFilter] = useState('all');
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
+  const [page, setPage] = useState(0);
+  const [pageSize, setPageSize] = useState(10);
   const [showDetails, setShowDetails] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
@@ -39,9 +43,9 @@ const Transactions = () => {
       if (!user?.id) return;
       setLoading(true);
       try {
-        const response = await walletAPI.getTransactions(user.id, 100);
-        if (response.data?.success) {
-          setTransactions(response.data.data);
+        const response = await transactionsAPI.getMyTransactions(100);
+        if (response.data?.success && Array.isArray(response.data.transactions)) {
+          setTransactions(response.data.transactions);
         }
       } catch (error) {
         console.error('Error loading transactions:', error);
@@ -56,9 +60,9 @@ const Transactions = () => {
   const refreshTransactions = async () => {
     setRefreshing(true);
     try {
-      const response = await walletAPI.getTransactions(user.id, 100);
-      if (response.data?.success) {
-        setTransactions(response.data.data);
+      const response = await transactionsAPI.getMyTransactions(100);
+      if (response.data?.success && Array.isArray(response.data.transactions)) {
+        setTransactions(response.data.transactions);
         toast.success('Transactions refreshed successfully');
       }
     } catch (error) {
@@ -136,9 +140,17 @@ const Transactions = () => {
     
     const matchesStatus = statusFilter === 'all' || transaction.status === statusFilter;
     const matchesType = typeFilter === 'all' || transaction.type === typeFilter;
-    
-    return matchesSearch && matchesStatus && matchesType;
+    const createdAt = transaction.created_at ? new Date(transaction.created_at) : null;
+    const afterStart = !startDate || (createdAt && createdAt >= new Date(startDate));
+    const beforeEnd = !endDate || (createdAt && createdAt <= new Date(endDate + 'T23:59:59'));
+
+    return matchesSearch && matchesStatus && matchesType && afterStart && beforeEnd;
   });
+
+  const total = filteredTransactions.length;
+  const startIdx = page * pageSize;
+  const endIdx = Math.min(startIdx + pageSize, total);
+  const paginated = filteredTransactions.slice(startIdx, endIdx);
 
   const exportTransactions = () => {
     const csvContent = [
@@ -243,9 +255,29 @@ const Transactions = () => {
                   <option value="deposit">Deposit</option>
                   <option value="withdrawal">Withdrawal</option>
                 </select>
+                <div className="flex items-center gap-2">
+                  <div className="text-xs text-gray-600">From</div>
+                  <Input type="date" value={startDate} onChange={(e) => { setStartDate(e.target.value); setPage(0); }} className="px-2 py-2 text-sm" />
+                  <div className="text-xs text-gray-600">To</div>
+                  <Input type="date" value={endDate} onChange={(e) => { setEndDate(e.target.value); setPage(0); }} className="px-2 py-2 text-sm" />
+                </div>
               </div>
-              <div className="text-sm text-gray-600">
-                Showing {filteredTransactions.length} of {transactions.length} transactions
+              <div className="flex items-center justify-between text-sm text-gray-600">
+                <div>
+                  Showing {total === 0 ? 0 : (startIdx + 1)}–{endIdx} of {total} transactions
+                </div>
+                <div className="flex items-center gap-2">
+                  <span>Per page</span>
+                  <select
+                    value={pageSize}
+                    onChange={(e) => { setPageSize(parseInt(e.target.value, 10)); setPage(0); }}
+                    className="px-2 py-1 border border-gray-300 rounded-md text-xs"
+                  >
+                    <option value={10}>10</option>
+                    <option value={20}>20</option>
+                    <option value={50}>50</option>
+                  </select>
+                </div>
               </div>
             </div>
 
@@ -263,7 +295,7 @@ const Transactions = () => {
               </div>
             ) : (
               <div className="space-y-4">
-                {filteredTransactions.map((tx) => (
+                {paginated.map((tx) => (
                   <div key={tx.id} className="border border-gray-200 rounded-lg p-4 hover:bg-gray-50 transition-colors">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-3">
@@ -318,6 +350,20 @@ const Transactions = () => {
                 ))}
               </div>
             )}
+            {/* Pagination Controls */}
+            <div className="flex items-center justify-between pt-6">
+              <div className="text-xs text-gray-500">
+                Page {total === 0 ? 0 : page + 1} of {Math.max(1, Math.ceil(total / pageSize))}
+              </div>
+              <div className="flex items-center gap-2">
+                <Button variant="outline" size="sm" onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0}>
+                  Prev
+                </Button>
+                <Button variant="outline" size="sm" onClick={() => setPage((p) => (endIdx < total ? p + 1 : p))} disabled={endIdx >= total}>
+                  Next
+                </Button>
+              </div>
+            </div>
           </CardContent>
         </Card>
       </main>

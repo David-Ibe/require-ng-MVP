@@ -12,7 +12,7 @@ import { useState, useEffect, useMemo, useContext } from "react";
 import { toast } from "sonner";
 import AuthModal from "@/components/ui/auth-modal";
 import axios from "axios";
-import CryptoIcon from "@/components/ui/CryptoIcon";
+// CryptoIcon removed for MVP cleanup (unused)
 import { useAuth } from "@/contexts/AuthContext";
 import { paymentsAPI, swapAPI } from "@/services/api";
 

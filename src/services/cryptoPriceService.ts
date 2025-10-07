@@ -148,20 +148,10 @@ class CryptoPriceService {
       'bitcoin': 'BTC',
       'ethereum': 'ETH',
       'tether': 'USDT',
-      'usd-coin': 'USDC',
-      'cardano': 'ADA',
-      'solana': 'SOL',
-      'stellar': 'XLM',
-      'ripple': 'XRP',
-      'matic-network': 'MATIC',
-      'celo': 'CUSD',
       'binancecoin': 'BNB',
-      'chainlink': 'LINK',
-      'uniswap': 'UNI',
-      'litecoin': 'LTC',
-      'polkadot': 'DOT',
-      'bitcoin-cash': 'BCH',
-      'eos': 'EOS'
+      'solana': 'SOL',
+      'ripple': 'XRP',
+      'litecoin': 'LTC'
     };
     return symbolMap[id] || id.toUpperCase();
   }
@@ -171,20 +161,10 @@ class CryptoPriceService {
       'bitcoin': 'Bitcoin',
       'ethereum': 'Ethereum',
       'tether': 'Tether',
-      'usd-coin': 'USD Coin',
-      'cardano': 'Cardano',
-      'solana': 'Solana',
-      'stellar': 'Stellar',
-      'ripple': 'Ripple',
-      'matic-network': 'Polygon',
-      'celo': 'Celo Dollar',
       'binancecoin': 'Binance Coin',
-      'chainlink': 'Chainlink',
-      'uniswap': 'Uniswap',
-      'litecoin': 'Litecoin',
-      'polkadot': 'Polkadot',
-      'bitcoin-cash': 'Bitcoin Cash',
-      'eos': 'EOS'
+      'solana': 'Solana',
+      'ripple': 'XRP',
+      'litecoin': 'Litecoin'
     };
     return nameMap[id] || id.charAt(0).toUpperCase() + id.slice(1);
   }
@@ -221,9 +201,30 @@ class CryptoPriceService {
         price_change_percentage_24h: 0.05
       },
       {
-        id: 'usd-coin',
-        symbol: 'USDC',
-        name: 'USD Coin',
+        id: 'binancecoin',
+        symbol: 'BNB',
+        name: 'Binance Coin',
+        current_price: 1533.62, // Using current exchange rate
+        price_change_percentage_24h: 0.1
+      },
+      {
+        id: 'solana',
+        symbol: 'SOL',
+        name: 'Solana',
+        current_price: 1533.62, // Using current exchange rate
+        price_change_percentage_24h: 0.1
+      },
+      {
+        id: 'ripple',
+        symbol: 'XRP',
+        name: 'XRP',
+        current_price: 1533.62, // Using current exchange rate
+        price_change_percentage_24h: 0.1
+      },
+      {
+        id: 'litecoin',
+        symbol: 'LTC',
+        name: 'Litecoin',
         current_price: 1533.62, // Using current exchange rate
         price_change_percentage_24h: 0.1
       }

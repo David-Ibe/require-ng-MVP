@@ -2,28 +2,17 @@ const { ethers } = require('ethers');
 const logger = require('../utils/logger');
 const blockchainService = require('./blockchainService');
 
-// Map cryptoType used in walletService to an underlying network label for blockchainService
+// Map cryptoType used in walletService to an underlying network label for blockchainService - only the 7 desired cryptocurrencies
 function mapCryptoTypeToNetwork(cryptoType) {
 	if (!cryptoType || typeof cryptoType !== 'string') return null;
 	const upper = cryptoType.toUpperCase();
-	if (upper === 'ETH' || upper === 'USDC-ETH' || upper === 'USDT-ETH') return 'ethereum';
-	if (upper === 'BNB' || upper === 'USDC-BSC' || upper === 'USDT-BSC') return 'bsc';
-	if (upper === 'TRX' || upper === 'USDC-TRON' || upper === 'USDT-TRON') return 'tron';
-	if (upper === 'BTC' || upper === 'USDC-BTC') return 'bitcoin';
-	if (upper === 'MATIC' || upper === 'USDC-POLYGON' || upper === 'USDT-POLYGON') return 'polygon';
-	if (upper === 'ARB' || upper === 'USDC-ARBITRUM' || upper === 'USDT-ARBITRUM') return 'arbitrum';
-	if (upper === 'OP' || upper === 'USDC-OPTIMISM' || upper === 'USDT-OPTIMISM') return 'optimism';
-	if (upper === 'BASE' || upper === 'USDC-BASE' || upper === 'USDT-BASE') return 'base';
-	if (upper === 'AVAX' || upper === 'USDC-AVALANCHE' || upper === 'USDT-AVALANCHE') return 'avalanche';
-	// Fallbacks
-	if (upper === 'XLM') return 'stellar';
+	if (upper === 'ETH') return 'ethereum';
+	if (upper === 'BNB') return 'bsc';
+	if (upper === 'BTC') return 'bitcoin';
+	if (upper === 'USDT') return 'ethereum';
 	if (upper === 'XRP') return 'ripple';
 	if (upper === 'SOL') return 'solana';
-	if (upper === 'ADA') return 'cardano';
-	if (upper === 'DOT') return 'polkadot';
 	if (upper === 'LTC') return 'litecoin';
-	if (upper === 'BCH') return 'bitcoin-cash';
-	if (upper === 'EOS') return 'eos';
 	return null;
 }
 

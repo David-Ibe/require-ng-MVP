@@ -53,12 +53,11 @@ const ExchangeRateWidget: React.FC<ExchangeRateWidgetProps> = ({
   const cryptoList = [
     { symbol: 'BTC', name: 'Bitcoin', fallbackPrice: 114751.48 },
     { symbol: 'ETH', name: 'Ethereum', fallbackPrice: 4529.40 },
-    { symbol: 'BNB', name: 'BNB', fallbackPrice: 919.19 },
+    { symbol: 'BNB', name: 'Binance Coin', fallbackPrice: 919.19 },
     { symbol: 'USDT', name: 'Tether', fallbackPrice: 1.00 },
-    { symbol: 'USDC', name: 'USD Coin', fallbackPrice: 1.00 },
+    { symbol: 'SOL', name: 'Solana', fallbackPrice: 175.00 },
     { symbol: 'XRP', name: 'XRP', fallbackPrice: 2.15 },
-    { symbol: 'DOGE', name: 'Dogecoin', fallbackPrice: 0.38 },
-    { symbol: 'SOL', name: 'Solana', fallbackPrice: 236.29 }
+    { symbol: 'LTC', name: 'Litecoin', fallbackPrice: 65.50 }
   ];
 
   return (

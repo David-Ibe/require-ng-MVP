@@ -99,8 +99,8 @@ class CryptoDeliveryService {
       case 'eth':
         return address.startsWith('0x') && address.length === 42;
       case 'usdt':
-      case 'usdc':
-        return address.startsWith('0x') && address.length === 42; // ERC-20 tokens
+        // MVP: USDT on TRON (TRC-20)
+        return address.startsWith('T') && address.length >= 26;
       case 'xrp':
         return /^r[a-km-zA-HJ-NP-Z1-9]{25,34}$/.test(address);
       case 'xlm':
@@ -125,26 +125,15 @@ class CryptoDeliveryService {
   // Get supported networks for each crypto
   getSupportedNetworks(cryptoSymbol: string): string[] {
     const networks: Record<string, string[]> = {
-      'BTC': ['Bitcoin', 'Lightning Network'],
-      'ETH': ['Ethereum', 'Polygon', 'Arbitrum'],
-      'USDT': ['Ethereum (ERC-20)', 'TRON (TRC-20)', 'Binance Smart Chain (BEP-20)', 'Polygon', 'Arbitrum'],
-      'USDC': ['Ethereum (ERC-20)', 'Binance Smart Chain (BEP-20)', 'Polygon', 'Arbitrum'],
-      'XRP': ['Ripple'],
-      'XLM': ['Stellar'],
-      'ADA': ['Cardano'],
-      'SOL': ['Solana'],
-      'DOT': ['Polkadot'],
-      'LTC': ['Litecoin'],
-      'BCH': ['Bitcoin Cash'],
-      'EOS': ['EOS'],
-      'MATIC': ['Polygon'],
+      'BTC': ['Bitcoin'],
+      'ETH': ['Ethereum'],
       'BNB': ['Binance Smart Chain'],
-      'LINK': ['Ethereum'],
-      'UNI': ['Ethereum'],
-      'CUSD': ['Celo']
+      'USDT': ['TRON (TRC-20)'],
+      'SOL': ['Solana'],
+      'XRP': ['XRP Ledger']
     };
 
-    return networks[cryptoSymbol] || ['Ethereum'];
+    return networks[cryptoSymbol] || [];
   }
 }
 

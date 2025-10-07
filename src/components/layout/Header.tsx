@@ -23,7 +23,16 @@ const Header = () => {
 
   const getUserInitials = () => {
     if (user) {
-      return `${user.firstName.charAt(0)}${user.lastName.charAt(0)}`.toUpperCase();
+      const firstName = user.firstName || user.name || '';
+      const lastName = user.lastName || '';
+      
+      if (firstName && lastName) {
+        return `${firstName.charAt(0)}${lastName.charAt(0)}`.toUpperCase();
+      } else if (firstName) {
+        return firstName.charAt(0).toUpperCase();
+      } else if (user.email) {
+        return user.email.charAt(0).toUpperCase();
+      }
     }
     return "U";
   };

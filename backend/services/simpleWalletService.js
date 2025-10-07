@@ -20,17 +20,16 @@ class SimpleWalletService {
     try {
       switch (cryptoType) {
         case 'ETH':
-        case 'USDC-ETH':
+        case 'USDT':
           return await this.generateEthereumWallet();
         case 'BNB':
-        case 'USDC-BSC':
           return await this.generateBSCWallet();
         case 'BTC':
-        case 'USDC-BTC':
           return await this.generateBitcoinWallet();
         case 'TRX':
-        case 'USDC-TRON':
           return await this.generateTronWallet();
+        case 'LTC':
+          return await this.generateLitecoinWallet();
         default:
           throw new Error(`Unsupported crypto type: ${cryptoType}`);
       }
@@ -98,6 +97,25 @@ class SimpleWalletService {
     }
   }
 
+  async generateLitecoinWallet() {
+    try {
+      // For now, generate a mock Litecoin address
+      // In production, use bitcoinjs-lib with Litecoin network parameters
+      const mockAddress = 'L' + crypto.randomBytes(20).toString('hex');
+      const mockPrivateKey = crypto.randomBytes(32).toString('hex');
+      
+      return {
+        address: mockAddress,
+        privateKey: mockPrivateKey,
+        mnemonic: null,
+        network: 'litecoin'
+      };
+    } catch (error) {
+      logger.error('Error generating Litecoin wallet:', error);
+      throw error;
+    }
+  }
+
   /**
    * Generate TRON wallet
    */
@@ -134,10 +152,6 @@ class SimpleWalletService {
         case 'BNB':
           const bnbBalance = await this.bscProvider.getBalance(address);
           return ethers.formatEther(bnbBalance);
-        case 'USDC-ETH':
-          return await this.getERC20Balance(address, '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48', this.ethereumProvider, 6);
-        case 'USDC-BSC':
-          return await this.getERC20Balance(address, '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d', this.bscProvider, 18);
         default:
           return '0';
       }

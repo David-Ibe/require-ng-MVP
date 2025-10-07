@@ -1,6 +1,7 @@
 const axios = require('axios');
 const knex = require('knex');
 const knexfile = require('../knexfile');
+const enhancedCaching = require('./enhancedCachingService');
 
 const db = knex(knexfile.development);
 
@@ -103,6 +104,15 @@ class ExchangeRateService {
     try {
       console.log('🔄 Fetching live crypto rates using CoinGecko...');
       
+      // Check if CoinGecko is circuit breaker open
+      if (enhancedCaching.isCircuitBreakerOpen('coingecko')) {
+        console.log('⚠️ CoinGecko circuit breaker is OPEN, using cached data');
+        const cached = await enhancedCaching.getCachedExchangeRates();
+        if (cached && cached.crypto) {
+          return cached.crypto;
+        }
+      }
+      
       // CoinGecko crypto IDs
       const cryptoIds = [
         'bitcoin', 'ethereum', 'tether', 'usd-coin', 'binancecoin',
@@ -118,7 +128,7 @@ class ExchangeRateService {
           include_24hr_vol: true,
           include_market_cap: true
         },
-        timeout: 15000
+        timeout: 8000
       });
       
       if (response.data) {
@@ -145,6 +155,9 @@ class ExchangeRateService {
           console.warn('⚠️ Skipping DB write for crypto rates (live):', dbError.message);
         }
         
+        // Record success for circuit breaker
+        enhancedCaching.recordApiSuccess('coingecko');
+        
         console.log(`✅ Live crypto rates updated via CoinGecko: ${Object.keys(cryptoRates).length} cryptocurrencies`);
         return cryptoRates;
       }
@@ -154,7 +167,12 @@ class ExchangeRateService {
     } catch (error) {
       console.error('❌ Error fetching crypto rates from CoinGecko:', error.message);
       
-              // Consistent fallback rates for uniform experience
+      // Record failure for circuit breaker
+      if (error.response?.status === 429 || error.message.includes('429')) {
+        enhancedCaching.recordApiFailure('coingecko');
+      }
+      
+      // Consistent fallback rates for uniform experience
         const fallback = {
           BTC: {
             USD: 85000,
@@ -171,13 +189,6 @@ class ExchangeRateService {
             market_cap: 0
           },
           USDT: {
-            USD: 1.0,
-            NGN: 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          },
-          USDC: {
             USD: 1.0,
             NGN: 1600,
             change_24h: 0,
@@ -224,7 +235,6 @@ class ExchangeRateService {
       'bitcoin': 'BTC',
       'ethereum': 'ETH',
       'tether': 'USDT',
-      'usd-coin': 'USDC',
       'binancecoin': 'BNB',
       'cardano': 'ADA',
       'solana': 'SOL',
@@ -337,7 +347,7 @@ class ExchangeRateService {
       // Deactivate old crypto rates for this source
       await db('exchange_rates')
         .where('source', source)
-        .whereIn('from_currency', ['BTC', 'ETH', 'USDT', 'USDC', 'BNB', 'ADA', 'SOL', 'DOT', 'LINK', 'LTC'])
+        .whereIn('from_currency', ['BTC', 'ETH', 'USDT', 'BNB', 'SOL', 'XRP', 'LTC'])
         .update({ is_active: false });
 
       // Insert new crypto rates with conflict resolution
@@ -367,33 +377,16 @@ class ExchangeRateService {
     }
   }
 
-  // Get crypto ID mapping for API calls
+  // Get crypto ID mapping for API calls - only the 7 desired cryptocurrencies
   getCryptoIdMapping() {
     return {
       'BTC': 'bitcoin',
       'ETH': 'ethereum',
-      'USDT': 'tether',
-      'USDT-ETH': 'tether',
-      'USDT-BSC': 'tether',
-      'USDT-TRON': 'tether',
-      'USDC': 'usd-coin',
-      'USDC-ETH': 'usd-coin',
-      'USDC-BSC': 'usd-coin',
-      'USDC-TRON': 'usd-coin',
-      'USDC-BTC': 'usd-coin',
-      'DAI': 'dai',
-      'BUSD': 'binance-usd',
       'BNB': 'binancecoin',
-      'ADA': 'cardano',
+      'USDT': 'tether',
       'SOL': 'solana',
-      'DOT': 'polkadot',
-      'LINK': 'chainlink',
-      'LTC': 'litecoin',
-      'TRX': 'tron',
-      'XLM': 'stellar',
       'XRP': 'ripple',
-      'BCH': 'bitcoin-cash',
-      'EOS': 'eos'
+      'LTC': 'litecoin'
     };
   }
 

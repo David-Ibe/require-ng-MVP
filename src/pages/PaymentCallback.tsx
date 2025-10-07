@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { CheckCircle, XCircle, Clock, AlertCircle, ArrowRight } from 'lucide-react';
+import api from '@/services/api';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
@@ -12,39 +13,38 @@ const PaymentCallback = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Simulate processing payment callback
     const processCallback = async () => {
       try {
-        // Get payment parameters from URL
-        const status = searchParams.get('status');
-        const transactionId = searchParams.get('transaction_id');
-        const amount = searchParams.get('amount');
-        const currency = searchParams.get('currency');
-
-        // Simulate API call to verify payment
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
-        if (status === 'success') {
-          setPaymentStatus('success');
-          toast.success('Payment completed successfully!');
-        } else if (status === 'failed') {
+        // Paystack/Flutterwave typically return a 'reference' or 'transaction_id'
+        const reference = searchParams.get('reference') || searchParams.get('trxref') || searchParams.get('transaction_id') || '';
+        if (!reference) {
           setPaymentStatus('failed');
-          toast.error('Payment failed. Please try again.');
-        } else if (status === 'pending') {
-          setPaymentStatus('pending');
-          toast.info('Payment is being processed...');
+          toast.error('Missing payment reference');
+          setLoading(false);
+          return;
+        }
+
+        // Verify payment on backend
+        const res = await api.post('/payments/verify', {
+          reference,
+          paymentMethod: 'card_paystack'
+        });
+        const data = res.data;
+
+        if (data?.success) {
+          setPaymentStatus('success');
+          toast.success('Payment verified successfully');
         } else {
-          setPaymentStatus('unknown');
-          toast.error('Invalid payment status.');
+          setPaymentStatus('failed');
+          toast.error(data?.message || 'Payment verification failed');
         }
       } catch (error) {
         setPaymentStatus('failed');
-        toast.error('Error processing payment callback.');
+        toast.error('Error verifying payment');
       } finally {
         setLoading(false);
       }
     };
-
     processCallback();
   }, [searchParams]);
 

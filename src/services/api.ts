@@ -137,12 +137,16 @@ export const walletAPI = {
   },
   createWallet: (cryptoType: string) => api.post('/wallets/create', { cryptoType }),
   getBalance: (cryptoType: string) => api.get(`/wallets/balance/${cryptoType}`),
-  send: (fromCurrency: string, toAddress: string, amount: number) => {
+  send: (fromCurrency: string, toAddress: string, amount: string | number) => {
     // TEMPORARY: Use demo data in demo mode
     if (isDemoMode()) {
       return demoWalletAPI.send(fromCurrency, toAddress, amount);
     }
-    return api.post('/wallets/send', { fromCurrency, toAddress, amount });
+    return api.post('/wallets/send', { 
+      currency: fromCurrency, 
+      recipientAddress: toAddress, 
+      amount: amount.toString() 
+    });
   },
   swap: (data: { fromCurrency: string; toCurrency: string; amount: number; rate: number }) =>
     api.post('/wallets/swap', data),
@@ -159,8 +163,7 @@ export const walletAPI = {
         if (value && value !== 'all') params.append(key, value.toString());
       });
     }
-    const response = await api.get(`/transactions/user/${userId}?${params.toString()}`);
-    return response;
+    return api.get(`/transactions/user/${userId}?${params.toString()}`);
   },
   getTransaction: (transactionId: string) => api.get(`/transactions/${transactionId}`),
   getTransactionStats: (userId: string, period = '30d') => 
@@ -252,8 +255,9 @@ export const cryptoAPI = {
     api.get(`/crypto/price-history/${symbol}?days=${days}`),
   buy: (currency: string, amount: number, paymentMethod: string) => 
     api.post('/crypto/buy', { currency, amount, paymentMethod }),
-  sell: (currency: string, amount: number, bankAccount?: string) => 
-    api.post('/crypto/sell', { currency, amount, bankAccount }),
+  // Align with backend: POST /transactions/sell-crypto
+  sell: (data: { currency: string; amount: string | number; network: string; bankAccount: any }) => 
+    api.post('/transactions/sell-crypto', data),
   swap: (fromCurrency: string, toCurrency: string, amount: number) => 
     api.post('/crypto/swap', { fromCurrency, toCurrency, amount })
 };
@@ -268,11 +272,19 @@ export const paymentsAPI = {
 // KYC API
 export const kycAPI = {
   submitDocument: (formData: FormData) =>
-    api.post('/kyc/submit', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-    }),
+    api.post('/kyc/submit', formData),
   getStatus: () => api.get('/kyc/status'),
   getDocuments: () => api.get('/kyc/documents'),
+};
+
+// Profile API
+export const profileAPI = {
+  getProfile: () => api.get('/profile/me'),
+  updateProfile: (data: any) => api.put('/profile/me', data),
+  getBankAccounts: () => api.get('/profile/bank-accounts'),
+  addBankAccount: (data: any) => api.post('/profile/bank-accounts', data),
+  deleteBankAccount: (accountId: string) => api.delete(`/profile/bank-accounts/${accountId}`),
+  setDefaultBankAccount: (accountId: string) => api.put(`/profile/bank-accounts/${accountId}/default`),
 };
 
 // Financial Ledger API

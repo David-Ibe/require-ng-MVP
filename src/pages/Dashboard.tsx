@@ -12,6 +12,7 @@ import Header from '@/components/layout/Header';
 import Footer from '@/components/layout/Footer';
 import WalletActions from '@/components/WalletActions';
 import MyWallets from '@/components/MyWallets';
+import KYCVerificationBanner from '@/components/KYCVerificationBanner';
 import { useRealTimeRates } from '@/contexts/RealTimeRatesContext';
 import { useAuth } from '@/contexts/AuthContext';
 import { useScrollToTop } from '@/hooks';
@@ -173,6 +174,19 @@ const Wallet = () => {
     return getTotalBalanceUSD() * usdToNgn;
   };
 
+  const getTotalsByCurrency = () => {
+    const totals: Record<string, number> = {};
+    const wallets = walletData?.wallets || [];
+    for (const w of wallets) {
+      const currency = (w.currency || w.cryptoType || '').toUpperCase();
+      const raw = w?.availableBalance ?? w?.balance ?? 0;
+      const amt = typeof raw === 'number' ? raw : parseFloat(raw);
+      if (!currency || !Number.isFinite(amt)) continue;
+      totals[currency] = (totals[currency] || 0) + amt;
+    }
+    return totals;
+  };
+
   const createDefaultWallets = async () => {
     if (isCreatingWallets) {
       console.log('🔄 Wallet creation already in progress, skipping...');
@@ -218,6 +232,8 @@ const Wallet = () => {
       <Header />
       
       <main className="flex-1 container mx-auto px-4 py-4 max-w-4xl flex flex-col">
+        {/* KYC Verification Banner for new users */}
+        <KYCVerificationBanner variant="dashboard" />
         {/* Portfolio Value Banner */}
         <Card className="bg-gradient-to-r from-brand-blue via-brand-blue-light to-brand-blue-dark text-white border-0 shadow-xl mb-4">
           <CardContent className="p-6">
@@ -283,6 +299,30 @@ const Wallet = () => {
             onCreateWallets={createDefaultWallets}
             loading={loading}
           />
+          {/* Totals by currency + empty state */}
+          <div className="mt-4">
+            {(!walletData?.wallets || walletData.wallets.length === 0) ? (
+              <Card className="border-dashed border-2 border-gray-200 bg-white">
+                <CardContent className="p-6 text-center text-gray-600">
+                  No wallets yet. Click "Create wallets" to get started.
+                </CardContent>
+              </Card>
+            ) : (
+              <Card className="bg-white border-gray-200 shadow-sm">
+                <CardContent className="p-4">
+                  <div className="text-sm font-semibold text-gray-900 mb-2">Totals by Currency</div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    {Object.entries(getTotalsByCurrency()).map(([cur, amt]) => (
+                      <div key={cur} className="flex items-center justify-between border border-gray-100 rounded-md px-3 py-2 text-sm bg-gray-50">
+                        <div className="text-gray-700">{cur}</div>
+                        <div className="font-semibold text-gray-900">{showBalance ? amt.toLocaleString(undefined, { maximumFractionDigits: 8 }) : '***'}</div>
+                      </div>
+                    ))}
+                  </div>
+                </CardContent>
+              </Card>
+            )}
+          </div>
         </div>
 
         {/* Recent Transactions */}

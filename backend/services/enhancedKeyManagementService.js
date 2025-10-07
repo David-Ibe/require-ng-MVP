@@ -40,20 +40,7 @@ class EnhancedKeyManagementService {
       'LTC': { network: 'litecoin', coinType: 2, decimals: 8 },
       'BCH': { network: 'bitcoin_cash', coinType: 145, decimals: 8 },
       
-      // Other major cryptocurrencies
-      'SOL': { network: 'solana', coinType: 501, decimals: 9 },
-      'ADA': { network: 'cardano', coinType: 1815, decimals: 6 },
-      'DOT': { network: 'polkadot', coinType: 354, decimals: 10 },
-      'XRP': { network: 'ripple', coinType: 144, decimals: 6 },
-      'TRX': { network: 'tron', coinType: 195, decimals: 6 },
-      'XLM': { network: 'stellar', coinType: 148, decimals: 7 },
-      
-      // ERC-20 tokens
-      'USDT': { network: 'ethereum', coinType: 60, decimals: 6, isToken: true },
-      'USDC': { network: 'ethereum', coinType: 60, decimals: 6, isToken: true },
-      'LINK': { network: 'ethereum', coinType: 60, decimals: 18, isToken: true },
-      'UNI': { network: 'ethereum', coinType: 60, decimals: 18, isToken: true },
-      'AAVE': { network: 'ethereum', coinType: 60, decimals: 18, isToken: true }
+      // Removed unsupported cryptocurrencies: SOL, ADA, DOT, XRP, XLM, USDT, USDC, LINK, UNI, AAVE
     };
   }
 
@@ -169,15 +156,34 @@ class EnhancedKeyManagementService {
   }
 
   /**
-   * Generate Bitcoin address
+   * Generate Bitcoin/Litecoin address
    */
   generateBitcoinAddress(mnemonic, derivationPath, network) {
     const seed = bip39.mnemonicToSeedSync(mnemonic);
     const hdkey = HDKey.fromMasterSeed(seed);
     const wallet = hdkey.derive(derivationPath);
     
-    const networkConfig = network === 'mainnet' ? bitcoin.networks.bitcoin : bitcoin.networks.testnet;
-    const { address } = bitcoin.payments.p2wpkh({
+    let networkConfig;
+    if (network === 'litecoin') {
+      // Litecoin uses different network parameters
+      networkConfig = {
+        messagePrefix: '\x19Litecoin Signed Message:\n',
+        bech32: 'ltc',
+        bip32: {
+          public: 0x0488b21e,
+          private: 0x0488ade4
+        },
+        pubKeyHash: 0x30,
+        scriptHash: 0x32,
+        wif: 0xb0
+      };
+    } else {
+      // Bitcoin network
+      networkConfig = network === 'mainnet' ? bitcoin.networks.bitcoin : bitcoin.networks.testnet;
+    }
+    
+    // Use P2PKH for Litecoin (simpler and more widely supported)
+    const { address } = bitcoin.payments.p2pkh({
       pubkey: wallet.publicKey,
       network: networkConfig
     });

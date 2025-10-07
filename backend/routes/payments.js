@@ -151,6 +151,14 @@ router.post('/initialize', auth, async (req, res) => {
       }
     };
 
+    // Guard: Ensure provider keys exist
+    if (paymentMethod?.includes('paystack') && !PAYSTACK_SECRET_KEY) {
+      return res.status(503).json({ success: false, code: 'PAYMENT_CONFIG_MISSING', message: 'Paystack secret key is not configured. Set PAYSTACK_SECRET_KEY in the backend environment.' });
+    }
+    if (paymentMethod?.includes('flutterwave') && !FLUTTERWAVE_SECRET_KEY) {
+      return res.status(503).json({ success: false, code: 'PAYMENT_CONFIG_MISSING', message: 'Flutterwave secret key is not configured. Set FLUTTERWAVE_SECRET_KEY in the backend environment.' });
+    }
+
     let paymentResult;
 
     // Initialize payment based on method
@@ -202,6 +210,14 @@ router.post('/verify', auth, async (req, res) => {
       });
     }
 
+    // Guard: Ensure provider keys exist
+    if (paymentMethod?.includes('paystack') && !PAYSTACK_SECRET_KEY) {
+      return res.status(503).json({ success: false, code: 'PAYMENT_CONFIG_MISSING', message: 'Paystack secret key is not configured. Set PAYSTACK_SECRET_KEY in the backend environment.' });
+    }
+    if (paymentMethod?.includes('flutterwave') && !FLUTTERWAVE_SECRET_KEY) {
+      return res.status(503).json({ success: false, code: 'PAYMENT_CONFIG_MISSING', message: 'Flutterwave secret key is not configured. Set FLUTTERWAVE_SECRET_KEY in the backend environment.' });
+    }
+
     let verificationResult;
 
     if (paymentMethod.includes('paystack')) {
@@ -217,6 +233,27 @@ router.post('/verify', auth, async (req, res) => {
     }
 
     if (verificationResult.success) {
+      // After successful verification, record NGN ledger entry so it appears in transactions
+      try {
+        const userId = req.user.id;
+        const amount = Number(verificationResult.data?.amount || 0);
+        const metadata = verificationResult.data?.metadata || {};
+        // Ensure ngn_transactions table exists and insert a completed onramp
+        await paymentService.ensureNgnLedger?.(); // optional if you have helper
+        await require('../config/database').db('ngn_transactions').insert({
+          user_id: userId,
+          type: 'fiat_onramp',
+          amount: String(amount),
+          fee: '0',
+          source_transaction_id: reference,
+          created_at: new Date(),
+          status: 'completed',
+          metadata: JSON.stringify(metadata)
+        }).catch(() => {});
+      } catch (e) {
+        logger.warn('Failed to persist NGN ledger after verification:', e.message);
+      }
+
       res.json({
         success: true,
         message: 'Payment verified successfully',

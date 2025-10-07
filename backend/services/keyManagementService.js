@@ -54,6 +54,9 @@ class KeyManagementService {
         case 'bitcoin':
           walletData = await this.generateBitcoinWallet();
           break;
+        case 'litecoin':
+          walletData = await this.generateLitecoinWallet();
+          break;
         case 'tron':
           walletData = await this.generateTronWallet();
           break;
@@ -162,6 +165,8 @@ class KeyManagementService {
           return await this.signEVMTransaction(transaction, privateKey);
         case 'bitcoin':
           return await this.signBitcoinTransaction(transaction, privateKey);
+        case 'litecoin':
+          return await this.signLitecoinTransaction(transaction, privateKey);
         case 'tron':
           return await this.signTronTransaction(transaction, privateKey);
         default:
@@ -259,6 +264,8 @@ class KeyManagementService {
           return await this.deriveEVMPrivateKey(seedPhrase);
         case 'bitcoin':
           return await this.deriveBitcoinPrivateKey(seedPhrase);
+        case 'litecoin':
+          return await this.deriveLitecoinPrivateKey(seedPhrase);
         case 'tron':
           return await this.deriveTronPrivateKey(seedPhrase);
         default:
@@ -304,6 +311,26 @@ class KeyManagementService {
     } catch (error) {
       logger.error('Bitcoin wallet generation failed:', error);
       throw new Error('Failed to generate Bitcoin wallet');
+    }
+  }
+
+  /**
+   * Generate Litecoin wallet
+   */
+  async generateLitecoinWallet() {
+    try {
+      // Use a proper Litecoin library in production
+      const privateKey = crypto.randomBytes(32);
+      const address = 'L' + crypto.randomBytes(20).toString('hex');
+      
+      return {
+        address: address,
+        privateKey: privateKey.toString('hex'),
+        mnemonic: this.generateSecureSeed()
+      };
+    } catch (error) {
+      logger.error('Litecoin wallet generation failed:', error);
+      throw new Error('Failed to generate Litecoin wallet');
     }
   }
 
@@ -412,6 +439,17 @@ class KeyManagementService {
     }
   }
 
+  async deriveLitecoinPrivateKey(seedPhrase) {
+    try {
+      // In production, use proper BIP32/BIP44 derivation for Litecoin
+      const hash = crypto.createHash('sha256').update(seedPhrase + 'LTC').digest();
+      return hash.toString('hex');
+    } catch (error) {
+      logger.error('Litecoin private key derivation failed:', error);
+      throw new Error('Failed to derive Litecoin private key');
+    }
+  }
+
   /**
    * Derive TRON private key from seed
    */
@@ -453,17 +491,14 @@ class KeyManagementService {
     }
   }
 
-  /**
-   * Sign TRON transaction
-   */
-  async signTronTransaction(transaction, privateKey) {
+  async signLitecoinTransaction(transaction, privateKey) {
     try {
-      // In production, use proper TRON transaction signing
+      // In production, use proper Litecoin transaction signing
       const signature = crypto.createHmac('sha256', privateKey).update(JSON.stringify(transaction)).digest('hex');
       return signature;
     } catch (error) {
-      logger.error('TRON transaction signing failed:', error);
-      throw new Error('Failed to sign TRON transaction');
+      logger.error('Litecoin transaction signing failed:', error);
+      throw new Error('Failed to sign Litecoin transaction');
     }
   }
 
@@ -474,22 +509,11 @@ class KeyManagementService {
     const configs = {
       'BTC': { network: 'bitcoin' },
       'ETH': { network: 'ethereum' },
-      'TRX': { network: 'tron' },
       'BNB': { network: 'bsc' },
-      'USDC': { network: 'ethereum' },
-      'USDC-ETH': { network: 'ethereum' },
-      'USDC-BSC': { network: 'bsc' },
-      'USDC-TRON': { network: 'tron' },
-      'USDC-BTC': { network: 'bitcoin' },
       'USDT': { network: 'ethereum' },
-      'USDT-ETH': { network: 'ethereum' },
-      'USDT-BSC': { network: 'bsc' },
-      'USDT-TRON': { network: 'tron' },
-      'DAI': { network: 'ethereum' },
-      'BUSD': { network: 'bsc' },
-      'XLM': { network: 'stellar' },
+      'SOL': { network: 'solana' },
       'XRP': { network: 'ripple' },
-      'SOL': { network: 'solana' }
+      'LTC': { network: 'litecoin' }
     };
     
     return configs[cryptoType];

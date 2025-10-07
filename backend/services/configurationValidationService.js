@@ -374,22 +374,24 @@ class ConfigurationValidationService {
         }),
         
         blockchain: Joi.object({
+          // Only require RPC URLs for supported cryptocurrencies
           ETHEREUM_RPC_URL: Joi.string().uri().required(),
           BSC_RPC_URL: Joi.string().uri().required(),
-          POLYGON_RPC_URL: Joi.string().uri().required(),
-          ARBITRUM_RPC_URL: Joi.string().uri().required(),
-          OPTIMISM_RPC_URL: Joi.string().uri().required(),
-          BASE_RPC_URL: Joi.string().uri().required(),
-          LINEA_RPC_URL: Joi.string().uri().required(),
-          AVALANCHE_RPC_URL: Joi.string().uri().required(),
-          CELO_RPC_URL: Joi.string().uri().required(),
-          ZKSYNC_RPC_URL: Joi.string().uri().required(),
-          MANTLE_RPC_URL: Joi.string().uri().required(),
-          OPBNB_RPC_URL: Joi.string().uri().required(),
-          SCROLL_RPC_URL: Joi.string().uri().required(),
-          SEI_RPC_URL: Joi.string().uri().required(),
-          SWELLCHAIN_RPC_URL: Joi.string().uri().required(),
-          UNICHAIN_RPC_URL: Joi.string().uri().required()
+          // Optional RPC URLs for other chains (not required)
+          POLYGON_RPC_URL: Joi.string().uri().optional(),
+          ARBITRUM_RPC_URL: Joi.string().uri().optional(),
+          OPTIMISM_RPC_URL: Joi.string().uri().optional(),
+          BASE_RPC_URL: Joi.string().uri().optional(),
+          LINEA_RPC_URL: Joi.string().uri().optional(),
+          AVALANCHE_RPC_URL: Joi.string().uri().optional(),
+          CELO_RPC_URL: Joi.string().uri().optional(),
+          ZKSYNC_RPC_URL: Joi.string().uri().optional(),
+          MANTLE_RPC_URL: Joi.string().uri().optional(),
+          OPBNB_RPC_URL: Joi.string().uri().optional(),
+          SCROLL_RPC_URL: Joi.string().uri().optional(),
+          SEI_RPC_URL: Joi.string().uri().optional(),
+          SWELLCHAIN_RPC_URL: Joi.string().uri().optional(),
+          UNICHAIN_RPC_URL: Joi.string().uri().optional()
         }),
         
         payments: Joi.object({

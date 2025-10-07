@@ -1,1 +1,84 @@
-{"wallets": []}
+{
+  "wallets": [
+    {
+      "id": 1,
+      "userId": 2,
+      "currency": "NGN",
+      "name": "Nigerian Naira",
+      "network": "fiat",
+      "address": "307DF5B058",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-30T11:55:22.042Z",
+      "updatedAt": "2025-09-30T11:55:22.042Z"
+    },
+    {
+      "id": 2,
+      "userId": 2,
+      "currency": "BTC",
+      "name": "Bitcoin",
+      "network": "bitcoin",
+      "address": "1A1zP1eP5QGefi2DMPTfTL5SLmv7DivfNa",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-30T11:55:22.099Z",
+      "updatedAt": "2025-09-30T11:55:22.099Z",
+      "note": "DEMO ADDRESS - Generate real addresses via backend/services/enhancedKeyManagementService.js"
+    },
+    {
+      "id": 3,
+      "userId": 2,
+      "currency": "ETH",
+      "name": "Ethereum",
+      "network": "ethereum",
+      "address": "0xdb939eaB1Bb35B9b177938F95e7Cced8c089E8bE",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-30T11:55:22.183Z",
+      "updatedAt": "2025-09-30T11:55:22.183Z"
+    },
+    {
+      "id": 4,
+      "userId": 2,
+      "currency": "BNB",
+      "name": "BNB Smart Chain",
+      "network": "bsc",
+      "address": "0xfafA3EC23732445587C3115aEf13E32FCC5b2971",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-30T11:55:22.200Z",
+      "updatedAt": "2025-09-30T11:55:22.200Z"
+    },
+    {
+      "id": 5,
+      "userId": 2,
+      "currency": "USDT",
+      "name": "Tether USD",
+      "network": "ethereum",
+      "address": "0xD78b12fa38304e35392cdB86db6854Ea2feb8772",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-30T11:55:22.216Z",
+      "updatedAt": "2025-09-30T11:55:22.216Z"
+    },
+    {
+      "id": 6,
+      "userId": 2,
+      "currency": "USDC",
+      "name": "USD Coin",
+      "network": "ethereum",
+      "address": "0x285bc8E1aBf1cC2eE49a9b7838DFA1D5387F19B2",
+      "balance": 0,
+      "availableBalance": 0,
+      "balanceUSD": 0,
+      "createdAt": "2025-09-30T11:55:22.230Z",
+      "updatedAt": "2025-09-30T11:55:22.230Z"
+    }
+  ],
+  "nextId": 7
+}

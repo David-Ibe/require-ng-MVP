@@ -1,4 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import { FEATURE_FLAGS } from '@/config/featureFlags';
+import { CRYPTO_CONFIG } from '@/config/crypto';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
@@ -19,35 +21,30 @@ const SwapCrypto = () => {
   const { user } = useAuth();
   const { getCryptoPrice } = useRealTimeRates();
   
-  const [fromCrypto, setFromCrypto] = useState('BTC');
-  const [toCrypto, setToCrypto] = useState('ETH');
+  const [fromCrypto, setFromCrypto] = useState('');
+  const [toCrypto, setToCrypto] = useState('');
   const [userWallets, setUserWallets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [swapAmount, setSwapAmount] = useState('');
   const [swapLoading, setSwapLoading] = useState(false);
   const [activeSelector, setActiveSelector] = useState<'from' | 'to' | null>(null);
-  const [walletCreationAttempts, setWalletCreationAttempts] = useState(0);
 
   // Supported cryptocurrencies - clean, focused list
-  const supportedCryptocurrencies = [
-    { symbol: 'BTC', name: 'Bitcoin', network: 'Bitcoin', color: 'orange' },
-    { symbol: 'ETH', name: 'Ethereum', network: 'Ethereum', color: 'blue' },
-    { symbol: 'USDT', name: 'Tether', network: 'ERC-20', color: 'green' },
-    { symbol: 'USDC', name: 'USD Coin', network: 'ERC-20', color: 'blue' },
-    { symbol: 'BNB', name: 'BNB', network: 'BSC', color: 'yellow' },
-    { symbol: 'SOL', name: 'Solana', network: 'Solana', color: 'purple' },
-    { symbol: 'ADA', name: 'Cardano', network: 'Cardano', color: 'blue' },
-    { symbol: 'DOT', name: 'Polkadot', network: 'Polkadot', color: 'pink' },
-    { symbol: 'MATIC', name: 'Polygon', network: 'Polygon', color: 'purple' },
-    { symbol: 'AVAX', name: 'Avalanche', network: 'Avalanche', color: 'red' }
-  ];
+  const supportedCryptocurrencies = useMemo(() => {
+    return Object.values(CRYPTO_CONFIG).filter(crypto => {
+      const flagKey = `enable${crypto.symbol}` as keyof typeof FEATURE_FLAGS;
+      return FEATURE_FLAGS[flagKey];
+    });
+  }, []);
 
   // Filtered cryptocurrencies based on search
-  const filteredCryptocurrencies = supportedCryptocurrencies.filter(crypto => 
-    crypto.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    crypto.symbol.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredCryptocurrencies = useMemo(() => {
+    return supportedCryptocurrencies.filter(crypto =>
+      crypto.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      crypto.symbol.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [supportedCryptocurrencies, searchTerm]);
 
   // Load user wallets
   const loadUserWallets = async () => {
@@ -63,26 +60,6 @@ const SwapCrypto = () => {
         setUserWallets(wallets);
         console.log('✅ Loaded wallets:', wallets);
         
-        // Check if we need to create default wallets (only once)
-        const walletsWithoutAddresses = wallets.filter(wallet => !wallet.walletAddress);
-        const needsDefaultWallets = wallets.length === 0 || walletsWithoutAddresses.length > 0;
-        
-        if (needsDefaultWallets && walletCreationAttempts === 0) {
-          console.log('🔄 No wallets or wallets without addresses found, creating default wallets...');
-          console.log('🔄 Attempt:', walletCreationAttempts + 1, 'of 1');
-          await createDefaultWallets();
-          // After creating wallets, reload the wallet data
-          const updatedWalletResponse = await walletAPI.getMe();
-          if (updatedWalletResponse.data?.success) {
-            const updatedWallets = updatedWalletResponse.data.data?.wallets || [];
-            setUserWallets(updatedWallets);
-            console.log('✅ Wallet data updated after creation:', updatedWallets);
-          }
-        } else if (walletCreationAttempts > 0) {
-          console.log('⚠️ Wallet creation already attempted. Skipping to prevent infinite loop.');
-        } else if (wallets.length > 0 && walletsWithoutAddresses.length === 0) {
-          console.log('✅ All wallets have addresses. No creation needed.');
-        }
       }
     } catch (error) {
       console.error('❌ Error loading wallets:', error);
@@ -92,34 +69,6 @@ const SwapCrypto = () => {
     }
   };
 
-  const createDefaultWallets = async () => {
-    try {
-      setWalletCreationAttempts(prev => prev + 1);
-      console.log('🔄 Creating default wallets...');
-      const response = await walletAPI.createDefaults();
-      
-      if (response.data?.success) {
-        console.log('✅ Default wallets created:', response.data.data?.wallets);
-        const createdCount = response.data.data?.walletsCreated || 0;
-        
-        // Only show notification if wallets were actually created
-        if (createdCount > 0) {
-          toast.success(`Created ${createdCount} wallets successfully!`);
-        } else {
-          console.log('ℹ️ No new wallets created (they already exist)');
-        }
-        
-        // Don't reload wallets here to prevent infinite loop
-        // The wallets will be loaded on next component mount or manual refresh
-      } else {
-        console.log('❌ Wallet creation failed:', response.data);
-        // Don't show error notification - this is expected when wallets already exist
-      }
-    } catch (error) {
-      console.error('❌ Error creating default wallets:', error);
-      // Don't show error notification - wallet creation is optional
-    }
-  };
 
   useEffect(() => {
     if (user) {
@@ -211,35 +160,36 @@ const SwapCrypto = () => {
   const toPrice = getCryptoPrice(toCrypto) || 0;
   
   const swapRate = fromPrice && toPrice ? fromPrice / toPrice : 0;
-  const estimatedReceive = swapAmount && swapRate ? (parseFloat(swapAmount) * swapRate * 0.995).toFixed(6) : '0'; // 0.5% fee
-  const fee = swapAmount ? (parseFloat(swapAmount) * 0.005).toFixed(6) : '0'; // 0.5% fee
+  // Fee calculation should come from backend configuration
+  const estimatedReceive = swapAmount && swapRate ? (parseFloat(swapAmount) * swapRate * 0.995).toFixed(6) : '0';
+  const fee = swapAmount ? (parseFloat(swapAmount) * 0.005).toFixed(6) : '0';
   const usdValue = swapAmount && fromPrice ? (parseFloat(swapAmount) * fromPrice).toFixed(2) : '0.00';
 
   return (
     <div className="min-h-screen bg-gray-50">
       <Header />
       <main className="max-w-6xl mx-auto px-6 py-8">
-        {/* Header */}
-        <div className="flex items-center mb-8">
+        {/* Clean Header */}
+        <div className="mb-8">
           <Button
-            onClick={() => navigate('/dashboard')}
-            variant="ghost"
-            className="mr-4 p-2 hover:bg-gray-100 rounded-full"
+            onClick={() => navigate(-1)}
+            variant="outline"
+            className="mb-6 p-2 h-auto font-semibold rounded-lg border border-gray-400 text-gray-900 hover:text-blue-800 hover:border-blue-500 hover:bg-blue-50"
           >
-            <ArrowLeft className="h-5 w-5 text-gray-600" />
+            <ArrowLeft className="h-4 w-4 mr-2 text-gray-800" />
+            Back
           </Button>
-          <div>
-            <h1 className="text-3xl font-bold text-gray-900">Swap Crypto</h1>
-            <p className="text-gray-600 mt-1">Exchange between different cryptocurrencies</p>
+          <div className="mb-6">
+            <h1 className="text-2xl font-semibold text-gray-900 mb-2">Swap Crypto</h1>
+            <p className="text-gray-600">Exchange between different cryptocurrencies</p>
           </div>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
           {/* Left Column - Asset Selection */}
           <div className="lg:col-span-1">
-            <Card className="bg-white border-gray-200 shadow-sm">
-              <CardContent className="p-6">
-                <h2 className="text-xl font-semibold mb-4 text-gray-900">Select Assets</h2>
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+              <h2 className="text-lg font-semibold mb-4 text-gray-900">Select Assets</h2>
                 
                 {/* From Asset */}
                 <div className="mb-6">
@@ -356,15 +306,13 @@ const SwapCrypto = () => {
                     </div>
                   </div>
                 )}
-              </CardContent>
-            </Card>
+            </div>
           </div>
 
           {/* Right Column - Swap Details */}
           <div className="lg:col-span-2">
-            <Card className="bg-white border-gray-200 shadow-sm">
-              <CardContent className="p-6">
-                <h2 className="text-xl font-semibold mb-6 text-gray-900">Swap Details</h2>
+            <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+              <h2 className="text-lg font-semibold mb-6 text-gray-900">Swap Details</h2>
 
                 {/* Amount Input */}
                 <div className="mb-6">
@@ -384,8 +332,9 @@ const SwapCrypto = () => {
                     {fromWallet && (
                       <Button
                         onClick={() => setSwapAmount(fromWallet.balance.toString())}
-                        variant="ghost"
-                        className="absolute right-2 top-2 text-blue-600 hover:text-blue-700 text-sm"
+                        variant="outline"
+                        size="sm"
+                        className="absolute right-2 top-2 text-xs border-gray-300 text-gray-700 hover:border-blue-500 hover:text-blue-700 hover:bg-blue-50"
                       >
                         Max
                       </Button>
@@ -440,7 +389,7 @@ const SwapCrypto = () => {
                 {/* Swap Button */}
                 <Button
                   onClick={swapCrypto}
-                  disabled={!swapAmount || swapLoading || loading}
+                  disabled={!swapAmount || !fromCrypto || !toCrypto || swapLoading || loading}
                   className="w-full bg-purple-600 hover:bg-purple-700 text-white py-4 text-lg font-semibold"
                 >
                   {swapLoading ? (
@@ -462,8 +411,7 @@ const SwapCrypto = () => {
                     Swaps are processed instantly with real-time rates
                   </p>
                 </div>
-              </CardContent>
-            </Card>
+            </div>
           </div>
         </div>
       </main>

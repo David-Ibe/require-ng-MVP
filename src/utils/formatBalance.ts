@@ -29,19 +29,12 @@ export const formatBalance = (balance: number | undefined | null, currency: stri
   } else if (currency === 'ETH') {
     // For ETH, show up to 6 decimals but remove trailing zeros
     return `${parseFloat(safeBalance.toFixed(6))} ETH`;
-  } else if (currency === 'BNB' || currency === 'SOL' || currency === 'DOT' || currency === 'MATIC' || currency === 'AVAX') {
+  } else if (currency === 'BNB') {
     // For major altcoins, show up to 4 decimals but remove trailing zeros
     if (safeBalance >= 1) {
       return `${safeBalance.toFixed(2)} ${currency}`;
     } else {
       return `${parseFloat(safeBalance.toFixed(4))} ${currency}`;
-    }
-  } else if (currency === 'ADA') {
-    // For ADA, show 2 decimals or more if needed
-    if (safeBalance >= 1) {
-      return `${safeBalance.toFixed(2)} ADA`;
-    } else {
-      return `${parseFloat(safeBalance.toFixed(4))} ADA`;
     }
   } else {
     // For other currencies, smart formatting

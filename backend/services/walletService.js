@@ -4,6 +4,7 @@ const { ethers } = require('ethers');
 const { db: knex } = require('../config/database');
 const logger = require('../utils/logger');
 const blockchain = require('./blockchain');
+const rpcProviderService = require('./rpcProviderService');
 const KeyManagementService = require('./keyManagementService');
 const InputSanitizationService = require('./inputSanitizationService');
 const SecureLoggingService = require('./secureLoggingService');
@@ -19,16 +20,16 @@ class WalletService {
     this.secureLogger = new SecureLoggingService();
     this.errorHandler = new ErrorHandlingService();
     
-    // Initialize providers with fallback
+    // Initialize providers using RPC provider service
     try {
-      this.ethereumProvider = new ethers.JsonRpcProvider('https://eth.llamarpc.com');
+      this.ethereumProvider = rpcProviderService.getEthereumProvider();
     } catch (error) {
       logger.warn('Failed to initialize Ethereum provider, using fallback');
       this.ethereumProvider = null;
     }
 
     try {
-      this.bscProvider = new ethers.JsonRpcProvider('https://bsc-dataseed1.binance.org/');
+      this.bscProvider = rpcProviderService.getBSCProvider();
     } catch (error) {
       logger.warn('Failed to initialize BSC provider, using fallback');
       this.bscProvider = null;
@@ -36,7 +37,7 @@ class WalletService {
 
     // Initialize additional EVM network providers
     try {
-      this.polygonProvider = new ethers.JsonRpcProvider('https://polygon-rpc.com/');
+      this.polygonProvider = rpcProviderService.getPolygonProvider();
     } catch (error) {
       logger.warn('Failed to initialize Polygon provider, using fallback');
       this.polygonProvider = null;
@@ -159,7 +160,11 @@ class WalletService {
       this.unichainProvider = null;
     }
 
-    // Enhanced supported cryptocurrencies configuration with multi-network support
+    // MVP allowlists
+    this.allowedCryptoTypes = ['BTC', 'ETH', 'BNB', 'USDT', 'SOL', 'XRP', 'LTC'];
+    this.allowedFiatTypes = ['NGN', 'USD'];
+
+    // Enhanced supported cryptocurrencies configuration - only the 7 desired cryptocurrencies
     this.supportedCryptos = {
       // Bitcoin
       BTC: {
@@ -187,19 +192,6 @@ class WalletService {
         type: 'crypto'
       },
       
-      // TRON
-      TRX: {
-        name: 'TRON',
-        symbol: 'TRX',
-        decimals: 6,
-        network: 'tron',
-        contractAddress: null,
-        displayName: 'TRON (TRX)',
-        icon: '⚡',
-        color: 'bg-red-100 text-red-800',
-        type: 'crypto'
-      },
-      
       // Binance Coin
       BNB: {
         name: 'Binance Coin',
@@ -213,251 +205,17 @@ class WalletService {
         type: 'crypto'
       },
       
-      // USDC on Ethereum
-      'USDC-ETH': {
-        name: 'USD Coin (Ethereum)',
-        symbol: 'USDC',
-        decimals: 6,
-        network: 'ethereum',
-        contractAddress: '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48',
-        displayName: 'USDC (ETH)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-      
-      // USDC on BSC
-      'USDC-BSC': {
-        name: 'USD Coin (BSC)',
-        symbol: 'USDC',
-        decimals: 18,
-        network: 'bsc',
-        contractAddress: '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d',
-        displayName: 'USDC (BSC)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-      
-      // USDC on TRON
-      'USDC-TRON': {
-        name: 'USD Coin (TRON)',
-        symbol: 'USDC',
-        decimals: 6,
-        network: 'tron',
-        contractAddress: 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8',
-        displayName: 'USDC (TRON)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-      
-      // USDC on Bitcoin (wrapped)
-      'USDC-BTC': {
-        name: 'USD Coin (Bitcoin)',
-        symbol: 'USDC',
-        decimals: 8,
-        network: 'bitcoin',
-        contractAddress: null, // Wrapped USDC on Bitcoin
-        displayName: 'USDC (BTC)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-      
       // USDT on Ethereum
-      'USDT-ETH': {
-        name: 'Tether (Ethereum)',
+      USDT: {
+        name: 'Tether',
         symbol: 'USDT',
         decimals: 6,
         network: 'ethereum',
         contractAddress: '0xdAC17F958D2ee523a2206206994597C13D831ec7',
-        displayName: 'USDT (ETH)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
+        displayName: 'Tether (USDT)',
+        icon: '₮',
+        color: 'bg-emerald-100 text-emerald-800',
         type: 'stablecoin'
-      },
-      
-      // USDT on BSC
-      'USDT-BSC': {
-        name: 'Tether (BSC)',
-        symbol: 'USDT',
-        decimals: 18,
-        network: 'bsc',
-        contractAddress: '0x55d398326f99059fF775485246999027B3197955',
-        displayName: 'USDT (BSC)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'stablecoin'
-      },
-      
-      // USDT on TRON
-      'USDT-TRON': {
-        name: 'Tether (TRON)',
-        symbol: 'USDT',
-        decimals: 6,
-        network: 'tron',
-        contractAddress: 'TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t',
-        displayName: 'USDT (TRON)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'stablecoin'
-      },
-
-      // USDC on Polygon
-      'USDC-POLYGON': {
-        name: 'USD Coin (Polygon)',
-        symbol: 'USDC',
-        decimals: 6,
-        network: 'polygon',
-        contractAddress: '0x2791Bca1f2de4661ED88A30C99A7a9449Aa84174',
-        displayName: 'USDC (POLYGON)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-
-      // USDC on Arbitrum
-      'USDC-ARBITRUM': {
-        name: 'USD Coin (Arbitrum)',
-        symbol: 'USDC',
-        decimals: 6,
-        network: 'arbitrum',
-        contractAddress: '0xFF970A61A04b1cA14834A43f5dE4533eBDDB5CC8',
-        displayName: 'USDC (ARBITRUM)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-
-      // USDC on Optimism
-      'USDC-OPTIMISM': {
-        name: 'USD Coin (Optimism)',
-        symbol: 'USDC',
-        decimals: 6,
-        network: 'optimism',
-        contractAddress: '0x7F5c764cBc14f9669B88837ca1490cCa17c31607',
-        displayName: 'USDC (OPTIMISM)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-
-      // USDC on Base
-      'USDC-BASE': {
-        name: 'USD Coin (Base)',
-        symbol: 'USDC',
-        decimals: 6,
-        network: 'base',
-        contractAddress: '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913',
-        displayName: 'USDC (BASE)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-
-      // USDC on Avalanche
-      'USDC-AVALANCHE': {
-        name: 'USD Coin (Avalanche)',
-        symbol: 'USDC',
-        decimals: 6,
-        network: 'avalanche',
-        contractAddress: '0xB97EF9Ef8734C71904D8002F8b6Bc66Dd9c48a6E',
-        displayName: 'USDC (AVALANCHE)',
-        icon: '₵',
-        color: 'bg-green-100 text-green-800',
-        type: 'stablecoin'
-      },
-
-      // USDT on Polygon
-      'USDT-POLYGON': {
-        name: 'Tether (Polygon)',
-        symbol: 'USDT',
-        decimals: 6,
-        network: 'polygon',
-        contractAddress: '0xc2132D05D31c914a87C6611C10748AEb04B58e8F',
-        displayName: 'USDT (POLYGON)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'stablecoin'
-      },
-
-      // USDT on Arbitrum
-      'USDT-ARBITRUM': {
-        name: 'Tether (Arbitrum)',
-        symbol: 'USDT',
-        decimals: 6,
-        network: 'arbitrum',
-        contractAddress: '0xFd086bC7CD5C481DCC9C85ebE478A1C0b69FCbb9',
-        displayName: 'USDT (ARBITRUM)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'stablecoin'
-      },
-
-      // USDT on Optimism
-      'USDT-OPTIMISM': {
-        name: 'Tether (Optimism)',
-        symbol: 'USDT',
-        decimals: 6,
-        network: 'optimism',
-        contractAddress: '0x94b008aA00579c1307B0EF2c499aD98a8ce58e58',
-        displayName: 'USDT (OPTIMISM)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'stablecoin'
-      },
-
-      // USDT on Base
-      'USDT-BASE': {
-        name: 'Tether (Base)',
-        symbol: 'USDT',
-        decimals: 6,
-        network: 'base',
-        contractAddress: '0x50c5725949A6F0c72E6C4a641F24049A917DB0Cb',
-        displayName: 'USDT (BASE)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'stablecoin'
-      },
-
-      // USDT on Avalanche
-      'USDT-AVALANCHE': {
-        name: 'Tether (Avalanche)',
-        symbol: 'USDT',
-        decimals: 6,
-        network: 'avalanche',
-        contractAddress: '0x9702230A8Ea53601f5cD2dc00fDBc13d4dF4A8c7',
-        displayName: 'USDT (AVALANCHE)',
-        icon: '₿',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'stablecoin'
-      },
-      
-      // Stellar
-      XLM: {
-        name: 'Stellar',
-        symbol: 'XLM',
-        decimals: 7,
-        network: 'stellar',
-        contractAddress: null,
-        displayName: 'Stellar (XLM)',
-        icon: '★',
-        color: 'bg-purple-100 text-purple-800',
-        type: 'crypto'
-      },
-      
-      // Ripple
-      XRP: {
-        name: 'Ripple',
-        symbol: 'XRP',
-        decimals: 6,
-        network: 'ripple',
-        contractAddress: null,
-        displayName: 'Ripple (XRP)',
-        icon: '✕',
-        color: 'bg-gray-100 text-gray-800',
-        type: 'crypto'
       },
       
       // Solana
@@ -473,29 +231,16 @@ class WalletService {
         type: 'crypto'
       },
       
-      // Cardano
-      ADA: {
-        name: 'Cardano',
-        symbol: 'ADA',
+      // XRP
+      XRP: {
+        name: 'XRP',
+        symbol: 'XRP',
         decimals: 6,
-        network: 'cardano',
+        network: 'ripple',
         contractAddress: null,
-        displayName: 'Cardano (ADA)',
-        icon: '₳',
-        color: 'bg-blue-100 text-blue-800',
-        type: 'crypto'
-      },
-      
-      // Polkadot
-      DOT: {
-        name: 'Polkadot',
-        symbol: 'DOT',
-        decimals: 10,
-        network: 'polkadot',
-        contractAddress: null,
-        displayName: 'Polkadot (DOT)',
-        icon: '●',
-        color: 'bg-pink-100 text-pink-800',
+        displayName: 'XRP (XRP)',
+        icon: '✕',
+        color: 'bg-gray-100 text-gray-800',
         type: 'crypto'
       },
       
@@ -509,214 +254,6 @@ class WalletService {
         displayName: 'Litecoin (LTC)',
         icon: 'Ł',
         color: 'bg-gray-100 text-gray-800',
-        type: 'crypto'
-      },
-      
-      // Bitcoin Cash
-      BCH: {
-        name: 'Bitcoin Cash',
-        symbol: 'BCH',
-        decimals: 8,
-        network: 'bitcoin-cash',
-        contractAddress: null,
-        displayName: 'Bitcoin Cash (BCH)',
-        icon: '₿',
-        color: 'bg-green-100 text-green-800',
-        type: 'crypto'
-      },
-      
-      // EOS
-      EOS: {
-        name: 'EOS',
-        symbol: 'EOS',
-        decimals: 4,
-        network: 'eos',
-        contractAddress: null,
-        displayName: 'EOS (EOS)',
-        icon: 'E',
-        color: 'bg-purple-100 text-purple-800',
-        type: 'crypto'
-      },
-
-      // Polygon (MATIC)
-      MATIC: {
-        name: 'Polygon',
-        symbol: 'MATIC',
-        decimals: 18,
-        network: 'polygon',
-        contractAddress: null,
-        displayName: 'Polygon (MATIC)',
-        icon: '◊',
-        color: 'bg-purple-100 text-purple-800',
-        type: 'crypto'
-      },
-
-      // Arbitrum
-      ARB: {
-        name: 'Arbitrum',
-        symbol: 'ARB',
-        decimals: 18,
-        network: 'arbitrum',
-        contractAddress: null,
-        displayName: 'Arbitrum (ARB)',
-        icon: '◊',
-        color: 'bg-blue-100 text-blue-800',
-        type: 'crypto'
-      },
-
-      // Optimism
-      OP: {
-        name: 'Optimism',
-        symbol: 'OP',
-        decimals: 18,
-        network: 'optimism',
-        contractAddress: null,
-        displayName: 'Optimism (OP)',
-        icon: '◊',
-        color: 'bg-red-100 text-red-800',
-        type: 'crypto'
-      },
-
-      // Base
-      BASE: {
-        name: 'Base',
-        symbol: 'BASE',
-        decimals: 18,
-        network: 'base',
-        contractAddress: null,
-        displayName: 'Base (BASE)',
-        icon: '◊',
-        color: 'bg-blue-100 text-blue-800',
-        type: 'crypto'
-      },
-
-      // Linea
-      LINEA: {
-        name: 'Linea',
-        symbol: 'LINEA',
-        decimals: 18,
-        network: 'linea',
-        contractAddress: null,
-        displayName: 'Linea (LINEA)',
-        icon: '◊',
-        color: 'bg-blue-100 text-blue-800',
-        type: 'crypto'
-      },
-
-      // Avalanche
-      AVAX: {
-        name: 'Avalanche',
-        symbol: 'AVAX',
-        decimals: 18,
-        network: 'avalanche',
-        contractAddress: null,
-        displayName: 'Avalanche (AVAX)',
-        icon: '◊',
-        color: 'bg-red-100 text-red-800',
-        type: 'crypto'
-      },
-
-      // Celo
-      CELO: {
-        name: 'Celo',
-        symbol: 'CELO',
-        decimals: 18,
-        network: 'celo',
-        contractAddress: null,
-        displayName: 'Celo (CELO)',
-        icon: '◊',
-        color: 'bg-yellow-100 text-yellow-800',
-        type: 'crypto'
-      },
-
-      // ZKsync
-      ZKSYNC: {
-        name: 'ZKsync',
-        symbol: 'ZKSYNC',
-        decimals: 18,
-        network: 'zksync',
-        contractAddress: null,
-        displayName: 'ZKsync (ZKSYNC)',
-        icon: '◊',
-        color: 'bg-blue-100 text-blue-800',
-        type: 'crypto'
-      },
-
-      // Mantle
-      MANTLE: {
-        name: 'Mantle',
-        symbol: 'MANTLE',
-        decimals: 18,
-        network: 'mantle',
-        contractAddress: null,
-        displayName: 'Mantle (MANTLE)',
-        icon: '◊',
-        color: 'bg-green-100 text-green-800',
-        type: 'crypto'
-      },
-
-      // opBNB
-      OPBNB: {
-        name: 'opBNB',
-        symbol: 'OPBNB',
-        decimals: 18,
-        network: 'opbnb',
-        contractAddress: null,
-        displayName: 'opBNB (OPBNB)',
-        icon: '◊',
-        color: 'bg-yellow-100 text-yellow-800',
-        type: 'crypto'
-      },
-
-      // Scroll
-      SCROLL: {
-        name: 'Scroll',
-        symbol: 'SCROLL',
-        decimals: 18,
-        network: 'scroll',
-        contractAddress: null,
-        displayName: 'Scroll (SCROLL)',
-        icon: '◊',
-        color: 'bg-blue-100 text-blue-800',
-        type: 'crypto'
-      },
-
-      // Sei
-      SEI: {
-        name: 'Sei',
-        symbol: 'SEI',
-        decimals: 6,
-        network: 'sei',
-        contractAddress: null,
-        displayName: 'Sei (SEI)',
-        icon: '◊',
-        color: 'bg-purple-100 text-purple-800',
-        type: 'crypto'
-      },
-
-      // Swellchain
-      SWELLCHAIN: {
-        name: 'Swellchain',
-        symbol: 'SWELLCHAIN',
-        decimals: 18,
-        network: 'swellchain',
-        contractAddress: null,
-        displayName: 'Swellchain (SWELLCHAIN)',
-        icon: '◊',
-        color: 'bg-blue-100 text-blue-800',
-        type: 'crypto'
-      },
-
-      // Unichain
-      UNICHAIN: {
-        name: 'Unichain',
-        symbol: 'UNICHAIN',
-        decimals: 18,
-        network: 'unichain',
-        contractAddress: null,
-        displayName: 'Unichain (UNICHAIN)',
-        icon: '◊',
-        color: 'bg-green-100 text-green-800',
         type: 'crypto'
       }
     };
@@ -802,7 +339,7 @@ class WalletService {
       }
     };
 
-    // Combined assets (crypto + fiat)
+    // Combined assets (crypto + fiat) - will be filtered by allowlists in getters
     this.supportedAssets = {
       ...this.supportedCryptos,
       ...this.supportedFiat
@@ -840,7 +377,7 @@ class WalletService {
    * Creates wallets for crypto and fiat currencies
    */
   async createDefaultWallets(userId) {
-    const defaultCryptos = ['BTC', 'ETH', 'TRX', 'BNB', 'USDC-ETH', 'USDC-BSC', 'USDC-TRON', 'USDC-BTC'];
+    const defaultCryptos = this.allowedCryptoTypes;
     const createdWallets = [];
 
     try {
@@ -973,36 +510,6 @@ class WalletService {
     }
   }
 
-  /**
-   * Generate TRON wallet
-   */
-  async generateTronWallet() {
-    try {
-      // Generate mock TRON address with 34 chars starting with 'T' (dev placeholder)
-      const base = crypto.randomBytes(25).toString('base64').replace(/[^A-Za-z0-9]/g, '');
-      const addr = ('T' + base).slice(0, 34);
-      const mockAddress = addr.padEnd(34, 'X');
-      const mockPrivateKey = crypto.randomBytes(32).toString('hex');
-      
-      return {
-        address: mockAddress,
-        privateKey: mockPrivateKey,
-        hexAddress: mockAddress
-      };
-    } catch (error) {
-      logger.error('TRON wallet generation failed:', error);
-      // Fallback
-      const base = crypto.randomBytes(25).toString('base64').replace(/[^A-Za-z0-9]/g, '');
-      const addr = ('T' + base).slice(0, 34);
-      const mockAddress = addr.padEnd(34, 'X');
-      const mockPrivateKey = crypto.randomBytes(32).toString('hex');
-      return {
-        address: mockAddress,
-        privateKey: mockPrivateKey,
-        hexAddress: mockAddress
-      };
-    }
-  }
 
   /**
    * Encrypt private key
@@ -1497,7 +1004,7 @@ class WalletService {
       
       // Try unified blockchain module first for EVM chains
       try {
-        const unified = await blockchain.getBalance(cryptoType, { ethereum: this.ethereumProvider, bsc: this.bscProvider }, address);
+        const unified = await blockchain.getBalance(cryptoType, { ethereum: this.ethereumProvider, bsc: this.bscProvider, polygon: this.polygonProvider }, address);
         if (typeof unified === 'string') return unified;
       } catch (unifiedError) {
         logger.warn(`Unified blockchain fetch failed for ${cryptoType}, trying direct methods:`, unifiedError.message);
@@ -1509,6 +1016,8 @@ class WalletService {
           return await this.fetchEthereumBalance(address, cryptoType);
         case 'bsc':
           return await this.fetchBSCBalance(address, cryptoType);
+        case 'polygon':
+          return await this.fetchPolygonBalance(address, cryptoType);
         case 'tron':
           return await this.fetchTronBalance(address, cryptoType);
         case 'bitcoin':
@@ -1534,13 +1043,6 @@ class WalletService {
       if (cryptoType === 'ETH') {
         const balance = await this.ethereumProvider.getBalance(address);
         return ethers.formatEther(balance);
-      } else if (cryptoType === 'USDC-ETH') {
-        // USDC contract on Ethereum
-        const contractAddress = '0xA0b86991c6218b36c1d19d4a2e9eb0ce3606eb48';
-        const abi = ['function balanceOf(address) view returns (uint256)'];
-        const contract = new ethers.Contract(contractAddress, abi, this.ethereumProvider);
-        const balance = await contract.balanceOf(address);
-        return ethers.formatUnits(balance, 6); // USDC has 6 decimals
       } else if (cryptoType === 'USDT-ETH') {
         // USDT contract on Ethereum
         const contractAddress = '0xdAC17F958D2ee523a2206206994597C13D831ec7';
@@ -1553,6 +1055,30 @@ class WalletService {
       return '0';
     } catch (error) {
       logger.error('Error fetching Ethereum balance:', error);
+      return '0';
+    }
+  }
+
+  /**
+   * Fetch Polygon balance
+   */
+  async fetchPolygonBalance(address, cryptoType) {
+    try {
+      if (!this.polygonProvider) {
+        throw new Error('Polygon provider not available');
+      }
+
+      if (cryptoType === 'USDT-POLYGON') {
+        const contractAddress = '0xc2132D05D31c914a87C6611C10748AEb04B58e8F';
+        const abi = ['function balanceOf(address) view returns (uint256)'];
+        const contract = new ethers.Contract(contractAddress, abi, this.polygonProvider);
+        const balance = await contract.balanceOf(address);
+        return ethers.formatUnits(balance, 6);
+      }
+
+      return '0';
+    } catch (error) {
+      logger.error('Error fetching Polygon balance:', error);
       return '0';
     }
   }
@@ -1572,15 +1098,6 @@ class WalletService {
         const balance = await this.bscProvider.getBalance(address);
         const formattedBalance = ethers.formatEther(balance);
         logger.info(`BNB balance for ${address}: ${formattedBalance}`);
-        return formattedBalance;
-      } else if (cryptoType === 'USDC-BSC') {
-        // USDC contract on BSC
-        const contractAddress = '0x8AC76a51cc950d9822D68b83fE1Ad97B32Cd580d';
-        const abi = ['function balanceOf(address) view returns (uint256)'];
-        const contract = new ethers.Contract(contractAddress, abi, this.bscProvider);
-        const balance = await contract.balanceOf(address);
-        const formattedBalance = ethers.formatUnits(balance, 18); // USDC on BSC has 18 decimals
-        logger.info(`USDC-BSC balance for ${address}: ${formattedBalance}`);
         return formattedBalance;
       } else if (cryptoType === 'USDT-BSC') {
         // USDT contract on BSC
@@ -1617,16 +1134,6 @@ class WalletService {
           const balance = data.data[0].balance || 0;
           return (balance / 1000000).toString(); // TRX has 6 decimals
         }
-      } else if (cryptoType === 'USDC-TRON') {
-        // Fetch USDC balance on TRON
-        const contractAddress = 'TEkxiTehnzSmSe2XqrBj4w32RUN966rdz8';
-        const response = await fetch(`${tronApiUrl}/v1/accounts/${address}/tokens/trc20/${contractAddress}`);
-        const data = await response.json();
-        
-        if (data.data && data.data[0]) {
-          const balance = data.data[0].balance || 0;
-          return (balance / 1000000).toString(); // USDC has 6 decimals
-        }
       }
       
       return '0';
@@ -1637,25 +1144,75 @@ class WalletService {
   }
 
   /**
-   * Fetch Bitcoin balance
+   * Fetch Bitcoin balance with multiple API fallbacks and rate limit handling
    */
   async fetchBitcoinBalance(address) {
     try {
-      // Use Bitcoin API to fetch real balance
-      const bitcoinApiUrl = 'https://blockstream.info/api';
-      
-      // Get address info
-      const response = await fetch(`${bitcoinApiUrl}/address/${address}`);
-      const data = await response.json();
-      
-      if (data.chain_stats) {
-        const received = data.chain_stats.funded_txo_sum || 0;
-        const spent = data.chain_stats.spent_txo_sum || 0;
-        const balance = (received - spent) / 100000000; // BTC has 8 decimals
-        return balance.toString();
+      // List of Bitcoin APIs with fallbacks
+      const apis = [
+        {
+          name: 'BlockCypher',
+          url: `https://api.blockcypher.com/v1/btc/main/addrs/${address}/balance`,
+          parse: (data) => data.balance / 100000000
+        },
+        {
+          name: 'Blockstream',
+          url: `https://blockstream.info/api/address/${address}`,
+          parse: (data) => {
+            if (data.chain_stats) {
+              const received = data.chain_stats.funded_txo_sum || 0;
+              const spent = data.chain_stats.spent_txo_sum || 0;
+              return (received - spent) / 100000000;
+            }
+            return 0;
+          }
+        },
+        {
+          name: 'Blockchain.info',
+          url: `https://blockchain.info/balance?active=${address}`,
+          parse: (data) => {
+            const addrData = data[address];
+            return addrData ? addrData.final_balance / 100000000 : 0;
+          }
+        }
+      ];
+
+      // Try each API until one works
+      for (const api of apis) {
+        try {
+          logger.info(`🔍 Trying ${api.name} API for BTC balance: ${address}`);
+          
+          const response = await fetch(api.url, {
+            headers: {
+              'User-Agent': 'Require.ng/1.0'
+            },
+            timeout: 10000 // 10 second timeout
+          });
+          
+          if (!response.ok) {
+            if (response.status === 429) {
+              logger.warn(`⚠️ Rate limited by ${api.name} API, trying next...`);
+              continue;
+            }
+            throw new Error(`HTTP ${response.status}`);
+          }
+          
+          const data = await response.json();
+          const balance = api.parse(data);
+          
+          logger.info(`✅ ${api.name} API success: ${balance} BTC`);
+          return balance.toString();
+          
+        } catch (error) {
+          logger.warn(`❌ ${api.name} API failed:`, error.message);
+          continue;
+        }
       }
       
+      // If all APIs fail, return 0
+      logger.error('❌ All Bitcoin APIs failed, returning 0 balance');
       return '0';
+      
     } catch (error) {
       logger.error('Error fetching Bitcoin balance:', error);
       return '0';
@@ -1666,7 +1223,9 @@ class WalletService {
    * Get supported cryptocurrencies
    */
   getSupportedCryptos() {
-    return Object.keys(this.supportedCryptos).map(symbol => ({
+    return Object.keys(this.supportedCryptos)
+      .filter(symbol => this.allowedCryptoTypes.includes(symbol))
+      .map(symbol => ({
       symbol,
       name: this.supportedCryptos[symbol].name,
       network: this.supportedCryptos[symbol].network,
@@ -1681,6 +1240,7 @@ class WalletService {
    * Get crypto configuration
    */
   getCryptoConfig(cryptoType) {
+    if (!this.allowedCryptoTypes.includes(cryptoType)) return undefined;
     return this.supportedCryptos[cryptoType];
   }
 
@@ -1690,7 +1250,6 @@ class WalletService {
   getProviderForCurrency(currency) {
     const providerMap = {
       ETH: this.providers.ethereum,
-      USDC: this.providers.ethereum,
       USDT: this.providers.ethereum,
       BNB: this.providers.bsc
     };
@@ -1751,7 +1310,6 @@ class WalletService {
         ETH: 0.00041,
         BNB: 0.0032,
         TRX: 12.5,
-        'USDC-ETH': 1,
         'USDT-ETH': 1
       };
     } catch (error) {
@@ -1939,7 +1497,9 @@ class WalletService {
    * Get supported fiat currencies
    */
   getSupportedFiat() {
-    return Object.keys(this.supportedFiat).map(symbol => ({
+    return Object.keys(this.supportedFiat)
+      .filter(symbol => this.allowedFiatTypes.includes(symbol))
+      .map(symbol => ({
       symbol,
       name: this.supportedFiat[symbol].name,
       decimals: this.supportedFiat[symbol].decimals,
@@ -1957,7 +1517,7 @@ class WalletService {
     return {
       crypto: this.getSupportedCryptos(),
       fiat: this.getSupportedFiat(),
-      total: Object.keys(this.supportedAssets).length
+      total: this.getSupportedCryptos().length + this.getSupportedFiat().length
     };
   }
 }

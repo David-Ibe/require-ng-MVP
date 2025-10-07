@@ -1,671 +1,375 @@
-const { db: knex } = require('../config/database');
+const knex = require('knex');
+const knexfile = require('../knexfile');
 const logger = require('../utils/logger');
-const SecureLoggingService = require('./secureLoggingService');
 
 /**
  * Database Optimization Service
- * Provides optimized database queries and performance monitoring
+ * Provides database performance monitoring and optimization
  */
 class DatabaseOptimizationService {
   constructor() {
-    this.secureLogger = new SecureLoggingService();
-    this.queryCache = new Map();
-    this.cacheTimeout = 5 * 60 * 1000; // 5 minutes
+    this.db = knex(knexfile.development);
+    this.performanceMetrics = {
+      slowQueries: [],
+      indexUsage: {},
+      tableStats: {},
+      connectionPool: {}
+    };
+    
+    // Start monitoring
+    this.startPerformanceMonitoring();
   }
-
+  
   /**
-   * Get user with optimized query
+   * Start performance monitoring
    */
-  async getUserById(userId, includeWallets = false) {
-    try {
-      const cacheKey = `user_${userId}_${includeWallets}`;
-      
-      // Check cache first
-      if (this.queryCache.has(cacheKey)) {
-        const cached = this.queryCache.get(cacheKey);
-        if (Date.now() - cached.timestamp < this.cacheTimeout) {
-          return cached.data;
-        }
-        this.queryCache.delete(cacheKey);
-      }
-
-      let query = knex('users')
-        .select('id', 'email', 'first_name', 'last_name', 'phone', 'kyc_status', 'is_active', 'balance', 'created_at', 'updated_at')
-        .where('id', userId)
-        .first();
-
-      if (includeWallets) {
-        query = knex('users')
-          .select(
-            'users.id',
-            'users.email',
-            'users.first_name',
-            'users.last_name',
-            'users.phone',
-            'users.kyc_status',
-            'users.is_active',
-            'users.balance',
-            'users.created_at',
-            'users.updated_at',
-            knex.raw(`json_agg(
-              CASE 
-                WHEN wallets.id IS NOT NULL 
-                THEN json_build_object(
-                  'id', wallets.id,
-                  'cryptoType', wallets.crypto_type,
-                  'address', wallets.address,
-                  'network', wallets.network,
-                  'balance', wallets.balance,
-                  'status', wallets.status,
-                  'createdAt', wallets.created_at,
-                  'updatedAt', wallets.updated_at
-                )
-                ELSE NULL
-              END
-            ) FILTER (WHERE wallets.id IS NOT NULL) as wallets`)
-          )
-          .leftJoin('wallets', 'users.id', 'wallets.user_id')
-          .where('users.id', userId)
-          .groupBy('users.id')
-          .first();
-      }
-
-      const result = await query;
-      
-      // Cache result
-      this.queryCache.set(cacheKey, {
-        data: result,
-        timestamp: Date.now()
-      });
-
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting user by ID:', { userId, error: error.message });
-      throw error;
-    }
+  startPerformanceMonitoring() {
+    // Monitor slow queries every 5 minutes
+    setInterval(() => {
+      this.identifySlowQueries();
+    }, 5 * 60 * 1000);
+    
+    // Monitor index usage every 10 minutes
+    setInterval(() => {
+      this.analyzeIndexUsage();
+    }, 10 * 60 * 1000);
+    
+    // Monitor table statistics every 15 minutes
+    setInterval(() => {
+      this.analyzeTableStatistics();
+    }, 15 * 60 * 1000);
+    
+    // Monitor connection pool every minute
+    setInterval(() => {
+      this.monitorConnectionPool();
+    }, 60 * 1000);
   }
-
+  
   /**
-   * Get user wallets with optimized query
+   * Identify slow queries from PostgreSQL logs
    */
-  async getUserWallets(userId, cryptoType = null) {
+  async identifySlowQueries() {
     try {
-      const cacheKey = `wallets_${userId}_${cryptoType || 'all'}`;
-      
-      // Check cache first
-      if (this.queryCache.has(cacheKey)) {
-        const cached = this.queryCache.get(cacheKey);
-        if (Date.now() - cached.timestamp < this.cacheTimeout) {
-          return cached.data;
-        }
-        this.queryCache.delete(cacheKey);
-      }
-
-      let query = knex('wallets')
-        .select(
-          'id',
-          'crypto_type as cryptoType',
-          'address',
-          'network',
-          'balance',
-          'status',
-          'created_at as createdAt',
-          'updated_at as updatedAt'
-        )
-        .where('user_id', userId)
-        .where('status', 'active')
-        .orderBy('created_at', 'desc');
-
-      if (cryptoType) {
-        query = query.where('crypto_type', cryptoType);
-      }
-
-      const result = await query;
-      
-      // Cache result
-      this.queryCache.set(cacheKey, {
-        data: result,
-        timestamp: Date.now()
-      });
-
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting user wallets:', { userId, cryptoType, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get user transactions with pagination and filtering
-   */
-  async getUserTransactions(userId, options = {}) {
-    try {
-      const {
-        page = 1,
-        limit = 20,
-        type = null,
-        currency = null,
-        status = null,
-        startDate = null,
-        endDate = null
-      } = options;
-
-      const offset = (page - 1) * limit;
-
-      let query = knex('crypto_transactions')
-        .select(
-          'id',
-          'type',
-          'amount',
-          'currency',
-          'recipient_address as recipientAddress',
-          'network_fee as networkFee',
-          'service_fee as serviceFee',
-          'total_fees as totalFees',
-          'status',
-          'transaction_hash as transactionHash',
-          'created_at as createdAt',
-          'updated_at as updatedAt'
-        )
-        .where('user_id', userId)
-        .orderBy('created_at', 'desc')
-        .limit(limit)
-        .offset(offset);
-
-      // Apply filters
-      if (type) {
-        query = query.where('type', type);
-      }
-      if (currency) {
-        query = query.where('currency', currency);
-      }
-      if (status) {
-        query = query.where('status', status);
-      }
-      if (startDate) {
-        query = query.where('created_at', '>=', startDate);
-      }
-      if (endDate) {
-        query = query.where('created_at', '<=', endDate);
-      }
-
-      const [transactions, totalCount] = await Promise.all([
-        query,
-        this.getTransactionCount(userId, { type, currency, status, startDate, endDate })
-      ]);
-
-      return {
-        transactions,
-        pagination: {
-          page,
-          limit,
-          total: totalCount,
-          pages: Math.ceil(totalCount / limit)
-        }
-      };
-
-    } catch (error) {
-      this.secureLogger.error('Error getting user transactions:', { userId, options, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get transaction count with filters
-   */
-  async getTransactionCount(userId, filters = {}) {
-    try {
-      const { type, currency, status, startDate, endDate } = filters;
-
-      let query = knex('crypto_transactions')
-        .count('* as count')
-        .where('user_id', userId);
-
-      if (type) query = query.where('type', type);
-      if (currency) query = query.where('currency', currency);
-      if (status) query = query.where('status', status);
-      if (startDate) query = query.where('created_at', '>=', startDate);
-      if (endDate) query = query.where('created_at', '<=', endDate);
-
-      const result = await query.first();
-      return parseInt(result.count);
-
-    } catch (error) {
-      this.secureLogger.error('Error getting transaction count:', { userId, filters, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get wallet balance with optimized query
-   */
-  async getWalletBalance(userId, cryptoType) {
-    try {
-      const cacheKey = `balance_${userId}_${cryptoType}`;
-      
-      // Check cache first
-      if (this.queryCache.has(cacheKey)) {
-        const cached = this.queryCache.get(cacheKey);
-        if (Date.now() - cached.timestamp < this.cacheTimeout) {
-          return cached.data;
-        }
-        this.queryCache.delete(cacheKey);
-      }
-
-      const result = await knex('wallets')
-        .select(
-          'id',
-          'crypto_type as cryptoType',
-          'address',
-          'network',
-          'balance',
-          'updated_at as lastUpdated'
-        )
-        .where('user_id', userId)
-        .where('crypto_type', cryptoType)
-        .where('status', 'active')
-        .first();
-
-      // Cache result
-      this.queryCache.set(cacheKey, {
-        data: result,
-        timestamp: Date.now()
-      });
-
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting wallet balance:', { userId, cryptoType, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get transaction by ID with optimized query
-   */
-  async getTransactionById(transactionId, userId = null) {
-    try {
-      let query = knex('crypto_transactions')
-        .select(
-          'id',
-          'user_id as userId',
-          'type',
-          'amount',
-          'currency',
-          'recipient_address as recipientAddress',
-          'network_fee as networkFee',
-          'service_fee as serviceFee',
-          'total_fees as totalFees',
-          'status',
-          'transaction_hash as transactionHash',
-          'created_at as createdAt',
-          'updated_at as updatedAt'
-        )
-        .where('id', transactionId);
-
-      if (userId) {
-        query = query.where('user_id', userId);
-      }
-
-      const result = await query.first();
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting transaction by ID:', { transactionId, userId, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get exchange rates with optimized query
-   */
-  async getExchangeRates(currencies = null) {
-    try {
-      const cacheKey = `exchange_rates_${currencies ? currencies.join(',') : 'all'}`;
-      
-      // Check cache first
-      if (this.queryCache.has(cacheKey)) {
-        const cached = this.queryCache.get(cacheKey);
-        if (Date.now() - cached.timestamp < this.cacheTimeout) {
-          return cached.data;
-        }
-        this.queryCache.delete(cacheKey);
-      }
-
-      let query = knex('exchange_rates')
-        .select('currency', 'rate', 'timestamp')
-        .orderBy('timestamp', 'desc');
-
-      if (currencies && currencies.length > 0) {
-        query = query.whereIn('currency', currencies);
-      }
-
-      const result = await query;
-      
-      // Cache result
-      this.queryCache.set(cacheKey, {
-        data: result,
-        timestamp: Date.now()
-      });
-
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting exchange rates:', { currencies, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get latest exchange rate for a currency
-   */
-  async getLatestExchangeRate(currency) {
-    try {
-      const cacheKey = `latest_rate_${currency}`;
-      
-      // Check cache first
-      if (this.queryCache.has(cacheKey)) {
-        const cached = this.queryCache.get(cacheKey);
-        if (Date.now() - cached.timestamp < this.cacheTimeout) {
-          return cached.data;
-        }
-        this.queryCache.delete(cacheKey);
-      }
-
-      const result = await knex('exchange_rates')
-        .select('rate', 'timestamp')
-        .where('currency', currency)
-        .orderBy('timestamp', 'desc')
-        .first();
-
-      // Cache result
-      this.queryCache.set(cacheKey, {
-        data: result,
-        timestamp: Date.now()
-      });
-
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting latest exchange rate:', { currency, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get user statistics with optimized query
-   */
-  async getUserStatistics(userId) {
-    try {
-      const cacheKey = `user_stats_${userId}`;
-      
-      // Check cache first
-      if (this.queryCache.has(cacheKey)) {
-        const cached = this.queryCache.get(cacheKey);
-        if (Date.now() - cached.timestamp < this.cacheTimeout) {
-          return cached.data;
-        }
-        this.queryCache.delete(cacheKey);
-      }
-
-      const [walletCount, transactionCount, totalVolume] = await Promise.all([
-        // Wallet count
-        knex('wallets')
-          .count('* as count')
-          .where('user_id', userId)
-          .where('status', 'active')
-          .first(),
-        
-        // Transaction count
-        knex('crypto_transactions')
-          .count('* as count')
-          .where('user_id', userId)
-          .first(),
-        
-        // Total volume
-        knex('crypto_transactions')
-          .sum('amount as total')
-          .where('user_id', userId)
-          .where('status', 'completed')
-          .first()
-      ]);
-
-      const result = {
-        walletCount: parseInt(walletCount.count),
-        transactionCount: parseInt(transactionCount.count),
-        totalVolume: parseFloat(totalVolume.total || 0)
-      };
-
-      // Cache result
-      this.queryCache.set(cacheKey, {
-        data: result,
-        timestamp: Date.now()
-      });
-
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting user statistics:', { userId, error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get system statistics with optimized query
-   */
-  async getSystemStatistics() {
-    try {
-      const cacheKey = 'system_stats';
-      
-      // Check cache first
-      if (this.queryCache.has(cacheKey)) {
-        const cached = this.queryCache.get(cacheKey);
-        if (Date.now() - cached.timestamp < this.cacheTimeout) {
-          return cached.data;
-        }
-        this.queryCache.delete(cacheKey);
-      }
-
-      const [
-        totalUsers,
-        activeUsers,
-        totalWallets,
-        totalTransactions,
-        totalVolume,
-        pendingTransactions
-      ] = await Promise.all([
-        // Total users
-        knex('users').count('* as count').first(),
-        
-        // Active users
-        knex('users')
-          .count('* as count')
-          .where('is_active', true)
-          .where('kyc_status', 'verified')
-          .first(),
-        
-        // Total wallets
-        knex('wallets')
-          .count('* as count')
-          .where('status', 'active')
-          .first(),
-        
-        // Total transactions
-        knex('crypto_transactions').count('* as count').first(),
-        
-        // Total volume
-        knex('crypto_transactions')
-          .sum('amount as total')
-          .where('status', 'completed')
-          .first(),
-        
-        // Pending transactions
-        knex('crypto_transactions')
-          .count('* as count')
-          .where('status', 'pending')
-          .first()
-      ]);
-
-      const result = {
-        totalUsers: parseInt(totalUsers.count),
-        activeUsers: parseInt(activeUsers.count),
-        totalWallets: parseInt(totalWallets.count),
-        totalTransactions: parseInt(totalTransactions.count),
-        totalVolume: parseFloat(totalVolume.total || 0),
-        pendingTransactions: parseInt(pendingTransactions.count)
-      };
-
-      // Cache result
-      this.queryCache.set(cacheKey, {
-        data: result,
-        timestamp: Date.now()
-      });
-
-      return result;
-
-    } catch (error) {
-      this.secureLogger.error('Error getting system statistics:', { error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Batch update wallet balances
-   */
-  async batchUpdateWalletBalances(updates) {
-    try {
-      const transaction = await knex.transaction();
-      
-      try {
-        for (const update of updates) {
-          await transaction('wallets')
-            .where('id', update.walletId)
-            .update({
-              balance: update.balance,
-              updated_at: new Date()
-            });
-        }
-        
-        await transaction.commit();
-        
-        this.secureLogger.info('Batch wallet balance update completed', {
-          count: updates.length
-        });
-
-      } catch (error) {
-        await transaction.rollback();
-        throw error;
-      }
-
-    } catch (error) {
-      this.secureLogger.error('Error batch updating wallet balances:', { error: error.message });
-      throw error;
-    }
-  }
-
-  /**
-   * Get slow queries from database
-   */
-  async getSlowQueries(limit = 10) {
-    try {
-      const result = await knex.raw(`
+      // Query to find slow queries (if pg_stat_statements is enabled)
+      const slowQueries = await this.db.raw(`
         SELECT 
           query,
           calls,
           total_time,
           mean_time,
-          rows
-        FROM pg_stat_statements
-        ORDER BY mean_time DESC
-        LIMIT ?
-      `, [limit]);
-
-      return result.rows;
-
+          rows,
+          100.0 * shared_blks_hit / nullif(shared_blks_hit + shared_blks_read, 0) AS hit_percent
+        FROM pg_stat_statements 
+        WHERE mean_time > 1000  -- Queries taking more than 1 second on average
+        ORDER BY mean_time DESC 
+        LIMIT 10
+      `);
+      
+      if (slowQueries.rows) {
+        this.performanceMetrics.slowQueries = slowQueries.rows;
+        
+        // Log slow queries for investigation
+        slowQueries.rows.forEach(query => {
+          logger.warn('Slow query detected:', {
+            query: query.query.substring(0, 100) + '...',
+            meanTime: query.mean_time,
+            calls: query.calls,
+            hitPercent: query.hit_percent
+          });
+        });
+      }
     } catch (error) {
-      this.secureLogger.error('Error getting slow queries:', { error: error.message });
-      throw error;
+      // pg_stat_statements might not be enabled
+      logger.debug('pg_stat_statements not available for slow query monitoring');
     }
   }
-
+  
+  /**
+   * Analyze index usage
+   */
+  async analyzeIndexUsage() {
+    try {
+      const indexUsage = await this.db.raw(`
+        SELECT 
+          schemaname,
+          tablename,
+          indexname,
+          idx_tup_read,
+          idx_tup_fetch,
+          idx_scan,
+          CASE 
+            WHEN idx_scan = 0 THEN 'UNUSED'
+            WHEN idx_scan < 100 THEN 'LOW_USAGE'
+            ELSE 'ACTIVE'
+          END as usage_status
+        FROM pg_stat_user_indexes 
+        ORDER BY idx_scan DESC
+      `);
+      
+      if (indexUsage.rows) {
+        this.performanceMetrics.indexUsage = indexUsage.rows;
+        
+        // Identify unused indexes
+        const unusedIndexes = indexUsage.rows.filter(idx => idx.usage_status === 'UNUSED');
+        if (unusedIndexes.length > 0) {
+          logger.warn('Unused indexes detected:', unusedIndexes.map(idx => idx.indexname));
+        }
+      }
+    } catch (error) {
+      logger.error('Error analyzing index usage:', error);
+    }
+  }
+  
   /**
    * Analyze table statistics
    */
   async analyzeTableStatistics() {
     try {
-      const tables = ['users', 'wallets', 'crypto_transactions', 'fiat_transactions', 'swap_transactions'];
-      const results = {};
-
-      for (const table of tables) {
-        const stats = await knex.raw(`
-          SELECT 
-            schemaname,
-            tablename,
-            attname,
-            n_distinct,
-            correlation
-          FROM pg_stats
-          WHERE tablename = ?
-        `, [table]);
-
-        results[table] = stats.rows;
+      const tableStats = await this.db.raw(`
+        SELECT 
+          schemaname,
+          tablename,
+          n_tup_ins as inserts,
+          n_tup_upd as updates,
+          n_tup_del as deletes,
+          n_live_tup as live_tuples,
+          n_dead_tup as dead_tuples,
+          last_vacuum,
+          last_autovacuum,
+          last_analyze,
+          last_autoanalyze
+        FROM pg_stat_user_tables
+        ORDER BY n_live_tup DESC
+      `);
+      
+      if (tableStats.rows) {
+        this.performanceMetrics.tableStats = tableStats.rows;
+        
+        // Identify tables that need vacuuming
+        const tablesNeedingVacuum = tableStats.rows.filter(table => 
+          table.dead_tuples > table.live_tuples * 0.1 // More than 10% dead tuples
+        );
+        
+        if (tablesNeedingVacuum.length > 0) {
+          logger.warn('Tables needing vacuum:', tablesNeedingVacuum.map(t => t.tablename));
+        }
       }
-
-      return results;
-
     } catch (error) {
-      this.secureLogger.error('Error analyzing table statistics:', { error: error.message });
+      logger.error('Error analyzing table statistics:', error);
+    }
+  }
+  
+  /**
+   * Monitor connection pool
+   */
+  async monitorConnectionPool() {
+    try {
+      const connectionStats = await this.db.raw(`
+        SELECT 
+          state,
+          COUNT(*) as count
+        FROM pg_stat_activity 
+        WHERE datname = current_database()
+        GROUP BY state
+      `);
+      
+      if (connectionStats.rows) {
+        this.performanceMetrics.connectionPool = connectionStats.rows;
+        
+        // Check for too many active connections
+        const activeConnections = connectionStats.rows.find(stat => stat.state === 'active');
+        if (activeConnections && activeConnections.count > 50) {
+          logger.warn('High number of active connections:', activeConnections.count);
+        }
+      }
+    } catch (error) {
+      logger.error('Error monitoring connection pool:', error);
+    }
+  }
+  
+  /**
+   * Optimize specific queries
+   */
+  async optimizeQuery(query, params = []) {
+    try {
+      const startTime = Date.now();
+      const result = await this.db.raw(query, params);
+      const executionTime = Date.now() - startTime;
+      
+      if (executionTime > 1000) {
+        logger.warn('Slow query execution:', {
+          query: query.substring(0, 100) + '...',
+          executionTime: executionTime + 'ms'
+        });
+      }
+      
+      return {
+        result,
+        executionTime,
+        optimized: executionTime < 500 // Consider optimized if under 500ms
+      };
+    } catch (error) {
+      logger.error('Query optimization error:', error);
       throw error;
     }
   }
-
+  
   /**
-   * Clear query cache
+   * Get performance metrics
    */
-  clearQueryCache() {
-    this.queryCache.clear();
-    this.secureLogger.info('Query cache cleared');
-  }
-
-  /**
-   * Get cache statistics
-   */
-  getCacheStats() {
+  getPerformanceMetrics() {
     return {
-      size: this.queryCache.size,
-      timeout: this.cacheTimeout,
-      keys: Array.from(this.queryCache.keys())
+      ...this.performanceMetrics,
+      timestamp: new Date(),
+      recommendations: this.generateRecommendations()
     };
   }
-
+  
   /**
-   * Optimize database performance
+   * Generate optimization recommendations
    */
-  async optimizeDatabase() {
+  generateRecommendations() {
+    const recommendations = [];
+    
+    // Analyze slow queries
+    if (this.performanceMetrics.slowQueries.length > 0) {
+      recommendations.push({
+        type: 'slow_queries',
+        priority: 'high',
+        message: `${this.performanceMetrics.slowQueries.length} slow queries detected. Consider adding indexes or optimizing queries.`,
+        action: 'Review and optimize slow queries'
+      });
+    }
+    
+    // Analyze unused indexes
+    const unusedIndexes = this.performanceMetrics.indexUsage.filter(idx => idx.usage_status === 'UNUSED');
+    if (unusedIndexes.length > 0) {
+      recommendations.push({
+        type: 'unused_indexes',
+        priority: 'medium',
+        message: `${unusedIndexes.length} unused indexes detected. Consider dropping them to improve write performance.`,
+        action: 'Drop unused indexes'
+      });
+    }
+    
+    // Analyze table statistics
+    const tablesNeedingVacuum = this.performanceMetrics.tableStats.filter(table => 
+      table.dead_tuples > table.live_tuples * 0.1
+    );
+    if (tablesNeedingVacuum.length > 0) {
+      recommendations.push({
+        type: 'vacuum_needed',
+        priority: 'medium',
+        message: `${tablesNeedingVacuum.length} tables need vacuuming. Consider running VACUUM ANALYZE.`,
+        action: 'Run VACUUM ANALYZE on affected tables'
+      });
+    }
+    
+    // Analyze connection pool
+    const activeConnections = this.performanceMetrics.connectionPool.find(stat => stat.state === 'active');
+    if (activeConnections && activeConnections.count > 50) {
+      recommendations.push({
+        type: 'connection_pool',
+        priority: 'high',
+        message: `High number of active connections (${activeConnections.count}). Consider connection pooling or query optimization.`,
+        action: 'Optimize connection usage'
+      });
+    }
+    
+    return recommendations;
+  }
+  
+  /**
+   * Run maintenance tasks
+   */
+  async runMaintenance() {
     try {
+      logger.info('Starting database maintenance...');
+      
+      // Analyze all tables
+      await this.db.raw('ANALYZE');
+      
+      // Vacuum tables with high dead tuple ratio
+      const tablesNeedingVacuum = this.performanceMetrics.tableStats.filter(table => 
+        table.dead_tuples > table.live_tuples * 0.1
+      );
+      
+      for (const table of tablesNeedingVacuum) {
+        await this.db.raw(`VACUUM ANALYZE ${table.tablename}`);
+        logger.info(`Vacuumed table: ${table.tablename}`);
+      }
+      
       // Update table statistics
-      await knex.raw('ANALYZE users');
-      await knex.raw('ANALYZE wallets');
-      await knex.raw('ANALYZE crypto_transactions');
-      await knex.raw('ANALYZE fiat_transactions');
-      await knex.raw('ANALYZE swap_transactions');
-      await knex.raw('ANALYZE exchange_rates');
-      await knex.raw('ANALYZE audit_logs');
-
-      // Vacuum tables
-      await knex.raw('VACUUM ANALYZE users');
-      await knex.raw('VACUUM ANALYZE wallets');
-      await knex.raw('VACUUM ANALYZE crypto_transactions');
-
-      this.secureLogger.info('Database optimization completed');
-
+      await this.analyzeTableStatistics();
+      await this.analyzeIndexUsage();
+      
+      logger.info('Database maintenance completed');
+      
     } catch (error) {
-      this.secureLogger.error('Error optimizing database:', { error: error.message });
+      logger.error('Database maintenance error:', error);
       throw error;
+    }
+  }
+  
+  /**
+   * Create optimized indexes for common queries
+   */
+  async createOptimizedIndexes() {
+    try {
+      logger.info('Creating optimized indexes...');
+      
+      // Indexes for common wallet queries
+      await this.db.raw(`
+        CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_wallets_user_active 
+        ON wallets (user_id) 
+        WHERE status = 'active'
+      `);
+      
+      // Indexes for transaction queries (without WHERE clause for compatibility)
+      await this.db.raw(`
+        CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_crypto_transactions_user_recent 
+        ON crypto_transactions (user_id, created_at DESC)
+      `);
+      
+      // Indexes for exchange rate queries
+      await this.db.raw(`
+        CREATE INDEX CONCURRENTLY IF NOT EXISTS idx_exchange_rates_active_latest 
+        ON exchange_rates (from_currency, to_currency, created_at DESC) 
+        WHERE is_active = true
+      `);
+      
+      logger.info('Optimized indexes created successfully');
+      
+    } catch (error) {
+      logger.error('Error creating optimized indexes:', error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Get query execution plan
+   */
+  async explainQuery(query, params = []) {
+    try {
+      const plan = await this.db.raw(`EXPLAIN (ANALYZE, BUFFERS, FORMAT JSON) ${query}`, params);
+      return plan.rows[0]['QUERY PLAN'][0];
+    } catch (error) {
+      logger.error('Error explaining query:', error);
+      throw error;
+    }
+  }
+  
+  /**
+   * Close database connection
+   */
+  async close() {
+    try {
+      await this.db.destroy();
+      logger.info('Database optimization service closed');
+    } catch (error) {
+      logger.error('Error closing database optimization service:', error);
     }
   }
 }
 
-module.exports = DatabaseOptimizationService;
+module.exports = new DatabaseOptimizationService();

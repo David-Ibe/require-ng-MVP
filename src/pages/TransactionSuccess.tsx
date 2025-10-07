@@ -17,7 +17,9 @@ import Footer from "@/components/layout/Footer";
 import { useScrollToTop } from "@/hooks";
 import { useState, useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
+import api from "@/services/api";
 import { toast } from "sonner";
+import { getCurrencySymbol } from "@/data/currencies";
 
 const TransactionSuccess = () => {
   useScrollToTop();
@@ -29,7 +31,21 @@ const TransactionSuccess = () => {
   const [transactionStatus, setTransactionStatus] = useState("awaiting_deposit");
 
   // Get transaction data from navigation state
-  const transactionData = location.state;
+  const transactionData = location.state as any;
+  const transactionType = transactionData?.transactionType || 'crypto';
+
+  // Helpers for fiat formatting
+  const normalizeAmount = (value: any): number => {
+    if (value === null || value === undefined) return 0;
+    const str = String(value).replace(/,/g, '');
+    const n = parseFloat(str);
+    return Number.isFinite(n) ? n : 0;
+  };
+  const formatNumber = (value: number, fractionDigits: number = 2) => {
+    const numeric = typeof value === 'number' ? value : parseFloat(String(value)) || 0;
+    if (!Number.isFinite(numeric)) return (0).toFixed(fractionDigits);
+    return numeric.toLocaleString(undefined, { minimumFractionDigits: fractionDigits, maximumFractionDigits: fractionDigits });
+  };
 
   useEffect(() => {
     if (!transactionData) {
@@ -64,23 +80,16 @@ const TransactionSuccess = () => {
     return () => clearInterval(interval);
   }, [transactionData?.expiresAt]);
 
-  // Poll transaction status
+  // Poll transaction status (crypto only, fiat has no async status here)
   useEffect(() => {
-    if (!transactionData?.transactionId) return;
+    if (transactionType !== 'crypto' || !transactionData?.transactionId) return;
 
     const pollStatus = async () => {
       try {
-        const response = await fetch(`/api/require.ng/transaction/${transactionData.transactionId}`, {
-          headers: {
-            'Authorization': `Bearer ${localStorage.getItem('auth_token')}`
-          }
-        });
-
-        const data = await response.json();
-        
+        const response = await api.get(`/wallets/transaction/${transactionData.transactionId}`);
+        const data = response.data;
         if (data.success) {
           setTransactionStatus(data.data.status);
-          
           if (data.data.status === 'completed') {
             toast.success('Payment completed! Check your bank account.');
           } else if (data.data.status === 'failed') {
@@ -92,14 +101,10 @@ const TransactionSuccess = () => {
       }
     };
 
-    // Poll every 10 seconds
     const interval = setInterval(pollStatus, 10000);
-    
-    // Initial poll
     pollStatus();
-
     return () => clearInterval(interval);
-  }, [transactionData?.transactionId]);
+  }, [transactionType, transactionData?.transactionId]);
 
   const copyToClipboard = (text: string) => {
     navigator.clipboard.writeText(text);
@@ -137,8 +142,8 @@ const TransactionSuccess = () => {
         <div className="container mx-auto px-4 py-16 text-center">
           <AlertCircle className="h-16 w-16 text-red-500 mx-auto mb-4" />
           <h1 className="text-2xl font-bold mb-4">Transaction Not Found</h1>
-          <p className="text-gray-600 mb-8">Please initiate a new crypto sale transaction.</p>
-          <Link to="/sell-crypto">
+          <p className="text-gray-600 mb-8">Please initiate a new transaction.</p>
+          <Link to={transactionType === 'fiat' ? "/send-money" : "/sell-crypto"}>
             <Button>Start New Transaction</Button>
           </Link>
         </div>
@@ -158,71 +163,119 @@ const TransactionSuccess = () => {
             <CheckCircle className="w-10 h-10 text-white" />
           </div>
           <h1 className="text-4xl font-bold text-green-800 mb-4">
-            Transaction Initiated Successfully!
+            {transactionType === 'fiat' ? 'Transfer Submitted!' : 'Transaction Initiated Successfully!'}
           </h1>
           <p className="text-xl text-green-700 max-w-2xl mx-auto">
-            Your crypto sale has been set up. Follow the instructions below to complete the transaction.
+            {transactionType === 'fiat'
+              ? 'Your cross-border transfer has been submitted successfully.'
+              : 'Your crypto sale has been set up. Follow the instructions below to complete the transaction.'}
           </p>
         </div>
       </div>
 
       <main className="container mx-auto px-4 py-16 -mt-8 relative z-10">
         <div className="max-w-4xl mx-auto">
-          {/* Status Card */}
-          <Card className="mb-8 shadow-lg border-0">
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle className="flex items-center gap-3">
-                  <Wallet className="h-6 w-6" />
-                  Transaction Status
-                </CardTitle>
-                <Badge className={getStatusColor(transactionStatus)}>
-                  {getStatusText(transactionStatus)}
-                </Badge>
-              </div>
-              <CardDescription>
-                Transaction ID: {transactionData.transactionId}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <div className="grid md:grid-cols-2 gap-6">
-                <div>
-                  <h4 className="font-semibold mb-2">Transaction Details</h4>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span>Amount:</span>
-                      <span className="font-medium">{transactionData.amount} {transactionData.currency}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Network:</span>
-                      <span className="font-medium">{transactionData.network}</span>
-                    </div>
-                    <div className="flex justify-between">
-                      <span>Expected Payout:</span>
-                      <span className="font-medium text-green-600">
-                        ₦{transactionData.expectedPayout?.toLocaleString('en-NG')}
-                      </span>
-                    </div>
-                  </div>
+          {/* Status/Details Card */}
+          {transactionType === 'fiat' ? (
+            <Card className="mb-8 shadow-lg border-0">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-3">
+                    <Wallet className="h-6 w-6" />
+                    Transfer Summary
+                  </CardTitle>
+                  <Badge className="bg-green-100 text-green-800">Submitted</Badge>
                 </div>
-                
-                <div>
-                  <h4 className="font-semibold mb-2">Time Remaining</h4>
-                  <div className="flex items-center gap-2">
-                    <Clock className="h-4 w-4 text-orange-500" />
-                    <span className={`font-mono text-lg ${timeRemaining === 'Expired' ? 'text-red-500' : 'text-orange-600'}`}>
-                      {timeRemaining}
+                <CardDescription>
+                  Reference: {transactionData.transactionId}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3 text-sm">
+                  <div className="flex justify-between">
+                    <span>You send:</span>
+                    <span className="font-semibold">
+                      {getCurrencySymbol(transactionData.sendCurrency)}{formatNumber(normalizeAmount(transactionData.amount), 2)}
                     </span>
                   </div>
-                  <p className="text-xs text-gray-500 mt-1">
-                    Transaction expires at {new Date(transactionData.expiresAt).toLocaleString()}
-                  </p>
+                  <div className="flex justify-between">
+                    <span>Transfer fee:</span>
+                    <span className="font-semibold">
+                      {getCurrencySymbol(transactionData.sendCurrency)}{formatNumber(normalizeAmount(transactionData.transferFee), 2)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Recipient receives:</span>
+                    <span className="font-semibold text-green-600">
+                      {getCurrencySymbol(transactionData.receiveCurrency)}{formatNumber(normalizeAmount(transactionData.recipientAmount), 2)}
+                    </span>
+                  </div>
+                  {transactionData.recipientName && (
+                    <div className="flex justify-between">
+                      <span>Recipient:</span>
+                      <span className="font-semibold">{transactionData.recipientName}</span>
+                    </div>
+                  )}
                 </div>
-              </div>
-            </CardContent>
-          </Card>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className="mb-8 shadow-lg border-0">
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="flex items-center gap-3">
+                    <Wallet className="h-6 w-6" />
+                    Transaction Status
+                  </CardTitle>
+                  <Badge className={getStatusColor(transactionStatus)}>
+                    {getStatusText(transactionStatus)}
+                  </Badge>
+                </div>
+                <CardDescription>
+                  Transaction ID: {transactionData.transactionId}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="grid md:grid-cols-2 gap-6">
+                  <div>
+                    <h4 className="font-semibold mb-2">Transaction Details</h4>
+                    <div className="space-y-2 text-sm">
+                      <div className="flex justify-between">
+                        <span>Amount:</span>
+                        <span className="font-medium">{transactionData.amount} {transactionData.currency}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Network:</span>
+                        <span className="font-medium">{transactionData.network}</span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>Expected Payout:</span>
+                        <span className="font-medium text-green-600">
+                          ₦{transactionData.expectedPayout?.toLocaleString('en-NG')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div>
+                    <h4 className="font-semibold mb-2">Time Remaining</h4>
+                    <div className="flex items-center gap-2">
+                      <Clock className="h-4 w-4 text-orange-500" />
+                      <span className={`font-mono text-lg ${timeRemaining === 'Expired' ? 'text-red-500' : 'text-orange-600'}`}>
+                        {timeRemaining}
+                      </span>
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">
+                      Transaction expires at {new Date(transactionData.expiresAt).toLocaleString()}
+                    </p>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
 
-          {/* Instructions Card */}
+          {/* Instructions Card (crypto only) */}
+          {transactionType !== 'fiat' && (
           <Card className="mb-8 shadow-lg border-0">
             <CardHeader>
               <CardTitle className="text-xl">Send Your Cryptocurrency</CardTitle>
@@ -326,9 +379,18 @@ const TransactionSuccess = () => {
               </div>
             </CardContent>
           </Card>
+          )}
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            {transactionType === 'fiat' && (
+              <Link to="/send-money">
+                <Button className="flex items-center gap-2">
+                  Start another transfer
+                  <ArrowRight className="h-4 w-4" />
+                </Button>
+              </Link>
+            )}
             <Button 
               onClick={() => window.location.reload()}
               variant="outline"

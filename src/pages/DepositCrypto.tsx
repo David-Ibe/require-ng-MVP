@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { FEATURE_FLAGS } from '@/config/featureFlags';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/input';
@@ -13,6 +14,34 @@ import { useNavigate } from 'react-router-dom';
 import { walletAPI } from '@/services/api';
 import { formatBalance } from '@/utils/formatBalance';
 import QRCode from 'qrcode';
+import { CRYPTO_CONFIG } from '@/config/crypto';
+
+// Type definitions for better type safety
+interface Wallet {
+  id?: string;
+  cryptoType: string;
+  currency: string;
+  walletAddress: string;
+  availableBalance: number;
+  balance?: number;
+  network?: string;
+}
+
+interface WalletAPIResponse {
+  success: boolean;
+  data?: {
+    wallets: Wallet[];
+    walletsCreated?: number;
+    wallet?: Wallet;
+  };
+  message?: string;
+}
+
+interface CryptoConfig {
+  symbol: string;
+  name: string;
+  network: string;
+}
 
 const DepositCrypto = () => {
   useScrollToTop();
@@ -20,31 +49,26 @@ const DepositCrypto = () => {
   const { user } = useAuth();
   const { getCryptoPrice } = useRealTimeRates();
   
-  const [selectedCrypto, setSelectedCrypto] = useState('BTC');
-  const [copied, setCopied] = useState(false);
-  const [showQR, setShowQR] = useState(false);
-  const [userWallets, setUserWallets] = useState<any[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [simulateAmount, setSimulateAmount] = useState('');
-  const [simulateLoading, setSimulateLoading] = useState(false);
-  const [walletCreationAttempts, setWalletCreationAttempts] = useState(0);
+  const [selectedCrypto, setSelectedCrypto] = useState<string>('BTC');
+  const [copied, setCopied] = useState<boolean>(false);
+  const [showQR, setShowQR] = useState<boolean>(false);
+  const [userWallets, setUserWallets] = useState<Wallet[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [searchTerm, setSearchTerm] = useState<string>('');
+  const [simulateAmount, setSimulateAmount] = useState<string>('');
+  const [simulateLoading, setSimulateLoading] = useState<boolean>(false);
+  const [walletCreationAttempts, setWalletCreationAttempts] = useState<number>(0);
+  const [qrError, setQrError] = useState<string>('');
   const qrCanvasRef = useRef<HTMLCanvasElement>(null);
 
 
-  // Supported cryptocurrencies - clean, focused list
-  const supportedCryptocurrencies = [
-    { symbol: 'BTC', name: 'Bitcoin', network: 'Bitcoin', color: 'orange' },
-    { symbol: 'ETH', name: 'Ethereum', network: 'Ethereum', color: 'blue' },
-    { symbol: 'USDT', name: 'Tether', network: 'ERC-20', color: 'green' },
-    { symbol: 'USDC', name: 'USD Coin', network: 'ERC-20', color: 'blue' },
-    { symbol: 'BNB', name: 'BNB', network: 'BSC', color: 'yellow' },
-    { symbol: 'SOL', name: 'Solana', network: 'Solana', color: 'purple' },
-    { symbol: 'ADA', name: 'Cardano', network: 'Cardano', color: 'blue' },
-    { symbol: 'DOT', name: 'Polkadot', network: 'Polkadot', color: 'pink' },
-    { symbol: 'MATIC', name: 'Polygon', network: 'Polygon', color: 'purple' },
-    { symbol: 'AVAX', name: 'Avalanche', network: 'Avalanche', color: 'red' }
-  ];
+  // Enabled assets (from centralized config + flags)
+  const supportedCryptocurrencies = useMemo(() => {
+    return Object.values(CRYPTO_CONFIG).filter(crypto => {
+      const flagKey = `enable${crypto.symbol}` as keyof typeof FEATURE_FLAGS;
+      return FEATURE_FLAGS[flagKey];
+    });
+  }, []);
 
   // Load user wallets on component mount
   useEffect(() => {
@@ -86,10 +110,15 @@ const DepositCrypto = () => {
         } else if (wallets.length > 0 && walletsWithoutAddresses.length === 0) {
           console.log('✅ All wallets have addresses. No creation needed.');
         }
+      } else {
+        const errorMessage = response.data?.message || 'Failed to load wallet data';
+        console.error('❌ API returned error:', errorMessage);
+        toast.error(errorMessage);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Error loading wallets:', error);
-      toast.error('Failed to load wallet data');
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to load wallet data';
+      toast.error(errorMessage);
     } finally {
       setLoading(false);
     }
@@ -125,23 +154,42 @@ const DepositCrypto = () => {
   };
 
   const simulateDeposit = async () => {
-    if (!simulateAmount || !selectedCrypto) return;
+    if (!simulateAmount || !selectedCrypto) {
+      toast.error('Please enter an amount to simulate');
+      return;
+    }
+    
+    // Validate amount
+    const amount = parseFloat(simulateAmount);
+    if (isNaN(amount) || amount <= 0) {
+      toast.error('Please enter a valid positive amount');
+      return;
+    }
+    
+    if (amount > 1000000) {
+      toast.error('Amount too large. Please enter a smaller amount.');
+      return;
+    }
     
     try {
       setSimulateLoading(true);
       console.log(`🔄 Simulating ${simulateAmount} ${selectedCrypto} deposit...`);
       
-      const response = await walletAPI.simulateDeposit(selectedCrypto, parseFloat(simulateAmount));
+      const response = await walletAPI.simulateDeposit(selectedCrypto, amount);
       
       if (response.data?.success) {
         console.log('✅ Deposit simulated:', response.data.wallet);
         toast.success(`Successfully deposited ${simulateAmount} ${selectedCrypto}!`);
         setSimulateAmount('');
         await loadUserWallets(); // Reload wallets to show updated balance
+      } else {
+        const errorMessage = response.data?.message || 'Failed to simulate deposit';
+        toast.error(errorMessage);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.error('❌ Error simulating deposit:', error);
-      toast.error('Failed to simulate deposit');
+      const errorMessage = error.response?.data?.message || error.message || 'Failed to simulate deposit';
+      toast.error(errorMessage);
     } finally {
       setSimulateLoading(false);
     }
@@ -154,10 +202,12 @@ const DepositCrypto = () => {
   const currentPrice = getCryptoPrice(selectedCrypto) || 0;
 
   // Filtered cryptocurrencies based on search
-  const filteredCryptocurrencies = supportedCryptocurrencies.filter(crypto => 
-    crypto.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-    crypto.symbol.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  const filteredCryptocurrencies = useMemo(() => {
+    return supportedCryptocurrencies.filter(crypto =>
+      crypto.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+      crypto.symbol.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+  }, [supportedCryptocurrencies, searchTerm]);
 
   // Generate QR code when wallet address changes
   useEffect(() => {
@@ -165,18 +215,31 @@ const DepositCrypto = () => {
       const generateQR = async () => {
         try {
           const canvas = qrCanvasRef.current;
-          if (canvas) {
-            await QRCode.toCanvas(canvas, selectedWallet.walletAddress, {
-              width: 200,
-              margin: 2,
-              color: {
-                dark: '#000000',
-                light: '#FFFFFF'
-              }
-            });
+          if (!canvas) {
+            console.error('QR canvas element not found');
+            setQrError('Failed to generate QR code: Canvas not available');
+            return;
           }
-        } catch (error) {
+
+          if (!selectedWallet.walletAddress) {
+            console.error('Wallet address is empty');
+            setQrError('Failed to generate QR code: No wallet address');
+            return;
+          }
+
+          await QRCode.toCanvas(canvas, selectedWallet.walletAddress, {
+            width: 200,
+            margin: 2,
+            color: {
+              dark: '#000000',
+              light: '#FFFFFF'
+            }
+          });
+          setQrError(''); // Clear any previous errors
+        } catch (error: any) {
           console.error('Error generating QR code:', error);
+          setQrError(`Failed to generate QR code: ${error.message}`);
+          toast.error('Failed to generate QR code');
         }
       };
       
@@ -202,11 +265,11 @@ const DepositCrypto = () => {
         {/* Clean Header */}
         <div className="mb-8">
           <Button
-            variant="ghost"
+            variant="outline"
             onClick={() => navigate(-1)}
-            className="mb-6 text-gray-700 hover:text-gray-900 p-2 h-auto font-medium hover:bg-gray-100 rounded-lg border border-gray-200 hover:border-gray-300"
+            className="mb-6 p-2 h-auto font-semibold rounded-lg border border-gray-400 text-gray-900 hover:text-blue-800 hover:border-blue-500 hover:bg-blue-50"
           >
-            <ArrowLeft className="h-4 w-4 mr-2 text-gray-600" />
+            <ArrowLeft className="h-4 w-4 mr-2 text-gray-800" />
             Back
           </Button>
           <div className="mb-6">
@@ -217,9 +280,8 @@ const DepositCrypto = () => {
 
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12">
           {/* Asset Selection */}
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
-            <div className="p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Select Asset</h2>
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Select Asset</h2>
               
               {/* Search */}
               <div className="relative mb-4">
@@ -229,6 +291,7 @@ const DepositCrypto = () => {
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   className="pl-10 bg-gray-50 border-gray-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-gray-900 placeholder:text-gray-500"
+                  aria-label="Search cryptocurrencies"
                 />
         </div>
 
@@ -278,13 +341,11 @@ const DepositCrypto = () => {
                   })
                 )}
               </div>
-            </div>
-                </div>
+          </div>
 
           {/* Deposit Details */}
-          <div className="bg-white rounded-xl border border-gray-200 shadow-sm">
-            <div className="p-6">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">Deposit Address</h2>
+          <div className="bg-white rounded-xl border border-gray-200 shadow-sm p-6">
+            <h2 className="text-lg font-semibold text-gray-900 mb-4">Deposit Address</h2>
               
               {selectedWallet ? (
                 <div className="space-y-4">
@@ -297,15 +358,16 @@ const DepositCrypto = () => {
                           {selectedCryptoConfig?.network}
                         </span>
                       </div>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                        onClick={() => copyToClipboard(selectedWallet.walletAddress)}
-                        className="h-8 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
-                        >
-                        {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
-                        {copied ? 'Copied' : 'Copy'}
-                        </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => copyToClipboard(selectedWallet.walletAddress)}
+                      className="h-8 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
+                      aria-label={copied ? 'Address copied to clipboard' : 'Copy wallet address to clipboard'}
+                    >
+                      {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
+                      {copied ? 'Copied' : 'Copy'}
+                    </Button>
                       </div>
                     <div className="font-mono text-sm text-gray-900 bg-white border border-gray-200 p-3 rounded break-all">
                       {selectedWallet.walletAddress}
@@ -318,6 +380,7 @@ const DepositCrypto = () => {
                       variant="ghost"
                       onClick={() => setShowQR(!showQR)}
                       className="text-sm text-gray-700 hover:text-gray-900 hover:bg-gray-100 font-medium border border-gray-200 hover:border-gray-300"
+                      aria-label={showQR ? 'Hide QR code' : 'Show QR code for wallet address'}
                     >
                       <QrCode className="h-4 w-4 mr-2 text-gray-600" />
                       {showQR ? 'Hide' : 'Show'} QR Code
@@ -325,24 +388,42 @@ const DepositCrypto = () => {
                     
                     {showQR && (
                       <div className="mt-4 p-6 border border-gray-200 rounded-lg bg-white">
-                        <div className="flex justify-center mb-4">
-                          <canvas 
-                            ref={qrCanvasRef}
-                            className="border border-gray-200 rounded-lg"
-                            style={{ width: '200px', height: '200px' }}
-                          />
-                        </div>
-                        <p className="text-xs text-gray-500">Scan to get {selectedCrypto} address</p>
-                      <Button
-                        variant="outline"
-                          size="sm"
-                          onClick={() => copyToClipboard(selectedWallet.walletAddress)}
-                          className="mt-3 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
-                      >
-                          {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
-                          Copy Address
-                      </Button>
-                    </div>
+                        {qrError ? (
+                          <div className="text-center">
+                            <div className="text-red-600 text-sm mb-2">⚠️ {qrError}</div>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setShowQR(false)}
+                              className="text-xs"
+                            >
+                              Close
+                            </Button>
+                          </div>
+                        ) : (
+                          <>
+                            <div className="flex justify-center mb-4">
+                              <canvas 
+                                ref={qrCanvasRef}
+                                className="border border-gray-200 rounded-lg"
+                                style={{ width: '200px', height: '200px' }}
+                                aria-label={`QR code for ${selectedCrypto} wallet address`}
+                              />
+                            </div>
+                            <p className="text-xs text-gray-500">Scan to get {selectedCrypto} address</p>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => copyToClipboard(selectedWallet.walletAddress)}
+                              className="mt-3 text-xs border-gray-300 hover:border-gray-400 text-gray-700 hover:text-gray-900 font-medium"
+                              aria-label="Copy wallet address to clipboard"
+                            >
+                              {copied ? <Check className="h-3 w-3 mr-1 text-green-600" /> : <Copy className="h-3 w-3 mr-1 text-gray-600" />}
+                              Copy Address
+                            </Button>
+                          </>
+                        )}
+                      </div>
                     )}
                     </div>
 
@@ -414,12 +495,14 @@ const DepositCrypto = () => {
                   onChange={(e) => setSimulateAmount(e.target.value)}
                   className="flex-1 text-sm bg-gray-50 border-gray-200 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-gray-900 placeholder:text-gray-500"
                   step="0.000001"
+                  aria-label="Amount to simulate for deposit"
                 />
-                          <Button
+                <Button
                   onClick={simulateDeposit}
                   disabled={simulateLoading || !simulateAmount}
-                            size="sm"
+                  size="sm"
                   className="px-6 bg-blue-600 hover:bg-blue-700 text-white font-medium shadow-sm"
+                  aria-label={simulateLoading ? 'Simulating deposit...' : `Simulate deposit of ${simulateAmount} ${selectedCrypto}`}
                 >
                   {simulateLoading ? (
                     <RefreshCw className="h-4 w-4 animate-spin text-white" />
@@ -427,13 +510,11 @@ const DepositCrypto = () => {
                     'Test'
                   )}
                 </Button>
-                  </div>
               <p className="text-xs text-gray-500 mt-2">
                 Simulate a deposit to test automatic wallet creation
               </p>
-                  </div>
-                </div>
-
+          </div>
+        </div>
         </div>
       </main>
       <Footer />

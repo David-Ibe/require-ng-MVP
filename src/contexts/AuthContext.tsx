@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState, useEffect, ReactNode } from 'react';
-import { authAPI } from '@/services/api';
+import { authAPI, profileAPI } from '@/services/api';
 import { toast } from 'sonner';
 
 // User interface
@@ -10,6 +10,8 @@ export interface User {
   lastName: string;
   phone?: string;
   isVerified: boolean;
+  kycStatus?: string;
+  kycLevel?: string;
   createdAt: string;
   lastLogin?: string;
   profileImage?: string;
@@ -24,6 +26,7 @@ interface AuthContextType {
   register: (userData: RegisterData) => Promise<boolean>;
   logout: () => void;
   updateUser: (userData: Partial<User>) => void;
+  refreshUser: () => Promise<void>;
 }
 
 interface RegisterData {
@@ -42,7 +45,8 @@ const AuthContext = createContext<AuthContextType>({
   login: async () => false,
   register: async () => false,
   logout: () => {},
-  updateUser: () => {}
+  updateUser: () => {},
+  refreshUser: async () => {}
 });
 
 // Auth provider component
@@ -103,10 +107,24 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       
       if (data.success) {
         // Store user and token
-        localStorage.setItem('user', JSON.stringify(data.user));
+        // Normalize possible backend fields
+        const normalizedUser: User = {
+          id: data.user?.id,
+          email: data.user?.email,
+          firstName: data.user?.firstName || data.user?.first_name || '',
+          lastName: data.user?.lastName || data.user?.last_name || '',
+          phone: data.user?.phone,
+          isVerified: data.user?.isVerified ?? ['approved', 'verified'].includes(data.user?.kyc_status || data.user?.kycStatus),
+          kycStatus: data.user?.kycStatus || data.user?.kyc_status,
+          kycLevel: data.user?.kycLevel || data.user?.kyc_level,
+          createdAt: data.user?.createdAt || data.user?.created_at || new Date().toISOString(),
+          lastLogin: data.user?.lastLogin || data.user?.last_login,
+          profileImage: data.user?.profileImage
+        } as User;
+        localStorage.setItem('user', JSON.stringify(normalizedUser));
         localStorage.setItem('token', data.token);
         
-        setUser(data.user);
+        setUser(normalizedUser);
         toast.success('Login successful!');
         return true;
       } else {
@@ -188,6 +206,64 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const refreshUser = async (): Promise<void> => {
+    try {
+      const token = localStorage.getItem('token');
+      if (!token) {
+        throw new Error('No token found');
+      }
+
+      // Prefer profile endpoint to reflect latest KYC status
+      const prof = await profileAPI.getProfile();
+      const raw = prof.data?.data || prof.data;
+      if (raw) {
+        const updated: User = {
+          id: raw.id ?? user?.id ?? '',
+          email: raw.email ?? user?.email ?? '',
+          firstName: raw.first_name ?? (user as any)?.firstName ?? '',
+          lastName: raw.last_name ?? (user as any)?.lastName ?? '',
+          phone: raw.phone ?? (user as any)?.phone,
+          isVerified: ['approved','verified'].includes(raw.kyc_status || raw.kycStatus || (user as any)?.kycStatus),
+          kycStatus: raw.kyc_status ?? raw.kycStatus ?? (user as any)?.kycStatus,
+          kycLevel: raw.kyc_level ?? raw.kycLevel ?? (user as any)?.kycLevel,
+          createdAt: raw.created_at ?? (user as any)?.createdAt ?? new Date().toISOString(),
+          lastLogin: raw.last_login ?? (user as any)?.lastLogin,
+          profileImage: raw.profile_image ?? (user as any)?.profileImage
+        } as User;
+        setUser(updated);
+        localStorage.setItem('user', JSON.stringify(updated));
+        console.log('✅ User profile refreshed (KYC synced)');
+        return;
+      }
+
+      // Fallback to auth me if profile not available
+      const response = await authAPI.me();
+      if (response.data?.success) {
+        const me = response.data.user;
+        const updated: User = {
+          id: me?.id ?? user?.id ?? '',
+          email: me?.email ?? user?.email ?? '',
+          firstName: me?.firstName || me?.first_name || (user as any)?.firstName || '',
+          lastName: me?.lastName || me?.last_name || (user as any)?.lastName || '',
+          phone: me?.phone || (user as any)?.phone,
+          isVerified: me?.isVerified ?? ['approved','verified'].includes(me?.kyc_status || me?.kycStatus || (user as any)?.kycStatus),
+          kycStatus: me?.kycStatus || me?.kyc_status || (user as any)?.kycStatus,
+          kycLevel: me?.kycLevel || me?.kyc_level || (user as any)?.kycLevel,
+          createdAt: me?.createdAt || me?.created_at || (user as any)?.createdAt || new Date().toISOString(),
+          lastLogin: me?.lastLogin || me?.last_login || (user as any)?.lastLogin,
+          profileImage: me?.profileImage || (user as any)?.profileImage
+        } as User;
+        setUser(updated);
+        localStorage.setItem('user', JSON.stringify(updated));
+        console.log('✅ User data refreshed successfully');
+      }
+    } catch (error) {
+      console.error('Failed to refresh user data:', error);
+      // If refresh fails, user might need to login again
+      toast.error('Failed to refresh user data. Please login again.');
+    }
+  };
+
   const value: AuthContextType = {
     user,
     isAuthenticated: !!user,
@@ -195,7 +271,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     login,
     register,
     logout,
-    updateUser
+    updateUser,
+    refreshUser
   };
 
   return (

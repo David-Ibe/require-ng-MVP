@@ -2,6 +2,7 @@ const express = require('express');
 const knex = require('knex');
 const knexfile = require('../knexfile');
 const exchangeRateService = require('../services/exchange-rates');
+const enhancedCaching = require('../services/enhancedCachingService');
 
 const router = express.Router();
 const db = knex(knexfile.development);
@@ -11,8 +12,8 @@ router.get('/', async (req, res) => {
   try {
     const { refresh = 'false' } = req.query;
 
-    // Use cached or force-refresh
-    const combined = await exchangeRateService.getRatesCached(refresh === 'true');
+    // Use enhanced caching with circuit breaker protection
+    const combined = await enhancedCaching.getExchangeRates(refresh === 'true');
 
     // Try to get DB snapshot, but don't fail if database is unavailable
     let dbRates = [];
@@ -29,7 +30,9 @@ router.get('/', async (req, res) => {
         db: dbRates
       },
       timestamp: new Date().toISOString(),
-      cached: combined.cached === true
+      cached: combined.fromCache === true,
+      circuitBreakerActive: combined.circuitBreakerActive === true,
+      isFallback: combined.isFallback === true
     });
   } catch (error) {
     console.error('Exchange rates error:', error);

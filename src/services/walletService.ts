@@ -10,6 +10,7 @@ interface WalletData {
     NGN: number;
     USDT: number;
     ETH: number;
+    LTC: number;
   };
   createdAt: Date;
   updatedAt: Date;
@@ -60,7 +61,8 @@ class WalletService {
           USD: 1000, // Demo balance
           NGN: 750000, // Demo balance
           USDT: 500, // Demo balance
-          ETH: 0.5 // Demo balance
+          ETH: 0.5, // Demo balance
+          LTC: 2.0 // Demo balance
         },
         createdAt: new Date(),
         updatedAt: new Date()
@@ -103,7 +105,8 @@ class WalletService {
                USD: apiData.totalUSD || 0,
                NGN: apiData.totalNGN || 0, // Now supported with real-time rates
                USDT: 0, // Will be calculated from individual wallets
-               ETH: 0   // Will be calculated from individual wallets
+               ETH: 0,   // Will be calculated from individual wallets
+               LTC: 0    // Will be calculated from individual wallets
              },
              createdAt: new Date(),
              updatedAt: new Date()
@@ -116,9 +119,13 @@ class WalletService {
               case 'ETH':
                 walletData.balances.ETH = balance;
                 break;
+              case 'LTC':
+                walletData.balances.LTC = balance;
+                break;
               case 'USDT-ETH':
               case 'USDT-TRON':
               case 'USDT-BSC':
+              case 'USDT-POLYGON':
                 walletData.balances.USDT += balance;
                 break;
             }
@@ -236,7 +243,7 @@ class WalletService {
       });
 
       // Simulate blockchain transaction for crypto currencies
-      if (fromCurrency === 'ETH' || fromCurrency === 'USDT') {
+      if (fromCurrency === 'ETH' || fromCurrency === 'USDT' || fromCurrency === 'LTC') {
         try {
           const wallet = await this.getWallet(walletId);
           if (!wallet) throw new Error('Wallet not found');
