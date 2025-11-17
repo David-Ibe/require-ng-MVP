@@ -1,7 +1,7 @@
 
 const crypto = require('crypto');
 const { ethers } = require('ethers');
-const { db: knex } = require('../config/database');
+const { db: knex } = require('../config/supabase');
 const logger = require('../utils/logger');
 const blockchain = require('./blockchain');
 const rpcProviderService = require('./rpcProviderService');

@@ -71,13 +71,20 @@ class KYCMiddleware {
         }
 
         // Fetch latest user KYC status from database
-        const db = require('../knexfile');
-        const knex = require('knex')(db.development);
+        const { supabaseAdmin } = require('../config/supabase');
         
-        const user = await knex('users')
-          .where('id', req.user.id)
-          .select('kyc_status', 'kyc_level', 'kyc_verified_at')
-          .first();
+        if (!supabaseAdmin) {
+          return res.status(503).json({
+            success: false,
+            error: 'Database not configured'
+          });
+        }
+
+        const { data: user } = await supabaseAdmin
+          .from('users')
+          .select('kyc_status, kyc_level, kyc_verified_at')
+          .eq('id', req.user.id)
+          .single();
 
         if (!user) {
           return res.status(404).json({ 

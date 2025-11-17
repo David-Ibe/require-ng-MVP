@@ -1,11 +1,9 @@
 const express = require('express');
-const knex = require('knex');
-const knexfile = require('../knexfile');
+const { supabaseAdmin } = require('../config/supabase');
 const exchangeRateService = require('../services/exchange-rates');
 const enhancedCaching = require('../services/enhancedCachingService');
 
 const router = express.Router();
-const db = knex(knexfile.development);
 
 // Get all exchange rates (with live data refresh option, cached)
 router.get('/', async (req, res) => {
@@ -37,21 +35,11 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Exchange rates error:', error);
     
-    // Return fallback data instead of 500 error
-    res.json({
-      success: true,
-      data: {
-        live: {
-          fiat: { USD: 1, NGN: 1600 },
-          crypto: { USDT_USD: 1.0, USDT_NGN: 1600 },
-          timestamp: new Date(),
-          fallback: true
-        },
-        db: []
-      },
-      timestamp: new Date().toISOString(),
-      cached: false,
-      fallback: true
+    // Return error - NO MOCK DATA
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch live exchange rates. Please try again.',
+      error: error.message
     });
   }
 });
@@ -80,50 +68,18 @@ router.get('/live/currency', async (req, res) => {
     
     // Format response with focus on USD and NGN
     const formattedRates = {
-      fiat: {
-        USD: liveRates.fiat.USD || 1,
-        NGN: liveRates.fiat.NGN || 1600,
-        EUR: liveRates.fiat.EUR || 0.85,
-        GBP: liveRates.fiat.GBP || 0.75,
-        JPY: liveRates.fiat.JPY || 150,
-        CAD: liveRates.fiat.CAD || 1.35,
-        AUD: liveRates.fiat.AUD || 1.50,
-        CHF: liveRates.fiat.CHF || 0.90,
-        CNY: liveRates.fiat.CNY || 7.20,
-        INR: liveRates.fiat.INR || 83,
-        BRL: liveRates.fiat.BRL || 5.00
-      },
+      fiat: liveRates.fiat,
       crypto: {
-        // Major cryptocurrencies with USD and NGN rates
-        BTC: {
-          USD: liveRates.crypto.BTC?.USD || 85000,
-          NGN: liveRates.crypto.BTC?.NGN || 85000 * 1600,
-          change_24h: liveRates.crypto.BTC?.change_24h || 0
-        },
-        ETH: {
-          USD: liveRates.crypto.ETH?.USD || 2800,
-          NGN: liveRates.crypto.ETH?.NGN || 2800 * 1600,
-          change_24h: liveRates.crypto.ETH?.change_24h || 0
-        },
-        USDT: {
-          USD: liveRates.crypto.USDT?.USD || 1.0,
-          NGN: liveRates.crypto.USDT?.NGN || 1600,
-          change_24h: liveRates.crypto.USDT?.change_24h || 0
-        },
-        BNB: {
-          USD: liveRates.crypto.BNB?.USD || 300,
-          NGN: liveRates.crypto.BNB?.NGN || 300 * 1600,
-          change_24h: liveRates.crypto.BNB?.change_24h || 0
-        },
-        TRX: {
-          USD: liveRates.crypto.TRX?.USD || 0.08,
-          NGN: liveRates.crypto.TRX?.NGN || 0.08 * 1600,
-          change_24h: liveRates.crypto.TRX?.change_24h || 0
-        }
+        // REAL-TIME cryptocurrencies with USD and NGN rates (NO MOCK DATA)
+        BTC: liveRates.crypto.BTC || null,
+        ETH: liveRates.crypto.ETH || null,
+        USDT: liveRates.crypto.USDT || null,
+        BNB: liveRates.crypto.BNB || null,
+        TRX: liveRates.crypto.TRX || null
       },
       conversion: {
-        USD_TO_NGN: liveRates.fiat.NGN || 1600,
-        NGN_TO_USD: 1 / (liveRates.fiat.NGN || 1600),
+        USD_TO_NGN: liveRates.fiat.NGN,
+        NGN_TO_USD: liveRates.fiat.NGN ? 1 / liveRates.fiat.NGN : null,
         last_updated: new Date().toISOString()
       },
       metadata: {
@@ -140,41 +96,12 @@ router.get('/live/currency', async (req, res) => {
     });
   } catch (error) {
     console.error('Live currency rates error:', error);
-    // Return zeros instead of hardcoded fallback rates
-    const fallback = {
-      fiat: {
-        USD: 1,
-        NGN: 0, // Return 0 instead of hardcoded 1600
-        EUR: 0,
-        GBP: 0,
-        JPY: 0,
-        CAD: 0,
-        AUD: 0,
-        CHF: 0,
-        CNY: 0,
-        INR: 0,
-        BRL: 0
-      },
-      crypto: {
-        BTC: { USD: 0, NGN: 0, change_24h: 0 },
-        ETH: { USD: 0, NGN: 0, change_24h: 0 },
-        USDT: { USD: 0, NGN: 0, change_24h: 0 },
-        BNB: { USD: 0, NGN: 0, change_24h: 0 },
-        TRX: { USD: 0, NGN: 0, change_24h: 0 }
-      },
-      conversion: {
-        USD_TO_NGN: 0,
-        NGN_TO_USD: 0,
-        last_updated: new Date().toISOString()
-      },
-      metadata: {
-        timestamp: new Date().toISOString(),
-        cached: false,
-        fallback: true,
-        cache_ttl_seconds: 120
-      }
-    };
-    res.json({ success: true, data: fallback, fallback: true });
+    // NO FALLBACK - Return error only
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch live exchange rates from API',
+      error: error.message
+    });
   }
 });
 
@@ -185,7 +112,14 @@ router.get('/usd-ngn', async (req, res) => {
     const forceRefresh = refresh === 'true';
     
     const liveRates = await exchangeRateService.getRatesCached(forceRefresh);
-    const usdToNgnRate = liveRates.fiat.NGN || 1600;
+    const usdToNgnRate = liveRates.fiat.NGN;
+    
+    if (!usdToNgnRate) {
+      return res.status(503).json({
+        success: false,
+        message: 'USD to NGN rate not available from API'
+      });
+    }
     
     res.json({
       success: true,
@@ -198,16 +132,10 @@ router.get('/usd-ngn', async (req, res) => {
     });
   } catch (error) {
     console.error('USD to NGN rate error:', error);
-    res.json({
-      success: true,
-      data: {
-        USD_TO_NGN: 1600,
-        NGN_TO_USD: 1 / 1600,
-        timestamp: new Date().toISOString(),
-        cached: false,
-        fallback: true
-      },
-      fallback: true
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch USD to NGN rate',
+      error: error.message
     });
   }
 });
@@ -217,15 +145,22 @@ router.get('/:from/:to', async (req, res) => {
   try {
     const { from, to } = req.params;
     
-    const rate = await db('exchange_rates')
+    if (!supabaseAdmin) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database not configured'
+      });
+    }
+    
+    const { data: rate } = await supabaseAdmin
+      .from('exchange_rates')
       .select('*')
-      .where({
-        from_currency: from.toUpperCase(),
-        to_currency: to.toUpperCase(),
-        is_active: true
-      })
-      .orderBy('created_at', 'desc')
-      .first();
+      .eq('from_currency', from.toUpperCase())
+      .eq('to_currency', to.toUpperCase())
+      .eq('is_active', true)
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .single();
 
     if (!rate) {
       return res.status(404).json({
@@ -260,23 +195,36 @@ router.post('/update', authenticateToken, requireAdmin, async (req, res) => {
       });
     }
 
+    if (!supabaseAdmin) {
+      return res.status(503).json({
+        success: false,
+        message: 'Database not configured'
+      });
+    }
+
     // Deactivate old rates for this pair
-    await db('exchange_rates')
-      .where({
-        from_currency: from_currency.toUpperCase(),
-        to_currency: to_currency.toUpperCase(),
-        source: source
-      })
-      .update({ is_active: false });
+    await supabaseAdmin
+      .from('exchange_rates')
+      .update({ is_active: false })
+      .eq('from_currency', from_currency.toUpperCase())
+      .eq('to_currency', to_currency.toUpperCase())
+      .eq('source', source);
 
     // Insert new rate
-    const [newRate] = await db('exchange_rates').insert({
-      from_currency: from_currency.toUpperCase(),
-      to_currency: to_currency.toUpperCase(),
-      rate: parseFloat(rate),
-      source: source,
-      is_active: true
-    }).returning('*');
+    const { data: newRateArray } = await supabaseAdmin
+      .from('exchange_rates')
+      .insert({
+        from_currency: from_currency.toUpperCase(),
+        to_currency: to_currency.toUpperCase(),
+        rate: parseFloat(rate),
+        source: source,
+        is_active: true,
+        created_at: new Date().toISOString()
+      })
+      .select()
+      .single();
+    
+    const newRate = newRateArray;
 
     res.json({
       success: true,
@@ -307,23 +255,11 @@ router.get('/live', async (req, res) => {
     });
   } catch (error) {
     console.error('Live exchange rates error:', error);
-    // Return a graceful fallback instead of 500 to keep the UI working
-    const fallback = {
-      fiat: { USD: 1, NGN: 1600 },
-      crypto: {
-        BTC: { USD: 85000, NGN: 85000 * 1600, change_24h: 0 },
-        ETH: { USD: 2800, NGN: 2800 * 1600, change_24h: 0 },
-        USDT: { USD: 1.0, NGN: 1600, change_24h: 0 }
-      },
-      timestamp: new Date(),
-      fallback: true
-    };
-    res.json({
-      success: true,
-      data: fallback,
-      timestamp: new Date().toISOString(),
-      live: false,
-      fallback: true
+    // NO FALLBACK - Return error only
+    return res.status(500).json({
+      success: false,
+      message: 'Failed to fetch live exchange rates',
+      error: error.message
     });
   }
 });

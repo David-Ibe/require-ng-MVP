@@ -1,6 +1,6 @@
 const logger = require('../utils/logger');
 const { ethers } = require('ethers');
-const { db: knex } = require('../config/database');
+const { supabaseAdmin } = require('../config/supabase');
 const walletService = require('./walletService');
 
 class DepositMonitorService {
@@ -80,13 +80,19 @@ class DepositMonitorService {
       
       // Get all user wallets that need monitoring (only supported currencies)
       const supportedCurrencies = ['BTC', 'ETH', 'BNB', 'LTC', 'USDT', 'USDT-ETH', 'USDT-BSC', 'USDT-TRON', 'SOL', 'XRP'];
-      const wallets = await knex('wallets')
-        .where('wallet_type', 'crypto')
-        .whereNotNull('wallet_address')
-        .whereNotNull('crypto_type')
-        .whereIn('crypto_type', supportedCurrencies)
-        .orWhereIn('currency', supportedCurrencies)
-        .select('*');
+      
+      if (!supabaseAdmin) {
+        logger.warn('Supabase not configured - skipping deposit monitoring');
+        return;
+      }
+      
+      const { data: wallets } = await supabaseAdmin
+        .from('wallets')
+        .select('*')
+        .eq('wallet_type', 'crypto')
+        .not('wallet_address', 'is', null)
+        .not('crypto_type', 'is', null)
+        .in('crypto_type', supportedCurrencies);
       
       let totalProcessed = 0;
       
@@ -368,9 +374,11 @@ class DepositMonitorService {
       }
       
       // Update wallet balance
-      const wallet = await knex('wallets')
-        .where('id', deposit.walletId)
-        .first();
+      const { data: wallet } = await supabaseAdmin
+        .from('wallets')
+        .select('*')
+        .eq('id', deposit.walletId)
+        .single();
       
       if (!wallet) {
         logger.error(`Wallet not found: ${deposit.walletId}`);
@@ -381,18 +389,21 @@ class DepositMonitorService {
       const newBalance = currentBalance + deposit.amount;
       
       // Update wallet balance in database
-      await knex('wallets')
-        .where('id', deposit.walletId)
+      await supabaseAdmin
+        .from('wallets')
         .update({
           balance: newBalance.toString(),
-          updated_at: new Date()
-        });
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', deposit.walletId);
       
       // Create transaction record
-      await knex('crypto_transactions').insert({
-        user_id: deposit.userId,
-        wallet_id: deposit.walletId,
-        type: 'deposit',
+      await supabaseAdmin
+        .from('crypto_transactions')
+        .insert({
+          user_id: deposit.userId,
+          wallet_id: deposit.walletId,
+          type: 'deposit',
         amount: deposit.amount.toString(),
         currency: deposit.currency,
         recipient_address: null,
@@ -497,10 +508,12 @@ class DepositMonitorService {
       logger.info(`🔍 Manually checking balance for ${walletAddress} (${currency})`);
       
       // Find the wallet in database
-      const wallet = await knex('wallets')
-        .where('wallet_address', walletAddress)
-        .where('crypto_type', currency)
-        .first();
+      const { data: wallet } = await supabaseAdmin
+        .from('wallets')
+        .select('*')
+        .eq('wallet_address', walletAddress)
+        .eq('crypto_type', currency)
+        .single();
       
       if (!wallet) {
         throw new Error(`Wallet not found: ${walletAddress} (${currency})`);
@@ -596,12 +609,13 @@ class DepositMonitorService {
       }
       
       // Update wallet balance in database
-      await knex('wallets')
-        .where('id', wallet.id)
+      await supabaseAdmin
+        .from('wallets')
         .update({
           balance: currentBalance.toString(),
-          updated_at: new Date()
-        });
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', wallet.id);
       
       logger.info(`✅ Updated balance for ${walletAddress}: ${currentBalance} ${currency}`);
       

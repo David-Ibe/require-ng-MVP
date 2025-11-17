@@ -240,7 +240,7 @@ router.post('/verify', auth, async (req, res) => {
         const metadata = verificationResult.data?.metadata || {};
         // Ensure ngn_transactions table exists and insert a completed onramp
         await paymentService.ensureNgnLedger?.(); // optional if you have helper
-        await require('../config/database').db('ngn_transactions').insert({
+        await require('../config/supabase').db('ngn_transactions').insert({
           user_id: userId,
           type: 'fiat_onramp',
           amount: String(amount),

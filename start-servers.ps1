@@ -12,8 +12,8 @@ $ErrorActionPreference = "SilentlyContinue"
 # Configuration
 $BackendPort = 5000
 $FrontendPort = 8080
-$BackendScript = "simple-backend.cjs"
-$FrontendCommand = "npm run dev"
+$BackendCommand = "cd backend && npm run dev"
+$FrontendCommand = "cd frontend && npm run dev"
 
 function Write-ColorOutput($ForegroundColor) {
     if ($Host.UI.RawUI.ForegroundColor) {
@@ -94,7 +94,7 @@ function Start-Servers {
     # Start backend
     if (-not (Test-Port $BackendPort)) {
         Write-ColorOutput Cyan "🔧 Starting Backend Server..."
-        Start-Process -WindowStyle Minimized -FilePath "node" -ArgumentList $BackendScript -WorkingDirectory (Get-Location)
+        Start-Process -WindowStyle Minimized -FilePath "powershell" -ArgumentList "-NoExit", "-Command", "cd '$PSScriptRoot\backend'; npm run dev"
         
         # Wait for backend to start
         $timeout = 30
@@ -117,7 +117,7 @@ function Start-Servers {
     # Start frontend
     if (-not (Test-Port $FrontendPort)) {
         Write-ColorOutput Cyan "🎨 Starting Frontend Server..."
-        Start-Process -WindowStyle Minimized -FilePath "cmd" -ArgumentList "/c", "npm run dev" -WorkingDirectory (Get-Location)
+        Start-Process -WindowStyle Minimized -FilePath "powershell" -ArgumentList "-NoExit", "-Command", "cd '$PSScriptRoot\frontend'; npm run dev"
         
         # Wait for frontend to start
         $timeout = 30

@@ -1,4 +1,4 @@
-const { db: knex } = require('../config/database');
+const { db: knex } = require('../config/supabase');
 const logger = require('../utils/logger');
 
 class PaymentService {

@@ -15,7 +15,7 @@ const ErrorHandlingService = require('./services/errorHandlingService');
 const PerformanceMiddleware = require('./middleware/performance');
 const ErrorHandlerMiddleware = require('./middleware/errorHandler');
 const enhancedCaching = require('./services/enhancedCachingService');
-const databaseOptimization = require('./services/databaseOptimizationService');
+// const databaseOptimization = require('./services/databaseOptimizationService'); // Disabled during Supabase migration
 const logger = require('./utils/logger');
 
 // Import routes
@@ -31,7 +31,7 @@ const financialLedgerRoutes = require('./routes/financial-ledger');
 const depositRoutes = require('./routes/deposits');
 const monitoringRoutes = require('./routes/monitoring');
 const configurationRoutes = require('./routes/configuration');
-const databasePerformanceRoutes = require('./routes/database-performance');
+// const databasePerformanceRoutes = require('./routes/database-performance'); // Disabled during Supabase migration
 const rpcProviderRoutes = require('./routes/rpc-providers');
 const kycRoutes = require('./routes/kyc');
 const profileRoutes = require('./routes/profile');
@@ -213,7 +213,7 @@ if (MVP_MODE) {
   app.use('/api/deposits', performanceMiddleware.userRateLimit(900000, 100), depositRoutes);
   app.use('/api/monitoring', performanceMiddleware.apiRateLimit(900000, 50), monitoringRoutes);
   app.use('/api/configuration', performanceMiddleware.apiRateLimit(900000, 20), configurationRoutes);
-  app.use('/api/database', performanceMiddleware.apiRateLimit(900000, 10), databasePerformanceRoutes);
+  // app.use('/api/database', performanceMiddleware.apiRateLimit(900000, 10), databasePerformanceRoutes); // Disabled during Supabase migration
   app.use('/api/rpc-providers', performanceMiddleware.apiRateLimit(900000, 20), rpcProviderRoutes);
 }
 
@@ -325,7 +325,7 @@ async function gracefulShutdown(signal) {
     // Close cache connections
     await performanceMiddleware.getCachingService().close();
     await enhancedCaching.close();
-    await databaseOptimization.close();
+    // await databaseOptimization.close(); // Disabled during Supabase migration
     
     logger.info('✅ Graceful shutdown completed');
     process.exit(0);
@@ -371,7 +371,7 @@ async function startServer() {
     // Create optimized database indexes (temporarily disabled)
     // await databaseOptimization.createOptimizedIndexes();
     await enhancedCaching.warmUpCache();
-    await databaseOptimization.createOptimizedIndexes();
+    // await databaseOptimization.createOptimizedIndexes(); // Disabled during Supabase migration
     logger.info('✅ Enhanced services initialized successfully');
     
     // Start HTTP server

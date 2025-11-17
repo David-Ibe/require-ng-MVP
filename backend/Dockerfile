@@ -10,7 +10,6 @@ WORKDIR /app
 
 # Install system dependencies
 RUN apk add --no-cache \
-    postgresql-client \
     curl \
     && rm -rf /var/cache/apk/*
 

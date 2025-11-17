@@ -71,10 +71,10 @@ class MonitoringMiddleware {
    */
   databaseMonitoring() {
     return (req, res, next) => {
-      const originalQuery = require('knex').prototype.query;
+      const originalQuery = require('../config/supabase').supabaseAdmin.prototype.query;
       const monitoringService = this.monitoringService;
 
-      require('knex').prototype.query = function(builder) {
+      require('../config/supabase').supabaseAdmin.prototype.query = function(builder) {
         const startTime = Date.now();
         
         return originalQuery.call(this, builder)

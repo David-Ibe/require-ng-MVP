@@ -10,9 +10,7 @@ const ExchangeRateService = require('../services/exchange-rates');
 const InputSanitizationService = require('../services/inputSanitizationService');
 const ErrorHandlingService = require('../services/errorHandlingService');
 const logger = require('../utils/logger');
-const knex = require('knex');
-const knexfile = require('../knexfile');
-const db = knex(knexfile.development);
+const { supabaseAdmin } = require('../config/supabase');
 
 const walletService = new WalletService();
 const fiatService = new FiatService();
@@ -471,9 +469,12 @@ router.post('/create', authenticateToken, requireVerification, errorHandler.asyn
 		logger.info(`Creating ${cryptoType} wallet for user: ${userId}`);
 		
 		// Check if user already has a wallet for this crypto
-		const existingWallet = await db('wallets')
-			.where({ user_id: userId, crypto_type: cryptoType })
-			.first();
+		const { data: existingWallet } = await supabaseAdmin
+			.from('wallets')
+			.select('*')
+			.eq('user_id', userId)
+			.eq('crypto_type', cryptoType)
+			.single();
 		
 		if (existingWallet) {
 			throw errorHandler.createConflictError(`Wallet for ${cryptoType} already exists`);
@@ -483,24 +484,31 @@ router.post('/create', authenticateToken, requireVerification, errorHandler.asyn
 		const walletData = await walletService.generateWallet(cryptoType, userId);
 		
 		// Save to database (NO PRIVATE KEY STORAGE)
-		const [wallet] = await db('wallets').insert({
-			user_id: userId,
-			wallet_type: 'crypto',
-			currency: cryptoType,
-			crypto_type: cryptoType,
-			available_balance: 0,
-			pending_balance: 0,
-			total_balance: 0,
-			balance: '0',
-			wallet_address: walletData.address, // Old field
-			address: walletData.address, // New field
-			network: walletData.network,
-			status: 'active',
-			is_primary: false,
-			is_permanent: true,
-			created_at: new Date(),
-			updated_at: new Date()
-		}).returning('*');
+		const { data: walletArray, error: insertError } = await supabaseAdmin
+			.from('wallets')
+			.insert({
+				user_id: userId,
+				wallet_type: 'crypto',
+				currency: cryptoType,
+				crypto_type: cryptoType,
+				available_balance: 0,
+				pending_balance: 0,
+				total_balance: 0,
+				balance: '0',
+				wallet_address: walletData.address, // Old field
+				address: walletData.address, // New field
+				network: walletData.network,
+				status: 'active',
+				is_primary: false,
+				is_permanent: true,
+				created_at: new Date().toISOString(),
+				updated_at: new Date().toISOString()
+			})
+			.select()
+			.single();
+		
+		if (insertError) throw insertError;
+		const wallet = walletArray;
 		
 		res.json({
 			success: true,

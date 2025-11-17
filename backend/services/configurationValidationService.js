@@ -36,33 +36,21 @@ class ConfigurationValidationService {
         .default('localhost')
         .required(),
 
-      // Database Configuration
-      DATABASE_URL: Joi.string()
+      // Supabase Configuration
+      SUPABASE_URL: Joi.string()
         .uri()
         .required()
-        .description('PostgreSQL database connection URL'),
+        .description('Supabase project URL'),
       
-      DB_HOST: Joi.string()
-        .hostname()
-        .default('localhost'),
-      
-      DB_PORT: Joi.number()
-        .integer()
+      SUPABASE_ANON_KEY: Joi.string()
         .min(1)
-        .max(65535)
-        .default(5432),
+        .required()
+        .description('Supabase anonymous/public key'),
       
-      DB_NAME: Joi.string()
+      SUPABASE_SERVICE_KEY: Joi.string()
         .min(1)
-        .required(),
-      
-      DB_USER: Joi.string()
-        .min(1)
-        .required(),
-      
-      DB_PASSWORD: Joi.string()
-        .min(1)
-        .required(),
+        .required()
+        .description('Supabase service role key (for admin operations)'),
 
       // Security Configuration
       JWT_SECRET: Joi.string()
@@ -359,12 +347,9 @@ class ConfigurationValidationService {
     try {
       const schemas = {
         database: Joi.object({
-          DATABASE_URL: Joi.string().uri().required(),
-          DB_HOST: Joi.string().hostname().required(),
-          DB_PORT: Joi.number().integer().min(1).max(65535).required(),
-          DB_NAME: Joi.string().min(1).required(),
-          DB_USER: Joi.string().min(1).required(),
-          DB_PASSWORD: Joi.string().min(1).required()
+          SUPABASE_URL: Joi.string().uri().required(),
+          SUPABASE_ANON_KEY: Joi.string().min(1).required(),
+          SUPABASE_SERVICE_KEY: Joi.string().min(1).required()
         }),
         
         security: Joi.object({
@@ -456,7 +441,7 @@ class ConfigurationValidationService {
    */
   async testDatabaseConnection() {
     try {
-      const { db: knex } = require('../config/database');
+      const { db: knex } = require('../config/supabase');
       await knex.raw('SELECT 1');
       
       this.secureLogger.info('Database connection test successful');
@@ -628,10 +613,9 @@ class ConfigurationValidationService {
       port: config.PORT,
       host: config.HOST,
       database: {
-        host: config.DB_HOST,
-        port: config.DB_PORT,
-        name: config.DB_NAME,
-        user: config.DB_USER
+        url: config.SUPABASE_URL ? '***configured***' : 'missing',
+        anonKey: config.SUPABASE_ANON_KEY ? '***configured***' : 'missing',
+        serviceKey: config.SUPABASE_SERVICE_KEY ? '***configured***' : 'missing'
       },
       security: {
         jwtSecret: config.JWT_SECRET ? '***configured***' : 'missing',

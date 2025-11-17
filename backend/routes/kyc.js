@@ -2,11 +2,8 @@ const express = require('express');
 const router = express.Router();
 const kycMiddleware = require('../middleware/kycMiddleware');
 const logger = require('../utils/logger');
-const knex = require('knex');
-const knexfile = require('../knexfile');
+const { supabaseAdmin } = require('../config/supabase');
 const crypto = require('crypto');
-
-const db = knex(knexfile.development);
 
 /**
  * KYC Verification Routes

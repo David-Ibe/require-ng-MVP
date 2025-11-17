@@ -1,19 +1,36 @@
 const express = require('express');
 const router = express.Router();
-const jwt = require('jsonwebtoken');
-const { db } = require('../../config/database');
+const { supabaseAdmin } = require('../../config/supabase');
 
 function requireAdmin(roleOrRoles) {
   const roles = Array.isArray(roleOrRoles) ? roleOrRoles : [roleOrRoles];
-  return (req, res, next) => {
+  return async (req, res, next) => {
     try {
       const token = req.cookies?.admin_token;
       if (!token) return res.status(401).json({ success: false, message: 'Not authenticated' });
-      const payload = jwt.verify(token, process.env.ADMIN_JWT_SECRET || 'dev-admin-secret');
-      if (payload.scope !== 'admin' || (roles.length && !roles.includes(payload.role))) {
+      
+      // Verify with Supabase
+      const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
+      if (error || !user) {
+        return res.status(401).json({ success: false, message: 'Not authenticated' });
+      }
+
+      // Get admin data
+      const { data: admin } = await supabaseAdmin
+        .from('admin_users')
+        .select('*')
+        .eq('id', user.id)
+        .single();
+
+      if (!admin || admin.status !== 'active') {
         return res.status(403).json({ success: false, message: 'Forbidden' });
       }
-      req.admin = payload;
+
+      if (roles.length && !roles.includes(admin.role)) {
+        return res.status(403).json({ success: false, message: 'Forbidden' });
+      }
+
+      req.admin = { sub: admin.id, role: admin.role, scope: 'admin' };
       next();
     } catch (_e) {
       return res.status(401).json({ success: false, message: 'Not authenticated' });

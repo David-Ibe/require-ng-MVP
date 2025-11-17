@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { db } = require('../config/database');
+const { supabaseAdmin } = require('../config/supabase');
 const { authenticateToken } = require('../middleware/auth');
 const kycMiddleware = require('../middleware/kycMiddleware');
 const exchangeRateService = require('../services/exchange-rates');
@@ -14,12 +14,16 @@ router.get('/me', authenticateToken, kycMiddleware.bypassKYC(), async (req, res)
     const userId = req.user.id;
     const limit = parseInt(req.query.limit || '50', 10);
 
-    const transactions = await db('crypto_transactions')
-      .where({ user_id: userId })
-      .orderBy('created_at', 'desc')
+    const { data: transactions, error } = await supabaseAdmin
+      .from('crypto_transactions')
+      .select('*')
+      .eq('user_id', userId)
+      .order('created_at', { ascending: false })
       .limit(limit);
 
-    return res.json({ success: true, transactions: transactions });
+    if (error) throw error;
+
+    return res.json({ success: true, transactions: transactions || [] });
   } catch (error) {
     logger.error('Error fetching current user transactions:', error);
     res.status(500).json({ success: false, message: 'Failed to fetch transactions' });

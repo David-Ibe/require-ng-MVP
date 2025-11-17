@@ -147,7 +147,7 @@ router.get('/system', authenticateToken, requireAdmin, async (req, res) => {
  */
 router.get('/database', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { db: knex } = require('../config/database');
+    const { db: knex } = require('../config/supabase');
     
     const [
       connectionStats,
@@ -214,7 +214,7 @@ router.get('/database', authenticateToken, requireAdmin, async (req, res) => {
  */
 router.get('/business', authenticateToken, requireAdmin, async (req, res) => {
   try {
-    const { db: knex } = require('../config/database');
+    const { db: knex } = require('../config/supabase');
     
     const [
       userStats,

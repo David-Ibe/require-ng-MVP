@@ -1,5 +1,5 @@
 const { ethers } = require('ethers');
-const { db: knex } = require('../config/database');
+const { db: knex } = require('../config/supabase');
 const logger = require('../utils/logger');
 
 class TransactionMonitor {

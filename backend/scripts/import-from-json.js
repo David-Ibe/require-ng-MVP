@@ -1,6 +1,6 @@
 const path = require('path');
 const fs = require('fs');
-const { db } = require('../db/pg');
+const { db } = require('../utils/supabaseHelper');
 
 function readJsonSafe(file) {
   try {
@@ -35,7 +35,7 @@ async function main() {
   const legacyIdToUuid = new Map();
   for (const u of usersJson.users || []) {
     if (!u || !u.email) { continue; }
-    let row = await db('users').where({ email: u.email }).first();
+    let row = await db('users').select('*').where({ email: u.email }).first();
     if (!row) {
       const record = {
         email: u.email,
@@ -48,7 +48,8 @@ async function main() {
         created_at: u.createdAt ? new Date(u.createdAt) : new Date(),
         updated_at: u.updatedAt ? new Date(u.updatedAt) : new Date(),
       };
-      ;[row] = await db('users').insert(record).returning('*');
+      const result = await db('users').insert(record);
+      row = result[0];
     }
     legacyIdToUuid.set(u.id, row.id);
   }
@@ -71,6 +72,7 @@ async function main() {
       updated_at: w.updatedAt ? new Date(w.updatedAt) : new Date(),
     };
     const exists = await db('wallets')
+      .select('id')
       .where({ user_id: record.user_id, crypto_type: record.crypto_type, network: record.network, address: record.address })
       .first();
     if (!exists) await db('wallets').insert(record);
@@ -111,6 +113,7 @@ async function main() {
     };
     // naive de-dup: skip if a tx with same user_id, amount, type and timestamp already exists
     const dup = await db('transactions')
+      .select('id')
       .where({ user_id: record.user_id, type: record.type, amount: record.amount, transaction_hash: record.transaction_hash })
       .first();
     if (!dup) {
@@ -119,9 +122,9 @@ async function main() {
   }
 
   console.log('Import complete.');
-  await db.destroy();
+  // Supabase doesn't need explicit connection cleanup
 }
 
-main().catch(async (e) => { console.error(e); try { await db.destroy(); } catch(_){} process.exit(1); });
+main().catch(async (e) => { console.error(e); process.exit(1); });
 
 

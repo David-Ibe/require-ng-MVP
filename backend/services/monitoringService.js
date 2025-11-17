@@ -1,7 +1,7 @@
 const winston = require('winston');
 const os = require('os');
 const process = require('process');
-const { db: knex } = require('../config/database');
+const { db: knex } = require('../config/supabase');
 const logger = require('../utils/logger');
 const SecureLoggingService = require('./secureLoggingService');
 

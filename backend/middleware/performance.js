@@ -72,32 +72,42 @@ class PerformanceMiddleware {
    */
   databaseMonitoring() {
     return (req, res, next) => {
-      const originalQuery = require('knex').prototype.query;
-      const performanceMonitor = this.performanceMonitor;
+      const { supabaseAdmin } = require('../config/supabase');
       
-      require('knex').prototype.query = function(builder) {
-        const startTime = Date.now();
+      // Skip monitoring if Supabase is not configured
+      if (!supabaseAdmin) {
+        return next();
+      }
+      
+      // Only set up monitoring if supabaseAdmin has a query method
+      if (supabaseAdmin && typeof supabaseAdmin.query === 'function') {
+        const originalQuery = supabaseAdmin.prototype.query;
+        const performanceMonitor = this.performanceMonitor;
         
-        return originalQuery.call(this, builder)
-          .then(result => {
-            const executionTime = Date.now() - startTime;
-            performanceMonitor.trackDatabaseQuery(
-              builder.toString(),
-              executionTime,
-              true
-            );
-            return result;
-          })
-          .catch(error => {
-            const executionTime = Date.now() - startTime;
-            performanceMonitor.trackDatabaseQuery(
-              builder.toString(),
-              executionTime,
-              false
-            );
-            throw error;
-          });
-      };
+        supabaseAdmin.prototype.query = function(builder) {
+          const startTime = Date.now();
+          
+          return originalQuery.call(this, builder)
+            .then(result => {
+              const executionTime = Date.now() - startTime;
+              performanceMonitor.trackDatabaseQuery(
+                builder.toString(),
+                executionTime,
+                true
+              );
+              return result;
+            })
+            .catch(error => {
+              const executionTime = Date.now() - startTime;
+              performanceMonitor.trackDatabaseQuery(
+                builder.toString(),
+                executionTime,
+                false
+              );
+              throw error;
+            });
+        };
+      }
       
       next();
     };

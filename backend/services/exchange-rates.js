@@ -1,9 +1,6 @@
 const axios = require('axios');
-const knex = require('knex');
-const knexfile = require('../knexfile');
+const { supabaseAdmin } = require('../config/supabase');
 const enhancedCaching = require('./enhancedCachingService');
-
-const db = knex(knexfile.development);
 
 class ExchangeRateService {
   constructor() {
@@ -61,41 +58,24 @@ class ExchangeRateService {
     } catch (error) {
       console.error('❌ Error fetching fiat rates from ExchangeRate API:', error.message);
       
-      // Enhanced fallback: Use database rates if available, otherwise static rates
+      // NO FALLBACK - Try database only
       try {
-        const dbRates = await this.getRatesFromDatabase();
-        if (dbRates && Object.keys(dbRates).length > 0) {
-          console.log('✅ Using database fallback rates for consistency');
-          return dbRates;
+        const dbRates = await this.getCurrentRates();
+        if (dbRates && dbRates.length > 0) {
+          console.log('✅ Using database rates');
+          // Transform db rates into same format as API response
+          const formattedRates = {};
+          dbRates.forEach(rate => {
+            formattedRates[rate.to_currency] = parseFloat(rate.rate);
+          });
+          return formattedRates;
         }
       } catch (dbError) {
-        console.warn('⚠️ Database fallback failed:', dbError.message);
+        console.error('❌ Database also failed:', dbError.message);
       }
       
-      // Final fallback: Static rates for consistency
-      const staticRates = {
-        USD: 1,
-        NGN: 1600,
-        EUR: 0.85,
-        GBP: 0.75,
-        JPY: 150,
-        CAD: 1.35,
-        AUD: 1.50,
-        CHF: 0.90,
-        CNY: 7.20,
-        INR: 83,
-        BRL: 5.00
-      };
-      
-      const timestamp = new Date();
-      try {
-        await this.updateRatesInDatabase(staticRates, baseCurrency, 'static', timestamp);
-      } catch (dbError) {
-        console.warn('⚠️ Skipping DB write for fiat rates (static fallback):', dbError.message);
-      }
-      
-      console.warn('⚠️ Using static fallback fiat rates for consistency:', staticRates);
-      return staticRates;
+      // NO MOCK DATA - Throw error
+      throw new Error('Failed to fetch fiat rates from API and database');
     }
   }
 
@@ -172,60 +152,8 @@ class ExchangeRateService {
         enhancedCaching.recordApiFailure('coingecko');
       }
       
-      // Consistent fallback rates for uniform experience
-        const fallback = {
-          BTC: {
-            USD: 85000,
-            NGN: 85000 * 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          },
-          ETH: {
-            USD: 2800,
-            NGN: 2800 * 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          },
-          USDT: {
-            USD: 1.0,
-            NGN: 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          },
-          BNB: {
-            USD: 300,
-            NGN: 300 * 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          },
-          XRP: {
-            USD: 2.15,
-            NGN: 2.15 * 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          },
-          DOGE: {
-            USD: 0.38,
-            NGN: 0.38 * 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          },
-          TRX: {
-            USD: 0.08,
-            NGN: 0.08 * 1600,
-            change_24h: 0,
-            volume_24h: 0,
-            market_cap: 0
-          }
-        };
-        console.warn('⚠️ Using consistent fallback crypto rates for uniform experience');
-        return fallback;
+      // NO FALLBACK - Throw error
+      throw new Error('Failed to fetch crypto rates from CoinGecko API');
     }
   }
 
@@ -299,10 +227,10 @@ class ExchangeRateService {
         const btcData = response.data.bitcoin;
         return btcData.ngn / btcData.usd;
       }
-      return 1600; // Fallback rate
+      throw new Error('No USD to NGN rate available from API');
     } catch (error) {
       console.error('Error getting USD to NGN rate from CoinGecko:', error.message);
-      return 1600; // Fallback rate
+      throw error;
     }
   }
 
@@ -312,9 +240,12 @@ class ExchangeRateService {
   async updateRatesInDatabase(rates, baseCurrency, source, timestamp) {
     try {
       // Deactivate old rates for this source
-      await db('exchange_rates')
-        .where('source', source)
-        .update({ is_active: false });
+      if (supabaseAdmin) {
+        await supabaseAdmin
+          .from('exchange_rates')
+          .update({ is_active: false })
+          .eq('source', source);
+      }
 
       // Insert new rates with conflict resolution
       const rateEntries = Object.entries(rates).map(([currency, rate]) => ({
@@ -327,11 +258,14 @@ class ExchangeRateService {
       }));
 
       // Use upsert to handle duplicates
-      for (const entry of rateEntries) {
-        await db('exchange_rates')
-          .insert(entry)
-          .onConflict(['from_currency', 'to_currency', 'source'])
-          .merge(['rate', 'is_active', 'created_at']);
+      if (supabaseAdmin) {
+        for (const entry of rateEntries) {
+          await supabaseAdmin
+            .from('exchange_rates')
+            .upsert(entry, { 
+              onConflict: 'from_currency,to_currency,source' 
+            });
+        }
       }
       
       console.log(`✅ Database updated with ${rateEntries.length} new rates`);
@@ -345,10 +279,13 @@ class ExchangeRateService {
   async updateCryptoRatesInDatabase(rates, source, timestamp) {
     try {
       // Deactivate old crypto rates for this source
-      await db('exchange_rates')
-        .where('source', source)
-        .whereIn('from_currency', ['BTC', 'ETH', 'USDT', 'BNB', 'SOL', 'XRP', 'LTC'])
-        .update({ is_active: false });
+      if (supabaseAdmin) {
+        await supabaseAdmin
+          .from('exchange_rates')
+          .update({ is_active: false })
+          .eq('source', source)
+          .in('from_currency', ['BTC', 'ETH', 'USDT', 'BNB', 'SOL', 'XRP', 'LTC']);
+      }
 
       // Insert new crypto rates with conflict resolution
       const rateEntries = Object.entries(rates).map(([symbol, rate]) => {
@@ -363,11 +300,14 @@ class ExchangeRateService {
       });
 
       // Use upsert to handle duplicates
-      for (const entry of rateEntries) {
-        await db('exchange_rates')
-          .insert(entry)
-          .onConflict(['from_currency', 'to_currency', 'source'])
-          .merge(['rate', 'is_active', 'created_at']);
+      if (supabaseAdmin) {
+        for (const entry of rateEntries) {
+          await supabaseAdmin
+            .from('exchange_rates')
+            .upsert(entry, { 
+              onConflict: 'from_currency,to_currency,source' 
+            });
+        }
       }
       
       console.log(`✅ Database updated with ${rateEntries.length} new crypto rates`);
@@ -413,15 +353,8 @@ class ExchangeRateService {
       return combined;
     } catch (error) {
       console.error('❌ Error fetching all live rates:', error.message);
-      // Compose from individual fallbacks
-      const combined = {
-        fiat: { USD: 1, NGN: 1600 },
-        crypto: { BTC: { USD: 85000, NGN: 85000 * 1600 }, ETH: { USD: 2800, NGN: 2800 * 1600 }, USDT: { USD: 1.0, NGN: 1600 } },
-        timestamp: new Date(),
-        fallback: true
-      };
-      console.warn('⚠️ Returning combined fallback rates.');
-      return combined;
+      // NO FALLBACK - Throw error
+      throw new Error('Failed to fetch all exchange rates');
     }
   }
 
@@ -438,10 +371,15 @@ class ExchangeRateService {
   // Get current rates from database
   async getCurrentRates() {
     try {
-      const rates = await db('exchange_rates')
+      if (!supabaseAdmin) {
+        return {};
+      }
+      
+      const { data: rates } = await supabaseAdmin
+        .from('exchange_rates')
         .select('*')
-        .where('is_active', true)
-        .orderBy('created_at', 'desc');
+        .eq('is_active', true)
+        .order('created_at', { ascending: false });
       
       return rates;
     } catch (error) {
@@ -491,10 +429,10 @@ class ExchangeRateService {
         const btcData = response.data.bitcoin;
         return btcData.ngn / btcData.usd;
       }
-      return 1600; // Fallback rate
+      throw new Error('No USD to NGN rate available from API');
     } catch (error) {
       console.error('Error getting USD to NGN rate from CoinGecko:', error.message);
-      return 1600; // Fallback rate
+      throw error;
     }
   }
 

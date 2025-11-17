@@ -1,23 +1,7 @@
-const jwt = require('jsonwebtoken');
-const { db } = require('../config/database');
+const { supabaseAdmin } = require('../config/supabase');
 const logger = require('../utils/logger');
-let firebaseAdmin;
-try {
-  firebaseAdmin = require('firebase-admin');
-  if (!firebaseAdmin.apps.length) {
-    firebaseAdmin.initializeApp({
-      credential: firebaseAdmin.credential.cert({
-        projectId: process.env.FIREBASE_PROJECT_ID,
-        clientEmail: process.env.FIREBASE_CLIENT_EMAIL,
-        privateKey: process.env.FIREBASE_PRIVATE_KEY?.replace(/\\n/g, '\n')
-      })
-    });
-  }
-} catch (e) {
-  // Firebase not configured; fallback to JWT verification where applicable
-}
 
-// Verify Firebase ID token (preferred) or fallback JWT token
+// Verify Supabase JWT token
 const authenticateToken = async (req, res, next) => {
   try {
     const authHeader = req.headers['authorization'];
@@ -30,31 +14,31 @@ const authenticateToken = async (req, res, next) => {
       });
     }
 
-    let user = null;
+    // Verify the token with Supabase
+    const { data: { user }, error } = await supabaseAdmin.auth.getUser(token);
 
-    // Try Firebase first
-    if (firebaseAdmin) {
-      try {
-        const decodedFirebase = await firebaseAdmin.auth().verifyIdToken(token);
-        user = await db('users').where({ id: decodedFirebase.uid }).first();
-      } catch (err) {
-        // If Firebase verification fails, try local JWT
-      }
-    }
-
-    if (!user) {
-      const decoded = jwt.verify(token, process.env.JWT_SECRET || 'kymoby85$');
-      user = await db('users').where({ id: decoded.id }).first();
-    }
-
-    if (!user) {
+    if (error || !user) {
       return res.status(401).json({
         success: false,
         error: 'Invalid token - user not found'
       });
     }
 
-    if (user.status !== 'active') {
+    // Get user data from database
+    const { data: userData, error: dbError } = await supabaseAdmin
+      .from('users')
+      .select('*')
+      .eq('id', user.id)
+      .single();
+
+    if (dbError || !userData) {
+      return res.status(401).json({
+        success: false,
+        error: 'User not found in database'
+      });
+    }
+
+    if (userData.status !== 'active') {
       return res.status(401).json({
         success: false,
         error: 'Account suspended or deactivated'
@@ -62,25 +46,12 @@ const authenticateToken = async (req, res, next) => {
     }
 
     // Attach user to request
-    req.user = user;
+    req.user = userData;
+    req.authUser = user; // Supabase auth user object
     next();
   } catch (error) {
     logger.error('Authentication error:', error);
     
-    if (error.name === 'TokenExpiredError') {
-      return res.status(401).json({
-        success: false,
-        error: 'Token expired'
-      });
-    }
-    
-    if (error.name === 'JsonWebTokenError') {
-      return res.status(401).json({
-        success: false,
-        error: 'Invalid token'
-      });
-    }
-
     return res.status(500).json({
       success: false,
       error: 'Authentication failed'
@@ -123,23 +94,29 @@ const require2FA = async (req, res, next) => {
     });
   }
 
-  // Verify 2FA code (implementation would depend on 2FA library)
-  const speakeasy = require('speakeasy');
-  const verified = speakeasy.totp.verify({
-    secret: req.user.two_fa_secret,
-    encoding: 'base32',
-    token: twoFactorCode,
-    window: 2
-  });
+  // Verify 2FA code with Supabase Auth MFA
+  try {
+    const { data, error } = await supabaseAdmin.auth.mfa.verify({
+      factorId: req.user.two_fa_factor_id,
+      challengeId: req.user.two_fa_challenge_id,
+      code: twoFactorCode
+    });
 
-  if (!verified) {
-    return res.status(400).json({
+    if (error || !data) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid two-factor authentication code'
+      });
+    }
+
+    next();
+  } catch (error) {
+    logger.error('2FA verification error:', error);
+    return res.status(500).json({
       success: false,
-      error: 'Invalid two-factor authentication code'
+      error: 'Two-factor authentication failed'
     });
   }
-
-  next();
 };
 
 // Admin role check

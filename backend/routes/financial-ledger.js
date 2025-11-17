@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const { db: knex } = require('../config/database');
+const { db: knex } = require('../config/supabase');
 const logger = require('../utils/logger');
 
 /**

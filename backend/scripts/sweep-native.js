@@ -1,7 +1,7 @@
 // One-time on-chain settlement: send native coins (ETH/BNB/MATIC) from hot wallet to user wallets
 // Uses env RPCs and HOT_*_PRIVATE_KEY. Transfers up to a per-wallet target amount (or full ledger if provided).
 require('dotenv').config({ path: '../.env' });
-const db = require('../db/pg');
+const { db } = require('../utils/supabaseHelper');
 const { ethers } = require('ethers');
 
 const ETHEREUM_RPC = process.env.ETHEREUM_RPC || 'https://eth.llamarpc.com';
@@ -29,8 +29,9 @@ function n(x) { const v = Number(x); return Number.isFinite(v) ? v : 0; }
 
     // Fetch all native wallets
     const wallets = await db('wallets')
-      .select('id','user_id','crypto_type','address','balance')
-      .whereIn('crypto_type', nativeSymbols);
+      .select(['id','user_id','crypto_type','address','balance'])
+      .whereIn('crypto_type', nativeSymbols)
+      .execute();
 
     const results = [];
 
@@ -73,7 +74,7 @@ function n(x) { const v = Number(x); return Number.isFinite(v) ? v : 0; }
     console.error('❌ Sweep error:', e);
     process.exitCode = 1;
   } finally {
-    await db.destroy();
+    // Supabase doesn't need explicit connection cleanup
   }
 })();
 
